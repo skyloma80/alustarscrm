@@ -1,0 +1,110 @@
+/**
+ * 编号生成工具
+ * 用于生成客户、供应商等业务实体的序列号
+ */
+
+import { createClient } from "@/lib/supabase/client"
+
+/**
+ * 生成客户编号
+ * 格式: CUS-YYYYMMDD-0001
+ */
+export async function generateCustomerNumber(): Promise<string> {
+  const supabase = createClient()
+  const today = new Date().toISOString().split('T')[0].replace(/-/g, '') // YYYYMMDD
+  const prefix = `CUS-${today}-`
+
+  // 查询今天最后一个编号
+  const { data, error } = await supabase
+    .from('customers')
+    .select('customer_number')
+    .like('customer_number', `${prefix}%`)
+    .order('customer_number', { ascending: false })
+    .limit(1)
+    .single()
+
+  if (error && error.code !== 'PGRST116') { // PGRST116 = no rows
+    console.error('Error fetching last customer number:', error)
+  }
+
+  let sequence = 1
+  if (data?.customer_number) {
+    // 提取序列号
+    const lastSequence = parseInt(data.customer_number.split('-')[2] || '0')
+    sequence = lastSequence + 1
+  }
+
+  // 格式化为 4 位数字
+  const sequenceStr = sequence.toString().padStart(4, '0')
+  return `${prefix}${sequenceStr}`
+}
+
+/**
+ * 生成供应商编号
+ * 格式: SUP-YYYYMMDD-0001
+ */
+export async function generateSupplierNumber(): Promise<string> {
+  const supabase = createClient()
+  const today = new Date().toISOString().split('T')[0].replace(/-/g, '') // YYYYMMDD
+  const prefix = `SUP-${today}-`
+
+  // 查询今天最后一个编号
+  const { data, error } = await supabase
+    .from('suppliers')
+    .select('supplier_number')
+    .like('supplier_number', `${prefix}%`)
+    .order('supplier_number', { ascending: false })
+    .limit(1)
+    .single()
+
+  if (error && error.code !== 'PGRST116') {
+    console.error('Error fetching last supplier number:', error)
+  }
+
+  let sequence = 1
+  if (data?.supplier_number) {
+    const lastSequence = parseInt(data.supplier_number.split('-')[2] || '0')
+    sequence = lastSequence + 1
+  }
+
+  const sequenceStr = sequence.toString().padStart(4, '0')
+  return `${prefix}${sequenceStr}`
+}
+
+/**
+ * 通用编号生成器
+ * @param prefix 前缀 (如 'CUS', 'SUP', 'PRO')
+ * @param tableName 表名
+ * @param fieldName 字段名
+ */
+export async function generateNumber(
+  prefix: string,
+  tableName: string,
+  fieldName: string
+): Promise<string> {
+  const supabase = createClient()
+  const today = new Date().toISOString().split('T')[0].replace(/-/g, '')
+  const fullPrefix = `${prefix}-${today}-`
+
+  const { data, error } = await supabase
+    .from(tableName)
+    .select(fieldName)
+    .like(fieldName, `${fullPrefix}%`)
+    .order(fieldName, { ascending: false })
+    .limit(1)
+    .single()
+
+  if (error && error.code !== 'PGRST116') {
+    console.error(`Error fetching last ${prefix} number:`, error)
+  }
+
+  let sequence = 1
+  if (data && typeof data === 'object') {
+    const lastNumber = (data as Record<string, any>)[fieldName] as string
+    const lastSequence = parseInt(lastNumber?.split('-')[2] || '0')
+    sequence = lastSequence + 1
+  }
+
+  const sequenceStr = sequence.toString().padStart(4, '0')
+  return `${fullPrefix}${sequenceStr}`
+}

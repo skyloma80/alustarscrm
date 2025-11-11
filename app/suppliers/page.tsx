@@ -13,21 +13,27 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { Search, Plus, Filter, ChevronLeft, ChevronRight } from "lucide-react"
+import { Search, Plus, Eye, Edit, ArrowUpDown, Building2, Mail, Phone, MapPin } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { MainLayout } from "@/components/layout/main-layout"
 import { StarRating } from "@/components/ui/star-rating"
 
 type SupplierRow = {
   id: string
+  supplier_number: string
   name: string
+  name_cn: string | null
   type: string | null
-  primary_contact: string | null
+  country: string | null
+  city: string | null
   email: string | null
   phone: string | null
   rating: number | null
+  tags: string[] | null
 }
 
-const PAGE_SIZE = 5
+const PAGE_SIZE = 20
 
 export default function SuppliersPage() {
   const router = useRouter()
@@ -49,12 +55,12 @@ export default function SuppliersPage() {
     try {
       let query = supabase
         .from("suppliers")
-        .select("id, name, type, primary_contact, email, phone, rating", { count: "exact" })
+        .select("id, supplier_number, name, name_cn, type, country, city, email, phone, rating, tags", { count: "exact" })
         .eq("is_active", true)
 
       if (searchTerm) {
         query = query.or(
-          `name.ilike.%${searchTerm}%,type.ilike.%${searchTerm}%,primary_contact.ilike.%${searchTerm}%`,
+          `name.ilike.%${searchTerm}%,email.ilike.%${searchTerm}%,phone.ilike.%${searchTerm}%`,
         )
       }
 
@@ -83,183 +89,249 @@ export default function SuppliersPage() {
 
   return (
     <MainLayout>
-      <div className="container mx-auto px-4 py-8">
-        {/* Page Heading */}
-        <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
-          <h1 className="text-3xl font-extrabold tracking-tight text-foreground">
-            Supplier Management
-          </h1>
-          <Button
-            onClick={() => router.push("/suppliers/new")}
-            className="flex h-10 items-center justify-center gap-2"
-          >
-            <Plus className="h-4 w-4" />
-            <span>Add New Supplier</span>
-          </Button>
-        </div>
-
-        {/* Card containing Toolbar and Table */}
-        <div className="rounded-xl border border-border bg-card shadow-sm">
-          {/* Toolbar */}
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border p-4">
-            <div className="relative w-full max-w-sm">
-              <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
-                <Search className="h-4 w-4 text-muted-foreground" />
-              </div>
-              <Input
-                className="w-full pl-10 h-10 bg-background"
-                placeholder="Search by name, product..."
-                type="text"
-                value={searchTerm}
-                onChange={(e) => {
-                  setSearchTerm(e.target.value)
-                  setCurrentPage(1)
-                }}
-              />
+      <div className="p-8">
+        {/* Header */}
+        <div className="mb-8">
+          <div className="flex items-center justify-between mb-2">
+            <div>
+              <h1 className="text-3xl font-bold text-gray-900">Suppliers</h1>
+              <p className="text-muted-foreground mt-1">
+                Manage your supplier relationships and vendors
+              </p>
             </div>
-            <Button variant="outline" className="flex h-10 items-center justify-center gap-2">
-              <Filter className="h-4 w-4" />
-              <span>Filter</span>
+            <Button onClick={() => router.push("/suppliers/new")} size="lg">
+              <Plus className="mr-2 h-4 w-4" />
+              Add New Supplier
             </Button>
           </div>
+        </div>
 
-          {/* Table */}
-          <div className="overflow-x-auto">
+        {/* Stats Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+          <Card>
+            <CardHeader className="pb-2">
+              <CardDescription>Total Suppliers</CardDescription>
+              <CardTitle className="text-3xl">{totalCount}</CardTitle>
+            </CardHeader>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardDescription>Active</CardDescription>
+              <CardTitle className="text-3xl">{data.filter(d => d.type !== 'Inactive').length}</CardTitle>
+            </CardHeader>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardDescription>This Month</CardDescription>
+              <CardTitle className="text-3xl">-</CardTitle>
+            </CardHeader>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardDescription>Avg Rating</CardDescription>
+              <CardTitle className="text-3xl">-</CardTitle>
+            </CardHeader>
+          </Card>
+        </div>
+
+        {/* Search & Filter */}
+        <Card className="mb-6">
+          <CardContent className="pt-6">
+            <div className="flex items-center gap-4">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
+                <Input
+                  placeholder="Search by name, email, phone"
+                  value={searchTerm}
+                  onChange={(e) => {
+                    setSearchTerm(e.target.value)
+                    setCurrentPage(1)
+                  }}
+                  className="pl-10"
+                />
+              </div>
+              <Button variant="outline">
+                <ArrowUpDown className="mr-2 h-4 w-4" />
+                Sort
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Table */}
+        <Card>
+          <CardContent className="p-0">
             <Table>
               <TableHeader>
                 <TableRow className="bg-muted/50">
-                  <TableHead className="px-6 py-3 text-xs font-medium uppercase text-muted-foreground">
-                    Company Name
-                  </TableHead>
-                  <TableHead className="px-6 py-3 text-xs font-medium uppercase text-muted-foreground">
-                    Main Product/Service
-                  </TableHead>
-                  <TableHead className="px-6 py-3 text-xs font-medium uppercase text-muted-foreground">
-                    Contact Person
-                  </TableHead>
-                  <TableHead className="px-6 py-3 text-xs font-medium uppercase text-muted-foreground">
-                    Email
-                  </TableHead>
-                  <TableHead className="px-6 py-3 text-xs font-medium uppercase text-muted-foreground">
-                    Phone
-                  </TableHead>
-                  <TableHead className="px-6 py-3 text-xs font-medium uppercase text-muted-foreground">
-                    Rating
-                  </TableHead>
-                  <TableHead className="px-6 py-3 text-xs font-medium uppercase text-muted-foreground text-right">
-                    Action
-                  </TableHead>
+                  <TableHead className="font-semibold">Supplier #</TableHead>
+                  <TableHead className="font-semibold">Company</TableHead>
+                  <TableHead className="font-semibold">Type</TableHead>
+                  <TableHead className="font-semibold">Location</TableHead>
+                  <TableHead className="font-semibold">Contact</TableHead>
+                  <TableHead className="font-semibold">Rating</TableHead>
+                  <TableHead className="text-right sticky right-0 bg-muted/50 font-semibold">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {loading ? (
                   <TableRow>
-                    <TableCell colSpan={7} className="px-6 py-4 text-center">
-                      Loading...
+                    <TableCell colSpan={7} className="text-center py-12">
+                      <div className="flex flex-col items-center gap-2">
+                        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+                        <p className="text-muted-foreground">Loading suppliers...</p>
+                      </div>
                     </TableCell>
                   </TableRow>
                 ) : data.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={7} className="px-6 py-4 text-center">
-                      No suppliers found
+                    <TableCell colSpan={7} className="text-center py-12">
+                      <div className="flex flex-col items-center gap-2">
+                        <Building2 className="h-12 w-12 text-muted-foreground/50" />
+                        <p className="text-lg font-medium">No suppliers found</p>
+                        <p className="text-sm text-muted-foreground">Get started by adding your first supplier</p>
+                        <Button onClick={() => router.push("/suppliers/new")} className="mt-4">
+                          <Plus className="mr-2 h-4 w-4" />
+                          Add New Supplier
+                        </Button>
+                      </div>
                     </TableCell>
                   </TableRow>
                 ) : (
                   data.map((row) => (
                     <TableRow key={row.id} className="hover:bg-muted/50">
-                      <TableCell className="px-6 py-4 font-medium whitespace-nowrap">
-                        {row.name}
+                      {/* Supplier Number */}
+                      <TableCell className="font-medium">
+                        <div className="text-sm">{row.supplier_number || "-"}</div>
                       </TableCell>
-                      <TableCell className="px-6 py-4">{row.type || "-"}</TableCell>
-                      <TableCell className="px-6 py-4">{row.primary_contact || "-"}</TableCell>
-                      <TableCell className="px-6 py-4">{row.email || "-"}</TableCell>
-                      <TableCell className="px-6 py-4">{row.phone || "-"}</TableCell>
-                      <TableCell className="px-6 py-4">
+                      
+                      {/* Company */}
+                      <TableCell>
+                        <div className="flex items-start gap-2">
+                          <Building2 className="h-4 w-4 text-muted-foreground mt-0.5" />
+                          <div>
+                            <div className="font-medium">{row.name}</div>
+                            {row.name_cn && (
+                              <div className="text-sm text-muted-foreground">{row.name_cn}</div>
+                            )}
+                          </div>
+                        </div>
+                      </TableCell>
+                      
+                      {/* Type */}
+                      <TableCell>
+                        <Badge variant={row.type === 'Manufacturer' ? 'default' : 'secondary'}>
+                          {row.type || 'Supplier'}
+                        </Badge>
+                      </TableCell>
+                      
+                      {/* Location */}
+                      <TableCell>
+                        <div className="flex items-center gap-1.5 text-sm">
+                          <MapPin className="h-3.5 w-3.5 text-muted-foreground" />
+                          <span>{row.country || '-'}</span>
+                          {row.city && <span className="text-muted-foreground">• {row.city}</span>}
+                        </div>
+                      </TableCell>
+                      
+                      {/* Contact */}
+                      <TableCell>
+                        <div className="space-y-1">
+                          {row.email && (
+                            <div className="flex items-center gap-1.5 text-sm">
+                              <Mail className="h-3.5 w-3.5 text-muted-foreground" />
+                              <span className="truncate max-w-[200px]">{row.email}</span>
+                            </div>
+                          )}
+                          {row.phone && (
+                            <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                              <Phone className="h-3.5 w-3.5" />
+                              <span>{row.phone}</span>
+                            </div>
+                          )}
+                        </div>
+                      </TableCell>
+                      
+                      {/* Rating */}
+                      <TableCell>
                         {row.rating !== null && row.rating !== undefined ? (
-                          <StarRating rating={row.rating} />
+                          <StarRating rating={row.rating} className="scale-90" />
                         ) : (
-                          <span className="text-muted-foreground">-</span>
+                          <span className="text-muted-foreground text-sm">-</span>
                         )}
                       </TableCell>
-                      <TableCell className="px-6 py-4 text-right">
-                        <Button
-                          variant="link"
-                          className="font-medium text-primary hover:underline p-0 h-auto"
-                          onClick={() => router.push(`/suppliers/${row.id}`)}
-                        >
-                          View Details
-                        </Button>
+                      
+                      {/* Actions */}
+                      <TableCell className="text-right sticky right-0 bg-background shadow-[-4px_0_6px_-1px_rgba(0,0,0,0.1)]">
+                        <div className="flex justify-end gap-2">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => router.push(`/suppliers/${row.id}`)}
+                            title="View Details"
+                          >
+                            <Eye className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => router.push(`/suppliers/${row.id}/edit`)}
+                            title="Edit"
+                          >
+                            <Edit className="h-4 w-4" />
+                          </Button>
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))
                 )}
               </TableBody>
             </Table>
-          </div>
 
-          {/* Pagination */}
-          {totalPages > 0 && (
-            <nav
-              aria-label="Table navigation"
-              className="flex items-center justify-between p-4 border-t border-border"
-            >
-              <span className="text-sm font-normal text-muted-foreground">
-                Showing <span className="font-semibold text-foreground">{startItem}</span> to{" "}
-                <span className="font-semibold text-foreground">{endItem}</span> of{" "}
-                <span className="font-semibold text-foreground">{totalCount}</span>
-              </span>
-              <div className="flex items-center justify-center gap-1">
+            {/* Pagination */}
+            <div className="flex items-center justify-between px-6 py-4 border-t">
+              <div className="text-sm text-muted-foreground">
+                Showing <span className="font-medium text-foreground">{startItem}</span> to{" "}
+                <span className="font-medium text-foreground">{endItem}</span> of{" "}
+                <span className="font-medium text-foreground">{totalCount}</span> results
+              </div>
+              <div className="flex items-center gap-2">
                 <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-9 w-9"
-                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCurrentPage(currentPage - 1)}
                   disabled={currentPage === 1}
                 >
-                  <ChevronLeft className="h-4 w-4" />
+                  Previous
                 </Button>
-                {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                  let pageNum: number
-                  if (totalPages <= 5) {
-                    pageNum = i + 1
-                  } else if (currentPage <= 3) {
-                    pageNum = i + 1
-                  } else if (currentPage >= totalPages - 2) {
-                    pageNum = totalPages - 4 + i
-                  } else {
-                    pageNum = currentPage - 2 + i
-                  }
-
-                  if (pageNum > totalPages) return null
-
-                  return (
-                    <Button
-                      key={pageNum}
-                      variant={currentPage === pageNum ? "secondary" : "ghost"}
-                      size="icon"
-                      className="h-9 w-9"
-                      onClick={() => setCurrentPage(pageNum)}
-                    >
-                      {pageNum}
-                    </Button>
-                  )
-                })}
-                {totalPages > 5 && currentPage < totalPages - 2 && (
-                  <span className="flex h-9 w-9 items-center justify-center text-sm">...</span>
-                )}
+                <div className="flex items-center gap-1">
+                  {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                    const page = i + 1
+                    return (
+                      <Button
+                        key={page}
+                        variant={currentPage === page ? "default" : "outline"}
+                        size="sm"
+                        onClick={() => setCurrentPage(page)}
+                        className="w-8"
+                      >
+                        {page}
+                      </Button>
+                    )
+                  })}
+                </div>
                 <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-9 w-9"
-                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCurrentPage(currentPage + 1)}
                   disabled={currentPage === totalPages}
                 >
-                  <ChevronRight className="h-4 w-4" />
+                  Next
                 </Button>
               </div>
-            </nav>
-          )}
-        </div>
+            </div>
+          </CardContent>
+        </Card>
       </div>
     </MainLayout>
   )

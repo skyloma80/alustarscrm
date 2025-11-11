@@ -306,7 +306,7 @@ export default function ListPageTemplate({ config = CONFIG }: ListPageTemplatePr
 
   return (
     <MainLayout>
-      <div className="container mx-auto px-4 py-8">
+      <div className="p-8">
         {/* 页面标题和创建按钮 */}
         <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
           <h1 className="text-3xl font-extrabold tracking-tight text-foreground">

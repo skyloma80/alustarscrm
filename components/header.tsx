@@ -7,19 +7,21 @@ import {
   Bell,
   Search,
   Menu,
+  User,
+  Settings,
+  Database,
+  LogOut,
 } from "lucide-react"
-// import { useTheme } from "next-themes"
-// import { cn } from "@/lib/utils"
-// import { Button } from "@/components/ui/button"
+import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-// import {
-//   DropdownMenu,
-//   DropdownMenuContent,
-//   DropdownMenuItem,
-//   DropdownMenuLabel,
-//   DropdownMenuSeparator,
-//   DropdownMenuTrigger,
-// } from "@/components/ui/dropdown-menu"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import {
   Sheet,
   SheetContent,
@@ -27,10 +29,9 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet"
-// import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-// import { Badge } from "@/components/ui/badge"
-// import { useAuth } from "@/components/auth-provider"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { useRouter } from "next/navigation"
+import { createClient } from "@/lib/supabase/client"
 
 const menuItems = [
   {
@@ -71,26 +72,23 @@ const menuItems = [
 ]
 
 export function Header() {
-  // const { theme, setTheme } = useTheme()
-  // const { user, logout } = useAuth()
   const router = useRouter()
   const pathname = usePathname()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const supabase = createClient()
 
-  // const handleLogout = async () => {
-  //   await logout()
-  //   router.push("/login")
-  // }
+  const handleLogout = async () => {
+    await supabase.auth.signOut()
+    router.push("/login")
+  }
 
-  // const handleSettings = () => {
-  //   router.push("/settings")
-  //   setMobileMenuOpen(false)
-  // }
+  const handleUserSettings = () => {
+    router.push("/settings/user-settings")
+  }
 
-  // const handleProfile = () => {
-  //   router.push("/profile")
-  //   setMobileMenuOpen(false)
-  // }
+  const handleSystemSettings = () => {
+    router.push("/settings")
+  }
 
   return (
     <header className="sticky top-0 z-20 flex h-16 items-center justify-between whitespace-nowrap border-b border-border-light-html bg-content-light-html px-6 dark:border-border-dark-html dark:bg-content-dark-html">
@@ -150,8 +148,41 @@ export function Header() {
           <Bell className="h-5 w-5 text-text-light-secondary-html dark:text-text-dark-secondary-html" />
         </button>
 
-        {/* User Avatar */}
-        <div className="h-10 w-10 rounded-full bg-cover bg-center" data-alt="User avatar" style={{ backgroundImage: 'url("https://lh3.googleusercontent.com/aida-public/AB6AXuB1PX1pxJ2ExtXWOhU3izFS5R6wBhp_7YmPiB3t02kOIBF1kgYK3aXvLNr4cxUfzsSWkgn0Qmsr5ynas9oQl7n5fJiATlo5TrwE3T6VDgRVukeboW_l14-FhKlHAscn7zTcPq4Z7B7qvTo3MqByHdRmL81zv1nKkgvrf2VKunqf9CrN9H8DABjO8RZ_peW4WO468RByk5EjyVfz7CVVP0fDZ7b24du1nX7cX-s5Zg3x3Z0w7qFYxWFsvb6_jkdnGpx_EOIEPTMJdtM")' }}></div>
+        {/* User Avatar with Dropdown */}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" className="relative h-10 w-10 rounded-full p-0">
+              <Avatar className="h-10 w-10">
+                <AvatarImage src="https://lh3.googleusercontent.com/aida-public/AB6AXuB1PX1pxJ2ExtXWOhU3izFS5R6wBhp_7YmPiB3t02kOIBF1kgYK3aXvLNr4cxUfzsSWkgn0Qmsr5ynas9oQl7n5fJiATlo5TrwE3T6VDgRVukeboW_l14-FhKlHAscn7zTcPq4Z7B7qvTo3MqByHdRmL81zv1nKkgvrf2VKunqf9CrN9H8DABjO8RZ_peW4WO468RByk5EjyVfz7CVVP0fDZ7b24du1nX7cX-s5Zg3x3Z0w7qFYxWFsvb6_jkdnGpx_EOIEPTMJdtM" alt="User" />
+                <AvatarFallback>U</AvatarFallback>
+              </Avatar>
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent className="w-56" align="end" forceMount>
+            <DropdownMenuLabel className="font-normal">
+              <div className="flex flex-col space-y-1">
+                <p className="text-sm font-medium leading-none">User Account</p>
+                <p className="text-xs leading-none text-muted-foreground">
+                  user@example.com
+                </p>
+              </div>
+            </DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={handleUserSettings}>
+              <User className="mr-2 h-4 w-4" />
+              <span>User Settings</span>
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={handleSystemSettings}>
+              <Database className="mr-2 h-4 w-4" />
+              <span>System Settings</span>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={handleLogout} className="text-destructive">
+              <LogOut className="mr-2 h-4 w-4" />
+              <span>Logout</span>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
 
         {/* Mobile Menu Button */}
         <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
@@ -189,39 +220,28 @@ export function Header() {
                   </Link>
                 )
               })}
-              <div className="pt-4 border-t border-border-light-html dark:border-border-dark-html">
-                {/* <Button
+              <div className="pt-4 border-t border-border-light-html dark:border-border-dark-html space-y-2">
+                <Button
                   variant="ghost"
                   className="w-full justify-start gap-3"
-                  onClick={handleProfile}
+                  onClick={() => {
+                    handleUserSettings()
+                    setMobileMenuOpen(false)
+                  }}
                 >
                   <User className="h-5 w-5" />
-                  <span>Profile</span>
+                  <span>User Settings</span>
                 </Button>
                 <Button
                   variant="ghost"
                   className="w-full justify-start gap-3"
-                  onClick={handleSettings}
+                  onClick={() => {
+                    handleSystemSettings()
+                    setMobileMenuOpen(false)
+                  }}
                 >
-                  <Settings className="h-5 w-5" />
-                  <span>Settings</span>
-                </Button>
-                <Button
-                  variant="ghost"
-                  className="w-full justify-start gap-3"
-                  onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-                >
-                  {theme === "dark" ? (
-                    <>
-                      <Sun className="h-5 w-5" />
-                      <span>Light Mode</span>
-                    </>
-                  ) : (
-                    <>
-                      <Moon className="h-5 w-5" />
-                      <span>Dark Mode</span>
-                    </>
-                  )}
+                  <Database className="h-5 w-5" />
+                  <span>System Settings</span>
                 </Button>
                 <Button
                   variant="ghost"
@@ -230,7 +250,7 @@ export function Header() {
                 >
                   <LogOut className="h-5 w-5" />
                   <span>Logout</span>
-                </Button> */}
+                </Button>
               </div>
             </nav>
           </SheetContent>
