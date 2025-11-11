@@ -83,10 +83,7 @@ TRUNCATE TABLE units_of_measurement CASCADE;
 cd supabase\seeds
 
 # 运行导入脚本
-import_seeds.bat
-
-# 或快速导入（无提示）
-quick_import.bat
+import_all.bat
 ```
 
 ### 方法二：通过 Supabase Dashboard
