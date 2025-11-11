@@ -4,7 +4,9 @@
 
 ## 📁 文件列表
 
-### 1. `config_data.sql` - 配置数据
+本目录包含三个核心种子数据文件：
+
+### 1. `config_data.sql` - 配置数据 ⚙️
 基础配置数据，包括：
 - **港口信息** (Ports) - 12 个主要国际港口
 - **贸易术语** (Incoterms) - 11 种 Incoterms 2020
@@ -12,7 +14,7 @@
 - **付款方式** (Payment Terms) - 11 种付款条款
 - **计量单位** (Units of Measurement) - 18 种常用单位
 
-### 2. `suppliers_data.sql` - 供应商数据 ✨ NEW
+### 2. `suppliers_data.sql` - 供应商数据 🏭
 包含 **10 家供应商** 及其 **17 个联系人**：
 - 🇨🇳 中国供应商：7 家（制造商、贸易公司、批发商、代理）
 - 🇻🇳 越南供应商：1 家（制造商）
@@ -26,7 +28,7 @@
 - Agent（代理）：1 家
 - Service Provider（服务提供商）：1 家
 
-### 3. `customers_data.sql` - 客户数据 ✨ NEW
+### 3. `customers_data.sql` - 客户数据 👥
 包含 **10 个客户** 及其 **18 个联系人**：
 - 🇺🇸 美国客户：1 家（大型零售链）
 - 🇩🇪 德国客户：1 家（进口商）
@@ -74,7 +76,20 @@ TRUNCATE TABLE units_of_measurement CASCADE;
 
 ## 🚀 使用方法
 
-### 方法一：通过 Supabase Dashboard
+### 方法一：使用批处理脚本（推荐）⭐
+
+```cmd
+# 进入 seeds 目录
+cd supabase\seeds
+
+# 运行导入脚本
+import_seeds.bat
+
+# 或快速导入（无提示）
+quick_import.bat
+```
+
+### 方法二：通过 Supabase Dashboard
 
 1. 登录 Supabase Dashboard
 2. 进入项目的 SQL Editor
@@ -85,32 +100,22 @@ TRUNCATE TABLE units_of_measurement CASCADE;
    3. customers_data.sql
    ```
 
-### 方法二：通过命令行
+### 方法三：通过命令行
 
-```bash
-# 进入 supabase 目录
-cd supabase
-
-# 执行配置数据
-psql -h <your-host> -U postgres -d postgres -f seeds/config_data.sql
-
-# 执行供应商数据
-psql -h <your-host> -U postgres -d postgres -f seeds/suppliers_data.sql
-
-# 执行客户数据
-psql -h <your-host> -U postgres -d postgres -f seeds/customers_data.sql
+```cmd
+# Windows
+cd supabase\seeds
+psql -h localhost -p 54322 -U postgres -d postgres -f config_data.sql
+psql -h localhost -p 54322 -U postgres -d postgres -f suppliers_data.sql
+psql -h localhost -p 54322 -U postgres -d postgres -f customers_data.sql
 ```
 
-### 方法三：一次性执行所有种子数据
-
-创建一个合并脚本：
 ```bash
-cat seeds/config_data.sql seeds/suppliers_data.sql seeds/customers_data.sql > seeds/all_seeds.sql
-```
-
-然后执行：
-```bash
-psql -h <your-host> -U postgres -d postgres -f seeds/all_seeds.sql
+# Linux/Mac
+cd supabase/seeds
+for file in config_data.sql suppliers_data.sql customers_data.sql; do
+  psql -h localhost -p 54322 -U postgres -d postgres -f $file
+done
 ```
 
 ## 📊 数据特点
