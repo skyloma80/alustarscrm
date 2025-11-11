@@ -1,0 +1,457 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { MainLayout } from '@/components/layout/main-layout';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import {
+  ArrowLeft,
+  Calendar,
+  Building2,
+  Package,
+  FileText,
+  Mail,
+  CheckCircle,
+  XCircle,
+  Clock,
+  Edit,
+  Trash2,
+  Upload,
+  BarChart3,
+} from 'lucide-react';
+import { RFQRecord, RFQSupplierRecord, SupplierQuotation } from '@/lib/types/rfq';
+import { QuotationImportDialog } from '@/components/rfq/quotation-import-dialog';
+
+const statusColors = {
+  Draft: 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200',
+  Sent: 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200',
+  Responded: 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200',
+  Closed: 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200',
+  Cancelled: 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200',
+};
+
+const supplierStatusColors = {
+  Pending: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200',
+  Sent: 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200',
+  Failed: 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200',
+};
+
+const replyStatusColors = {
+  NoReply: 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200',
+  Replied: 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200',
+  Declined: 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200',
+};
+
+export default function RFQDetailPage() {
+  const params = useParams();
+  const router = useRouter();
+  const [rfq, setRfq] = useState<RFQRecord | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [importDialogOpen, setImportDialogOpen] = useState(false);
+  const [selectedSupplierRecord, setSelectedSupplierRecord] = useState<RFQSupplierRecord | null>(null);
+
+  useEffect(() => {
+    if (params?.id) {
+      loadRFQ();
+    }
+  }, [params?.id]);
+
+  const loadRFQ = async () => {
+    try {
+      const res = await fetch(`/api/rfqs/${params?.id}`);
+      if (res.ok) {
+        const data = await res.json();
+        setRfq(data);
+      } else {
+        router.push('/rfqs');
+      }
+    } catch (error) {
+      console.error('Error loading RFQ:', error);
+      router.push('/rfqs');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!confirm('Are you sure you want to delete this RFQ?')) return;
+
+    try {
+      const res = await fetch(`/api/rfqs/${params?.id}`, {
+        method: 'DELETE',
+      });
+
+      if (res.ok) {
+        router.push('/rfqs');
+      } else {
+        alert('Failed to delete RFQ');
+      }
+    } catch (error) {
+      console.error('Error deleting RFQ:', error);
+      alert('Failed to delete RFQ');
+    }
+  };
+
+  const formatDate = (dateString?: string) => {
+    if (!dateString) return '-';
+    return new Date(dateString).toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+    });
+  };
+
+  const handleImportQuotation = (record: RFQSupplierRecord) => {
+    setSelectedSupplierRecord(record);
+    setImportDialogOpen(true);
+  };
+
+  const handleSaveQuotation = async (quotation: SupplierQuotation) => {
+    if (!selectedSupplierRecord) return;
+
+    try {
+      const res = await fetch(`/api/rfqs/${params?.id}/quotations`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          supplier_record_id: selectedSupplierRecord.id,
+          quotation,
+        }),
+      });
+
+      if (res.ok) {
+        // Reload RFQ data
+        await loadRFQ();
+        alert('Quotation saved successfully');
+      } else {
+        const error = await res.json();
+        alert(`Failed to save quotation: ${error.error || 'Unknown error'}`);
+      }
+    } catch (error) {
+      console.error('Error saving quotation:', error);
+      alert('Failed to save quotation');
+    }
+  };
+
+  const hasQuotations = (rfq as any)?.rfq_supplier_records?.some(
+    (record: RFQSupplierRecord) => record.quotation && record.reply_status === 'Replied'
+  );
+
+  if (loading) {
+    return (
+      <MainLayout>
+        <div className="flex items-center justify-center min-h-[400px]">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
+        </div>
+      </MainLayout>
+    );
+  }
+
+  if (!rfq) {
+    return (
+      <MainLayout>
+        <div className="text-center py-12">
+          <p className="text-lg text-slate-500">RFQ not found</p>
+        </div>
+      </MainLayout>
+    );
+  }
+
+  return (
+    <MainLayout>
+      <div className="space-y-6">
+        {/* Header */}
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-4">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => router.push('/rfqs')}
+            >
+              <ArrowLeft className="h-4 w-4 mr-2" />
+              Back
+            </Button>
+            <div>
+              <h1 className="text-3xl font-bold tracking-tight">{rfq.rfq_number}</h1>
+              <div className="flex items-center gap-2 mt-1">
+                <Badge className={statusColors[rfq.status]}>{rfq.status}</Badge>
+                <span className="text-sm text-slate-500">
+                  Created {formatDate(rfq.created_at)}
+                </span>
+              </div>
+            </div>
+          </div>
+          <div className="flex gap-2">
+            {hasQuotations && (
+              <Button
+                variant="default"
+                size="sm"
+                onClick={() => router.push(`/rfqs/${params?.id}/comparison`)}
+              >
+                <BarChart3 className="h-4 w-4 mr-2" />
+                Compare Quotations
+              </Button>
+            )}
+            <Button variant="outline" size="sm">
+              <Edit className="h-4 w-4 mr-2" />
+              Edit
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleDelete}
+              className="text-red-600 hover:text-red-700"
+            >
+              <Trash2 className="h-4 w-4 mr-2" />
+              Delete
+            </Button>
+          </div>
+        </div>
+
+        {/* Basic Information */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <FileText className="h-5 w-5" />
+              Basic Information
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              <div>
+                <label className="text-sm font-medium text-slate-500">Project</label>
+                <p className="mt-1 font-medium">{(rfq as any).projects?.name || '-'}</p>
+              </div>
+              <div>
+                <label className="text-sm font-medium text-slate-500">Customer</label>
+                <p className="mt-1 font-medium">{(rfq as any).projects?.customer_name || '-'}</p>
+              </div>
+              <div>
+                <label className="text-sm font-medium text-slate-500">Issue Date</label>
+                <p className="mt-1 flex items-center gap-2">
+                  <Calendar className="h-4 w-4 text-slate-400" />
+                  {formatDate(rfq.issue_date)}
+                </p>
+              </div>
+              <div>
+                <label className="text-sm font-medium text-slate-500">Response Deadline</label>
+                <p className="mt-1 flex items-center gap-2">
+                  <Calendar className="h-4 w-4 text-slate-400" />
+                  {formatDate(rfq.response_deadline)}
+                </p>
+                <p className="text-xs text-slate-400 mt-1">Suppliers should respond by this date</p>
+              </div>
+              <div>
+                <label className="text-sm font-medium text-slate-500">Required By Date <span className="text-slate-400">(Optional)</span></label>
+                <p className="mt-1 flex items-center gap-2">
+                  <Calendar className="h-4 w-4 text-slate-400" />
+                  {rfq.required_by_date ? formatDate(rfq.required_by_date) : <span className="text-slate-400">Not specified</span>}
+                </p>
+                {rfq.required_by_date && (
+                  <p className="text-xs text-slate-400 mt-1">Expected delivery date</p>
+                )}
+              </div>
+              <div>
+                <label className="text-sm font-medium text-slate-500">Currency</label>
+                <p className="mt-1 font-medium">{rfq.currency}</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Requested Items */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Package className="h-5 w-5" />
+              Requested Items
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Item Name / Description</TableHead>
+                  <TableHead>SKU / Part Number</TableHead>
+                  <TableHead className="text-right">Quantity</TableHead>
+                  <TableHead>Unit</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rfq.items.map((item, index) => (
+                  <TableRow key={index}>
+                    <TableCell>
+                      <div className="flex flex-col">
+                        <span className="font-medium">{item.product_name}</span>
+                        {item.description && (
+                          <span className="text-sm text-slate-500">{item.description}</span>
+                        )}
+                      </div>
+                    </TableCell>
+                    <TableCell>{item.sku || item.part_number || '-'}</TableCell>
+                    <TableCell className="text-right">{item.quantity}</TableCell>
+                    <TableCell>{item.unit}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+
+        {/* Suppliers */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Building2 className="h-5 w-5" />
+              Suppliers ({(rfq as any).rfq_supplier_records?.length || 0})
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {(rfq as any).rfq_supplier_records && (rfq as any).rfq_supplier_records.length > 0 ? (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Supplier</TableHead>
+                    <TableHead>Contact</TableHead>
+                    <TableHead>Send Status</TableHead>
+                    <TableHead>Reply Status</TableHead>
+                    <TableHead>Sent At</TableHead>
+                    <TableHead>Replied At</TableHead>
+                    <TableHead>Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {(rfq as any).rfq_supplier_records.map((record: RFQSupplierRecord & { suppliers: any }) => (
+                    <TableRow key={record.id}>
+                      <TableCell>
+                        <div className="flex flex-col">
+                          <span className="font-medium">{record.suppliers?.name || '-'}</span>
+                          <span className="text-sm text-slate-500">
+                            {record.suppliers?.supplier_number || '-'}
+                          </span>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex flex-col text-sm">
+                          {record.suppliers?.email && (
+                            <span className="flex items-center gap-1">
+                              <Mail className="h-3 w-3" />
+                              {record.suppliers.email}
+                            </span>
+                          )}
+                          {record.suppliers?.phone && <span>{record.suppliers.phone}</span>}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <Badge className={supplierStatusColors[record.send_status]}>
+                          {record.send_status}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <Badge className={replyStatusColors[record.reply_status]}>
+                          {record.reply_status === 'NoReply' ? 'No Reply' : record.reply_status}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>{formatDate(record.sent_at)}</TableCell>
+                      <TableCell>{formatDate(record.replied_at)}</TableCell>
+                      <TableCell>
+                        <div className="flex gap-2">
+                          {record.quotation ? (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleImportQuotation(record)}
+                            >
+                              Edit Quote
+                            </Button>
+                          ) : (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleImportQuotation(record)}
+                            >
+                              <Upload className="h-4 w-4 mr-2" />
+                              Import Quote
+                            </Button>
+                          )}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            ) : (
+              <p className="text-center text-slate-500 py-8">No suppliers selected</p>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Special Instructions */}
+        {rfq.special_instructions && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Special Instructions / Terms</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="whitespace-pre-wrap text-slate-700 dark:text-slate-300">
+                {rfq.special_instructions}
+              </p>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Attachments */}
+        {rfq.attachments && rfq.attachments.length > 0 && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Attachments</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-2">
+                {rfq.attachments.map((attachment, index) => (
+                  <div
+                    key={index}
+                    className="flex items-center justify-between p-3 border rounded-lg"
+                  >
+                    <div className="flex items-center gap-3">
+                      <FileText className="h-5 w-5 text-slate-400" />
+                      <span className="text-sm font-medium">{attachment}</span>
+                    </div>
+                    <Button variant="ghost" size="sm">
+                      Download
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        )}
+      </div>
+
+      {/* Quotation Import Dialog */}
+      {selectedSupplierRecord && (
+        <QuotationImportDialog
+          open={importDialogOpen}
+          onClose={() => {
+            setImportDialogOpen(false);
+            setSelectedSupplierRecord(null);
+          }}
+          onSave={handleSaveQuotation}
+          supplierName={(selectedSupplierRecord as any).suppliers?.name || 'Unknown Supplier'}
+          rfqItems={rfq?.items || []}
+          existingQuotation={(selectedSupplierRecord.quotation as SupplierQuotation) || undefined}
+        />
+      )}
+    </MainLayout>
+  );
+}

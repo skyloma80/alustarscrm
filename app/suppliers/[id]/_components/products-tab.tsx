@@ -12,7 +12,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { Input } from "@/components/ui/input"
-import { Search } from "lucide-react"
+import { Search, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import Link from "next/link"
 
@@ -70,6 +70,12 @@ export default function ProductsTab({ supplierId, products: initialProducts }: P
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
             </div>
+            <Link href={`/products/new?supplier_id=${supplierId}`}>
+              <Button size="sm" className="flex items-center gap-2">
+                <Plus className="h-4 w-4" />
+                Add Product
+              </Button>
+            </Link>
           </div>
         </div>
       </CardHeader>

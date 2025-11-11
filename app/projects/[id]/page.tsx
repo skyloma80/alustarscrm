@@ -9,6 +9,7 @@ import OverviewTab from "./_components/overview-tab"
 import TasksTab from "./_components/tasks-tab"
 import DocumentsTab, { type ProjectDocument } from "./_components/documents-tab"
 import FinancialsTab from "./_components/financials-tab"
+import ProductsTab from "./_components/products-tab"
 
 type Project = {
   id: string
@@ -87,8 +88,9 @@ async function loadData(id: string) {
   return { project, customer: customer || null, documents }
 }
 
-export default async function ProjectDetailPage({ params }: { params: { id: string } }) {
-  const { project, customer, documents } = await loadData(params.id)
+export default async function ProjectDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
+  const { project, customer, documents } = await loadData(id)
   if (!project) return notFound()
 
   const statusText = project.status || "Unknown"
@@ -107,7 +109,10 @@ export default async function ProjectDetailPage({ params }: { params: { id: stri
               Track and manage all details related to this project.
             </p>
           </div>
-          <div className="shrink-0">
+          <div className="shrink-0 flex gap-2">
+            <Link href={`/rfqs/new?project_id=${project.id}`}>
+              <Button variant="outline">Create RFQ</Button>
+            </Link>
             <Link href={`/projects/${project.id}/edit`}>
               <Button>Edit Project</Button>
             </Link>
@@ -118,6 +123,7 @@ export default async function ProjectDetailPage({ params }: { params: { id: stri
         <Tabs defaultValue="overview" className="w-full">
           <TabsList>
             <TabsTrigger value="overview">Overview</TabsTrigger>
+            <TabsTrigger value="products">Products</TabsTrigger>
             <TabsTrigger value="tasks">Tasks</TabsTrigger>
             <TabsTrigger value="documents">Documents</TabsTrigger>
             <TabsTrigger value="financials">Financials</TabsTrigger>
@@ -125,6 +131,9 @@ export default async function ProjectDetailPage({ params }: { params: { id: stri
 
           <TabsContent value="overview" className="mt-6">
             <OverviewTab project={project} customer={customer} />
+          </TabsContent>
+          <TabsContent value="products" className="mt-6">
+            <ProductsTab projectId={project.id} />
           </TabsContent>
           <TabsContent value="tasks" className="mt-6">
             <TasksTab />

@@ -136,9 +136,10 @@ async function loadData(id: string) {
 export default async function SupplierDetailPage({
   params,
 }: {
-  params: { id: string }
+  params: Promise<{ id: string }>
 }) {
-  const { supplier, contacts, bankAccounts, products } = await loadData(params.id)
+  const { id } = await params
+  const { supplier, contacts, bankAccounts, products } = await loadData(id)
 
   if (!supplier) return notFound()
 

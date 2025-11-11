@@ -135,7 +135,7 @@ export function ContactForm({ contacts, onChange, entityType = "customer" }: Con
                     </Label>
                     <Input
                       id={`contact-${index}-name`}
-                      value={contact.name}
+                      value={contact.name ?? ""}
                       onChange={(e) => updateContact(index, "name", e.target.value)}
                       placeholder="John Smith"
                       required
@@ -145,7 +145,7 @@ export function ContactForm({ contacts, onChange, entityType = "customer" }: Con
                     <Label htmlFor={`contact-${index}-position`}>Position</Label>
                     <Input
                       id={`contact-${index}-position`}
-                      value={contact.position}
+                      value={contact.position ?? ""}
                       onChange={(e) => updateContact(index, "position", e.target.value)}
                       placeholder="Sales Manager"
                     />
@@ -161,7 +161,7 @@ export function ContactForm({ contacts, onChange, entityType = "customer" }: Con
                     <Input
                       id={`contact-${index}-email`}
                       type="email"
-                      value={contact.email}
+                      value={contact.email ?? ""}
                       onChange={(e) => updateContact(index, "email", e.target.value)}
                       placeholder="john@example.com"
                       required
@@ -171,7 +171,7 @@ export function ContactForm({ contacts, onChange, entityType = "customer" }: Con
                     <Label htmlFor={`contact-${index}-department`}>Department</Label>
                     <Input
                       id={`contact-${index}-department`}
-                      value={contact.department}
+                      value={contact.department ?? ""}
                       onChange={(e) => updateContact(index, "department", e.target.value)}
                       placeholder="Sales"
                     />
@@ -184,7 +184,7 @@ export function ContactForm({ contacts, onChange, entityType = "customer" }: Con
                     <Label htmlFor={`contact-${index}-phone`}>Office Phone</Label>
                     <Input
                       id={`contact-${index}-phone`}
-                      value={contact.phone}
+                      value={contact.phone ?? ""}
                       onChange={(e) => updateContact(index, "phone", e.target.value)}
                       placeholder="+1 234 567 8900"
                     />
@@ -193,7 +193,7 @@ export function ContactForm({ contacts, onChange, entityType = "customer" }: Con
                     <Label htmlFor={`contact-${index}-mobile`}>Mobile</Label>
                     <Input
                       id={`contact-${index}-mobile`}
-                      value={contact.mobile}
+                      value={contact.mobile ?? ""}
                       onChange={(e) => updateContact(index, "mobile", e.target.value)}
                       placeholder="+1 234 567 8900"
                     />
@@ -206,7 +206,7 @@ export function ContactForm({ contacts, onChange, entityType = "customer" }: Con
                     <Label htmlFor={`contact-${index}-wechat`}>WeChat</Label>
                     <Input
                       id={`contact-${index}-wechat`}
-                      value={contact.wechat}
+                      value={contact.wechat ?? ""}
                       onChange={(e) => updateContact(index, "wechat", e.target.value)}
                       placeholder="WeChat ID"
                     />
@@ -215,7 +215,7 @@ export function ContactForm({ contacts, onChange, entityType = "customer" }: Con
                     <Label htmlFor={`contact-${index}-whatsapp`}>WhatsApp</Label>
                     <Input
                       id={`contact-${index}-whatsapp`}
-                      value={contact.whatsapp}
+                      value={contact.whatsapp ?? ""}
                       onChange={(e) => updateContact(index, "whatsapp", e.target.value)}
                       placeholder="+1 234 567 8900"
                     />
@@ -227,7 +227,7 @@ export function ContactForm({ contacts, onChange, entityType = "customer" }: Con
                   <Label htmlFor={`contact-${index}-notes`}>Notes</Label>
                   <Input
                     id={`contact-${index}-notes`}
-                    value={contact.notes}
+                    value={contact.notes ?? ""}
                     onChange={(e) => updateContact(index, "notes", e.target.value)}
                     placeholder="Additional information..."
                   />

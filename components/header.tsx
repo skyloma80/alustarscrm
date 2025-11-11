@@ -55,6 +55,11 @@ const menuItems = [
     // icon: Factory,
   },
   {
+    title: "RFQs",
+    href: "/rfqs",
+    // icon: FileText,
+  },
+  {
     title: "Sales Orders",
     href: "#", // Assuming sales orders page doesn't exist yet
     // icon: ShoppingCart,

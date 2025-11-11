@@ -1,5 +1,6 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Building, MapPin, User, Banknote } from "lucide-react"
+import { Building, MapPin, User, Banknote, Mail, Phone, Smartphone, MessageCircle } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
 
 type Supplier = {
   id: string
@@ -25,6 +26,9 @@ type SupplierContact = {
   department: string | null
   email: string
   phone: string | null
+  mobile: string | null
+  wechat: string | null
+  whatsapp: string | null
   avatar_url: string | null
   is_primary: boolean
 }
@@ -252,19 +256,83 @@ export default function OverviewTab({
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="space-y-4">
+              <div className="space-y-6">
                 {contacts.map((contact) => (
-                  <div key={contact.id} className="flex items-start gap-3">
-                    <ContactAvatar name={contact.name} avatarUrl={contact.avatar_url} />
-                    <div className="flex-1 min-w-0">
-                      <div className="text-sm font-medium">{contact.name}</div>
-                      {contact.position && (
-                        <div className="text-xs text-muted-foreground">{contact.position}</div>
-                      )}
-                      {contact.department && contact.position && (
-                        <div className="text-xs text-muted-foreground">
-                          {contact.department}
+                  <div key={contact.id} className="pb-6 last:pb-0 border-b last:border-0">
+                    <div className="flex items-start gap-3 mb-3">
+                      <ContactAvatar name={contact.name} avatarUrl={contact.avatar_url} />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 mb-1">
+                          <div className="text-sm font-medium">{contact.name}</div>
+                          {contact.is_primary && (
+                            <Badge variant="default" className="text-xs">Primary</Badge>
+                          )}
                         </div>
+                        {contact.position && (
+                          <div className="text-xs text-muted-foreground">{contact.position}</div>
+                        )}
+                        {contact.department && (
+                          <div className="text-xs text-muted-foreground">{contact.department}</div>
+                        )}
+                      </div>
+                    </div>
+                    
+                    {/* Contact Methods */}
+                    <div className="space-y-2 ml-13">
+                      {/* Email */}
+                      {contact.email && (
+                        <a
+                          href={`mailto:${contact.email}`}
+                          className="flex items-center gap-2 text-sm hover:text-primary transition-colors group"
+                        >
+                          <Mail className="h-4 w-4 text-muted-foreground group-hover:text-primary" />
+                          <span className="hover:underline">{contact.email}</span>
+                        </a>
+                      )}
+                      
+                      {/* Office Phone */}
+                      {contact.phone && (
+                        <a
+                          href={`tel:${contact.phone}`}
+                          className="flex items-center gap-2 text-sm hover:text-primary transition-colors group"
+                        >
+                          <Phone className="h-4 w-4 text-muted-foreground group-hover:text-primary" />
+                          <span className="hover:underline">{contact.phone}</span>
+                        </a>
+                      )}
+                      
+                      {/* Mobile */}
+                      {contact.mobile && (
+                        <a
+                          href={`tel:${contact.mobile}`}
+                          className="flex items-center gap-2 text-sm hover:text-primary transition-colors group"
+                        >
+                          <Smartphone className="h-4 w-4 text-muted-foreground group-hover:text-primary" />
+                          <span className="hover:underline">{contact.mobile}</span>
+                        </a>
+                      )}
+                      
+                      {/* WeChat */}
+                      {contact.wechat && (
+                        <div className="flex items-center gap-2 text-sm">
+                          <MessageCircle className="h-4 w-4 text-muted-foreground" />
+                          <span className="text-muted-foreground">WeChat:</span>
+                          <span className="font-mono">{contact.wechat}</span>
+                        </div>
+                      )}
+                      
+                      {/* WhatsApp */}
+                      {contact.whatsapp && (
+                        <a
+                          href={`https://wa.me/${contact.whatsapp.replace(/[^0-9]/g, '')}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center gap-2 text-sm hover:text-primary transition-colors group"
+                        >
+                          <Phone className="h-4 w-4 text-muted-foreground group-hover:text-primary" />
+                          <span className="text-muted-foreground">WhatsApp:</span>
+                          <span className="hover:underline">{contact.whatsapp}</span>
+                        </a>
                       )}
                     </div>
                   </div>
