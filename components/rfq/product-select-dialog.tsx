@@ -34,6 +34,7 @@ interface ProductSelectDialogProps {
   onOpenChange: (open: boolean) => void;
   onSelectProducts: (items: RFQItem[]) => void;
   projectId?: string;
+  excludeItems?: RFQItem[]; // 已选中的产品，用于过滤
 }
 
 export function ProductSelectDialog({
@@ -41,6 +42,7 @@ export function ProductSelectDialog({
   onOpenChange,
   onSelectProducts,
   projectId,
+  excludeItems = [],
 }: ProductSelectDialogProps) {
   const [products, setProducts] = useState<Product[]>([]);
   const [selectedProducts, setSelectedProducts] = useState<Set<string>>(new Set());
@@ -73,11 +75,24 @@ export function ProductSelectDialog({
     }
   };
 
-  const filteredProducts = products.filter(product =>
-    product.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    product.sku.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    product.part_number?.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  // 创建已选中产品的ID集合，支持按product_id、sku和product_name匹配
+  const excludedProductIds = new Set(excludeItems?.map(item => item.product_id).filter(Boolean));
+  const excludedSkus = new Set(excludeItems?.map(item => item.sku).filter(Boolean));
+  const excludedNames = new Set(excludeItems?.map(item => item.product_name).filter(Boolean));
+
+  const filteredProducts = products.filter(product => {
+    // 过滤掉已选中的产品
+    if (excludedProductIds.has(product.id) || 
+        excludedSkus.has(product.sku) || 
+        excludedNames.has(product.name)) {
+      return false;
+    }
+    
+    // 应用搜索过滤
+    return product.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+           product.sku.toLowerCase().includes(searchTerm.toLowerCase()) ||
+           product.part_number?.toLowerCase().includes(searchTerm.toLowerCase());
+  });
 
   const handleToggleProduct = (productId: string) => {
     const newSelected = new Set(selectedProducts);

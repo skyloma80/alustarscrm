@@ -12,6 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Save, Mail, Globe, Bell, Palette } from "lucide-react"
+import { MainLayout } from "@/components/layout/main-layout"
 
 interface UserSettings {
   id?: string
@@ -153,16 +154,36 @@ export default function UserSettingsPage() {
     setSettings(prev => ({ ...prev, [field]: value }))
   }
 
+  const fillDefaultTemplate = () => {
+    setSettings(prev => ({
+      ...prev,
+      rfq_email_company_name: '贵公司',
+      rfq_email_subject: '报价邀请函: {rfq_number}',
+      rfq_email_greeting: '尊敬的供应商，您好！',
+      rfq_email_intro: '我们诚邀您为以下项目提供报价：',
+      rfq_email_closing: '请在截止日期前提供您的最优报价，如有疑问请随时联系我们。',
+      rfq_email_signature: '此致敬礼！',
+      rfq_email_footer: '期待您的及时回复！如有任何疑问，欢迎随时联系我们。'
+    }))
+    toast({
+      title: "成功",
+      description: "已填充默认中文模版",
+    })
+  }
+
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="text-center">Loading...</div>
-      </div>
+      <MainLayout>
+        <div className="flex items-center justify-center min-h-screen">
+          <div className="text-center">Loading...</div>
+        </div>
+      </MainLayout>
     )
   }
 
   return (
-    <div className="container mx-auto p-6 max-w-4xl">
+    <MainLayout>
+      <div className="container mx-auto p-6 max-w-4xl">
       <div className="mb-6">
         <h1 className="text-3xl font-bold text-foreground">User Settings</h1>
         <p className="text-muted-foreground mt-2">Manage your personal preferences and configurations</p>
@@ -266,45 +287,58 @@ export default function UserSettingsPage() {
         <TabsContent value="rfq">
           <Card>
             <CardHeader>
-              <CardTitle>RFQ Email Template</CardTitle>
-              <CardDescription>Customize your Request for Quotation email template</CardDescription>
+              <div className="flex justify-between items-start">
+                <div>
+                  <CardTitle>RFQ Email Template</CardTitle>
+                  <CardDescription>Customize your Request for Quotation email template</CardDescription>
+                </div>
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  onClick={fillDefaultTemplate}
+                  className="shrink-0"
+                >
+                  使用默认中文模版
+                </Button>
+              </div>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="rfq_email_company_name">Company Name</Label>
+                <Label htmlFor="rfq_email_company_name">公司名称</Label>
                 <Input
                   id="rfq_email_company_name"
-                  placeholder="Your Company Name"
+                  placeholder="贵公司"
                   value={settings.rfq_email_company_name || ''}
                   onChange={(e) => handleChange('rfq_email_company_name', e.target.value)}
                 />
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="rfq_email_subject">Email Subject</Label>
+                <Label htmlFor="rfq_email_subject">邮件主题</Label>
                 <Input
                   id="rfq_email_subject"
-                  placeholder="Request for Quotation - {product_name}"
+                  placeholder="报价邀请函: {rfq_number}"
                   value={settings.rfq_email_subject || ''}
                   onChange={(e) => handleChange('rfq_email_subject', e.target.value)}
                 />
+                <p className="text-sm text-muted-foreground">使用 {"{rfq_number}"} 作为 RFQ 编号占位符</p>
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="rfq_email_greeting">Greeting</Label>
+                <Label htmlFor="rfq_email_greeting">问候语</Label>
                 <Input
                   id="rfq_email_greeting"
-                  placeholder="Dear Supplier,"
+                  placeholder="尊敬的供应商，您好！"
                   value={settings.rfq_email_greeting || ''}
                   onChange={(e) => handleChange('rfq_email_greeting', e.target.value)}
                 />
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="rfq_email_intro">Introduction</Label>
+                <Label htmlFor="rfq_email_intro">开场白</Label>
                 <Textarea
                   id="rfq_email_intro"
-                  placeholder="We are interested in purchasing..."
+                  placeholder="我们诚邀您为以下项目提供报价："
                   rows={3}
                   value={settings.rfq_email_intro || ''}
                   onChange={(e) => handleChange('rfq_email_intro', e.target.value)}
@@ -312,10 +346,10 @@ export default function UserSettingsPage() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="rfq_email_closing">Closing</Label>
+                <Label htmlFor="rfq_email_closing">结束语</Label>
                 <Textarea
                   id="rfq_email_closing"
-                  placeholder="Please provide your best quotation..."
+                  placeholder="请在截止日期前提供您的最优报价，如有疑问请随时联系我们。"
                   rows={2}
                   value={settings.rfq_email_closing || ''}
                   onChange={(e) => handleChange('rfq_email_closing', e.target.value)}
@@ -323,10 +357,10 @@ export default function UserSettingsPage() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="rfq_email_signature">Signature</Label>
+                <Label htmlFor="rfq_email_signature">签名</Label>
                 <Textarea
                   id="rfq_email_signature"
-                  placeholder="Best regards,\nYour Name\nYour Title"
+                  placeholder="此致敬礼！"
                   rows={3}
                   value={settings.rfq_email_signature || ''}
                   onChange={(e) => handleChange('rfq_email_signature', e.target.value)}
@@ -334,10 +368,10 @@ export default function UserSettingsPage() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="rfq_email_footer">Footer</Label>
+                <Label htmlFor="rfq_email_footer">页脚信息</Label>
                 <Textarea
                   id="rfq_email_footer"
-                  placeholder="Company Address | Phone | Website"
+                  placeholder="期待您的及时回复！如有任何疑问，欢迎随时联系我们。"
                   rows={2}
                   value={settings.rfq_email_footer || ''}
                   onChange={(e) => handleChange('rfq_email_footer', e.target.value)}
@@ -477,6 +511,7 @@ export default function UserSettingsPage() {
           {saving ? 'Saving...' : 'Save Settings'}
         </Button>
       </div>
-    </div>
+      </div>
+    </MainLayout>
   )
 }

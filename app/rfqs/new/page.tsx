@@ -13,21 +13,26 @@ import {
   SelectTrigger, 
   SelectValue 
 } from '@/components/ui/select';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { 
   Calendar,
   X,
+  ChevronDown,
   Plus,
   Upload,
   FileText,
   Trash2,
   Package,
-  Loader2
+  Loader2,
+  Paperclip
 } from 'lucide-react';
 import { RFQItem, Supplier } from '@/lib/types/rfq';
 import { MainLayout } from '@/components/layout/main-layout';
 import { ProductSelectDialog } from '@/components/rfq/product-select-dialog';
+import { SupplierSelectDialog } from '@/components/rfq/supplier-select-dialog';
+import { DocumentSelectDialog } from '@/components/rfq/document-select-dialog';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 
@@ -56,20 +61,23 @@ export default function NewRFQPage() {
   });
 
   const [selectedSuppliers, setSelectedSuppliers] = useState<string[]>([]);
-  const [items, setItems] = useState<RFQItem[]>([{
-    product_name: '',
-    sku: '',
-    part_number: '',
-    description: '',
-    quantity: 1,
-    unit: 'pcs',
-  }]);
+  const [items, setItems] = useState<RFQItem[]>([]);
   
-  // File upload state
+  // File and document state
   const [uploadedFiles, setUploadedFiles] = useState<Array<{
+    id: string;
     name: string;
     path: string;
     size: number;
+    type: string;
+  }>>([]);
+  const [selectedDocumentIds, setSelectedDocumentIds] = useState<string[]>([]);
+  const [availableDocuments, setAvailableDocuments] = useState<Array<{
+    id: string;
+    name: string;
+    size: number;
+    path: string;
+    created_at: string;
     type: string;
   }>>([]);
   const [uploading, setUploading] = useState(false);
@@ -122,8 +130,19 @@ export default function NewRFQPage() {
     loadSuppliers();
   }, [selectedProjectId]);
 
+  // 供应商选择弹窗时，候选供应商排除已选
+  const availableSuppliers = suppliers.filter(s => !selectedSuppliers.includes(s.id));
+  // 产品选择弹窗时，候选产品排除已选
+  // 假设 products 变量存在，若需产品弹窗前处理，需传递过滤后的可选产品
+
+  // 产品选择后，items 去重（按 product_name+sku 判断唯一）
   const handleSelectProducts = (selectedItems: RFQItem[]) => {
-    setItems([...items, ...selectedItems]);
+    // 合并后去重
+    const allItems = [...items, ...selectedItems];
+    const uniqueItems = allItems.filter((item, idx, arr) =>
+      arr.findIndex(i => i.product_name === item.product_name && i.sku === item.sku) === idx
+    );
+    setItems(uniqueItems);
   };
 
   const handleImportItems = () => {
@@ -131,10 +150,8 @@ export default function NewRFQPage() {
     alert('Import functionality will be implemented soon. You can manually add items for now.');
   };
 
-  const handleAddSupplier = (supplierId: string) => {
-    if (supplierId && !selectedSuppliers.includes(supplierId)) {
-      setSelectedSuppliers([...selectedSuppliers, supplierId]);
-    }
+  const handleSelectSuppliers = (supplierIds: string[]) => {
+    setSelectedSuppliers(supplierIds);
   };
 
   const handleRemoveSupplier = (supplierId: string) => {
@@ -153,9 +170,7 @@ export default function NewRFQPage() {
   };
 
   const handleRemoveItem = (index: number) => {
-    if (items.length > 1) {
-      setItems(items.filter((_, i) => i !== index));
-    }
+    setItems(items.filter((_, i) => i !== index));
   };
 
   const handleItemChange = (index: number, field: keyof RFQItem, value: any) => {
@@ -167,96 +182,99 @@ export default function NewRFQPage() {
   // File upload handler
   const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const files = event.target.files;
-    if (!files || files.length === 0) return;
+    if (!files || files.length === 0 || !selectedProjectId) return;
 
     setUploading(true);
     const supabase = createClient();
 
     try {
-      const {
-        data: { user },
-        error: userError,
-      } = await supabase.auth.getUser();
+      const uploadPromises = Array.from(files).map(async (file) => {
+        const fileExt = file.name.split('.').pop();
+        const fileName = `${Math.random().toString(36).substring(2)}-${Date.now()}.${fileExt}`;
+        const filePath = `rfq_attachments/${selectedProjectId}/${fileName}`;
+
+        // Upload file to storage
+        const { error: uploadError } = await supabase.storage
+          .from('documents')
+          .upload(filePath, file);
+
+        if (uploadError) {
+          console.error('Error uploading file:', uploadError);
+          throw uploadError;
+        }
+
+        // Get public URL
+        const { data: { publicUrl } } = supabase.storage
+          .from('documents')
+          .getPublicUrl(filePath);
+
+        return {
+          id: filePath,
+          name: file.name,
+          path: filePath,
+          url: publicUrl,
+          size: file.size,
+          type: file.type
+        };
+      });
+
+      const uploadedFiles = await Promise.all(uploadPromises);
+      setUploadedFiles(prev => [...prev, ...uploadedFiles]);
       
-      if (userError || !user) {
-        throw new Error('Unable to verify current user.');
-      }
-
-      for (const file of Array.from(files)) {
-        // Validate file size (50MB limit)
-        if (file.size > 52428800) {
-          toast({
-            title: 'File too large',
-            description: `${file.name} exceeds 50MB limit`,
-            variant: 'destructive',
-          });
-          continue;
-        }
-
-        // Upload to private documents bucket
-        const filePath = `rfq/${Date.now()}-${file.name}`;
-        const { error: storageError } = await supabase.storage
-          .from('documents')  // ✅ Private bucket
-          .upload(filePath, file, { cacheControl: '3600', upsert: false });
-
-        if (storageError) {
-          throw storageError;
-        }
-
-        // Add to uploaded files list
-        setUploadedFiles(prev => [
-          ...prev,
-          {
-            name: file.name,
-            path: filePath,
-            size: file.size,
-            type: file.type,
-          },
-        ]);
-
-        toast({
-          title: 'Upload successful',
-          description: `${file.name} has been uploaded.`,
-        });
-      }
-    } catch (error) {
-      console.error('Failed to upload file:', error);
       toast({
-        title: 'Upload failed',
-        description: error instanceof Error ? error.message : 'Please try again.',
+        title: '文件上传成功',
+        description: `已上传 ${uploadedFiles.length} 个文件`,
+      });
+    } catch (error) {
+      console.error('上传文件时出错:', error);
+      toast({
+        title: '上传失败',
+        description: error instanceof Error ? error.message : '上传文件时出错',
         variant: 'destructive',
       });
     } finally {
       setUploading(false);
-      // Reset input
-      event.target.value = '';
+      // Reset file input to allow re-uploading the same file
+      if (event.target) {
+        event.target.value = '';
+      }
     }
   };
 
-  // Remove uploaded file
-  const handleRemoveFile = async (filePath: string) => {
-    const supabase = createClient();
+  // 处理删除文件
+  const handleRemoveFile = (index: number) => {
+    setUploadedFiles(prev => prev.filter((_, i) => i !== index));
+  };
+
+  // 处理选择项目文档
+  const handleSelectDocuments = (documentIds: string[]) => {
+    setSelectedDocumentIds(documentIds);
     
-    try {
-      const { error } = await supabase.storage
-        .from('documents')
-        .remove([filePath]);
-
-      if (error) throw error;
-
-      setUploadedFiles(prev => prev.filter(f => f.path !== filePath));
-      toast({
-        title: 'File removed',
-        description: 'File has been removed successfully.',
-      });
-    } catch (error) {
-      console.error('Failed to remove file:', error);
-      toast({
-        title: 'Failed to remove file',
-        description: error instanceof Error ? error.message : 'Please try again.',
-        variant: 'destructive',
-      });
-    }
+    // 获取选中的文档信息
+    const selectedDocuments = availableDocuments.filter(doc => 
+      documentIds.includes(doc.id)
+    ).map(doc => ({
+      id: doc.id,
+      name: doc.name,
+      path: doc.path,
+      size: doc.size,
+      type: doc.type || 'application/octet-stream'
+    }));
+    
+    // 更新上传的文件列表
+    setUploadedFiles(prev => {
+      // 过滤掉已取消选择的文档
+      const filtered = prev.filter(file => 
+        !file.id || documentIds.includes(file.id)
+      );
+      
+      // 添加新选择的文档
+      const newDocuments = selectedDocuments.filter(doc => 
+        !prev.some(file => file.id === doc.id)
+      );
+      
+      return [...filtered, ...newDocuments];
+    });
   };
 
   // Format file size
@@ -268,50 +286,222 @@ export default function NewRFQPage() {
     return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
   };
 
+  // Load available documents when project changes
+  useEffect(() => {
+    if (!selectedProjectId) return;
 
+    const loadProjectDocuments = async () => {
+      try {
+        const supabase = createClient();
+        const { data, error } = await supabase
+          .from('files')
+          .select('*')
+          .eq('ref_id', selectedProjectId)
+          .eq('scope', 'project');
+        
+        if (error) throw error;
+        setAvailableDocuments(data || []);
+      } catch (error) {
+        console.error('Error loading project documents:', error);
+      }
+    };
+
+    loadProjectDocuments();
+  }, [selectedProjectId]);
+
+
+  // 定义附件类型
+  interface AttachmentFile {
+    id: string;
+    name: string;
+    path: string;
+    size: number;
+    type: string;
+    url?: string;
+    content?: ArrayBuffer;
+  }
+
+  // 将所有上传/选择的附件，统一整理为后端要求的附件格式 [{name, path, type, content}]
+  async function getStandardAttachments(files: (AttachmentFile | {
+    id: string;
+    name: string;
+    size: number;
+    path: string;
+    created_at: string;
+    type: string;
+    url?: string;
+    content?: ArrayBuffer;
+  })[]): Promise<Array<{
+    name: string;
+    path: string;
+    type: string;
+    size: number;
+    content?: Buffer;
+  }>> {
+    console.log('原始附件数据:', files);
+    
+    // 处理每个文件，下载内容
+    const attachments = await Promise.all((files || []).map(async (file) => {
+      try {
+        let fileContent = 'content' in file ? file.content : undefined;
+        
+        // 如果没有内容但有URL，则下载文件内容
+        if (!fileContent && (file.url || file.path)) {
+          const fileUrl = file.url || `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/documents/${file.path}`;
+          console.log(`正在下载文件: ${fileUrl}`);
+          
+          const response = await fetch(fileUrl);
+          if (!response.ok) {
+            throw new Error(`下载文件失败: ${response.status} ${response.statusText}`);
+          }
+          
+          fileContent = await response.arrayBuffer();
+          console.log(`文件下载成功: ${file.name}, 大小: ${fileContent.byteLength} 字节`);
+        }
+        
+        const attachment = {
+          name: file.name || '',
+          path: file.path || '',
+          type: file.type || 'application/octet-stream',
+          size: file.size || 0,
+          ...(fileContent ? { content: Buffer.from(fileContent) } : {})
+        };
+        
+        console.log('处理后的附件:', {
+          ...attachment,
+          content: fileContent ? `[Buffer ${fileContent.byteLength} bytes]` : 'No content'
+        });
+        
+        return attachment;
+      } catch (error) {
+        console.error(`处理文件 ${file.name} 时出错:`, error);
+        return null;
+      }
+    }));
+    
+    // 过滤掉处理失败的文件
+    const validAttachments = attachments.filter((att): att is NonNullable<typeof att> => {
+      const isValid = Boolean(att !== null && att.name && (att.path || ('content' in att && att.content)) && att.type);
+      if (!isValid) {
+        console.warn('无效的附件数据，将被过滤:', att);
+      }
+      return isValid;
+    });
+    
+    console.log('最终有效的附件列表:', validAttachments.map(a => ({
+      ...a,
+      content: 'content' in a ? `[Buffer ${a.content?.length || 0} bytes]` : 'No content'
+    })));
+    
+    return validAttachments;
+  }
+
+  // Handle form submission
   const handleSubmit = async (status: 'Draft' | 'Sent') => {
     if (!selectedProjectId) {
-      alert('Please select a project');
+      alert('请选择一个项目');
       return;
     }
 
     if (!formData.response_deadline) {
-      alert('Please set a response deadline');
+      alert('请设置回复截止日期');
       return;
     }
 
-    if (selectedSuppliers.length === 0) {
-      alert('Please select at least one supplier');
+    if (status === 'Sent' && selectedSuppliers.length === 0) {
+      alert('请至少选择一个供应商');
       return;
     }
 
     if (items.some(item => !item.product_name || !item.quantity)) {
-      alert('Please fill in all required fields for items');
+      alert('请填写所有必填项');
       return;
     }
 
     setLoading(true);
     try {
-      const res = await fetch('/api/rfqs', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          project_id: selectedProjectId,
-          ...formData,
-          supplier_ids: selectedSuppliers,
-          items,
-          status,
-          attachments: uploadedFiles,  // Include uploaded files
-        }),
+      // 准备 FormData
+      const formDataObj = new FormData();
+      
+      // 添加基本表单数据
+      formDataObj.append('project_id', selectedProjectId);
+      formDataObj.append('status', status);
+      formDataObj.append('response_deadline', formData.response_deadline);
+      if (formData.special_instructions) {
+        formDataObj.append('special_instructions', formData.special_instructions);
+      }
+      
+      // 添加供应商
+      selectedSuppliers.forEach(id => {
+        formDataObj.append('supplier_ids[]', id);
+      });
+      
+      // 添加项目
+      items.forEach((item, index) => {
+        formDataObj.append(`items[${index}][product_name]`, item.product_name);
+        formDataObj.append(`items[${index}][description]`, item.description || '');
+        formDataObj.append(`items[${index}][quantity]`, item.quantity.toString());
+        formDataObj.append(`items[${index}][unit]`, item.unit || '');
+        formDataObj.append(`items[${index}][remarks]`, item.remarks || '');
+      });
+      
+      // 添加附件
+      const localFiles: File[] = [];
+      const supabaseFiles: Array<{
+        id: string;
+        name: string;
+        path: string;
+        size: number;
+        type: string;
+      }> = [];
+      
+      uploadedFiles.forEach((file, index) => {
+        // 如果是本地文件（有 file 属性）
+        if ('file' in file && file.file instanceof File) {
+          localFiles.push(file.file);
+        }
+        // 如果是 Supabase 文件
+        else if (file.path) {
+          supabaseFiles.push({
+            id: file.id,
+            name: file.name,
+            path: file.path,
+            size: file.size,
+            type: file.type || 'application/octet-stream'
+          });
+        }
       });
 
-      if (!res.ok) throw new Error('Failed to create RFQ');
+      // 添加本地文件
+      localFiles.forEach(file => {
+        formDataObj.append('files', file);
+      });
+
+      // 添加 Supabase 文件（统一为一个数组）
+      if (supabaseFiles.length > 0) {
+        const blob = new Blob([JSON.stringify(supabaseFiles)], { type: 'application/json' });
+        formDataObj.append('supabaseFiles', blob, 'files.json');
+      }
+      
+      console.log('准备提交的表单数据:', Object.fromEntries(formDataObj.entries()));
+      
+      // 发送请求
+      const res = await fetch('/api/rfqs', {
+        method: 'POST',
+        body: formDataObj,
+        // 不要手动设置 Content-Type，让浏览器自动设置正确的 boundary
+      });
+
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        throw new Error(errorData.error || '创建RFQ失败');
+      }
 
       const data = await res.json();
       router.push(`/rfqs/${data.id}`);
     } catch (error) {
-      console.error('Error creating RFQ:', error);
-      alert('Failed to create RFQ');
+      console.error('创建RFQ时出错:', error);
+      alert(error instanceof Error ? error.message : '创建RFQ失败');
     } finally {
       setLoading(false);
     }
@@ -416,35 +606,72 @@ export default function NewRFQPage() {
           <Card>
             <CardContent className="pt-6">
               <Label>Select Supplier(s)</Label>
-              <Select onValueChange={handleAddSupplier}>
-                <SelectTrigger className="mt-2">
-                  <SelectValue placeholder="Search by supplier name or code..." />
-                </SelectTrigger>
-                <SelectContent>
-                  {suppliers.map(supplier => (
-                    <SelectItem key={supplier.id} value={supplier.id}>
-                      {supplier.name} ({supplier.supplier_number})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <div className="mt-2">
+                {/* 供应商选择弹窗，过滤掉已选，避免重复 */}
+                <SupplierSelectDialog
+                  suppliers={availableSuppliers}
+                  selectedSupplierIds={selectedSuppliers}
+                  onSelect={handleSelectSuppliers}
+                >
+                  <Button
+                    variant="outline"
+                    className="w-full justify-between"
+                    disabled={suppliers.length === 0}
+                  >
+                    {selectedSuppliers.length > 0 ? (
+                      <span className="truncate">
+                        {selectedSuppliers.length} supplier{selectedSuppliers.length > 1 ? 's' : ''} selected
+                      </span>
+                    ) : (
+                      <span className="text-muted-foreground">Select suppliers...</span>
+                    )}
+                    <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                  </Button>
+                </SupplierSelectDialog>
+              </div>
               
               {selectedSuppliers.length > 0 && (
-                <div className="mt-4 flex flex-wrap gap-2">
-                  {selectedSuppliers.map(supplierId => {
-                    const supplier = suppliers.find(s => s.id === supplierId);
-                    return supplier ? (
-                      <Badge key={supplierId} variant="secondary" className="px-3 py-1">
-                        {supplier.name}
-                        <button
-                          onClick={() => handleRemoveSupplier(supplierId)}
-                          className="ml-2 hover:text-red-500"
-                        >
-                          <X className="h-3 w-3" />
-                        </button>
-                      </Badge>
-                    ) : null;
-                  })}
+                <div className="mt-4">
+                  <h4 className="text-sm font-medium mb-2">Selected Suppliers ({selectedSuppliers.length})</h4>
+                  <ScrollArea className="max-h-40 overflow-y-auto rounded-md border p-2">
+                    <div className="space-y-2">
+                      {selectedSuppliers.map(supplierId => {
+                        const supplier = suppliers.find(s => s.id === supplierId);
+                        return supplier ? (
+                          <div 
+                            key={supplierId} 
+                            className="flex items-center justify-between rounded-md border p-3 text-sm"
+                          >
+                            <div>
+                              <div className="font-medium">
+                                {supplier.name_cn || supplier.name}
+                                {supplier.name_cn && (
+                                  <span className="text-muted-foreground ml-2">
+                                    {supplier.name}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-muted-foreground text-xs">
+                                {supplier.supplier_number}
+                                {supplier.email && ` • ${supplier.email}`}
+                              </div>
+                            </div>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-6 w-6"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleRemoveSupplier(supplierId);
+                              }}
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+                        ) : null;
+                      })}
+                    </div>
+                  </ScrollArea>
                 </div>
               )}
             </CardContent>
@@ -482,43 +709,52 @@ export default function NewRFQPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {items.map((item, index) => (
-                      <tr key={index} className="border-b">
-                        <td className="px-6 py-4">
-                          <Input
-                            value={item.product_name}
-                            onChange={(e) => handleItemChange(index, 'product_name', e.target.value)}
-                            placeholder="Enter item name"
-                          />
-                        </td>
-                        <td className="px-6 py-4">
-                          <Input
-                            value={item.sku || item.part_number || ''}
-                            onChange={(e) => handleItemChange(index, 'sku', e.target.value)}
-                            placeholder="SKU"
-                          />
-                        </td>
-                        <td className="px-6 py-4">
-                          <Input
-                            type="number"
-                            min="1"
-                            value={item.quantity}
-                            onChange={(e) => handleItemChange(index, 'quantity', parseInt(e.target.value))}
-                            className="w-24"
-                          />
-                        </td>
-                        <td className="px-6 py-4">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleRemoveItem(index)}
-                            disabled={items.length === 1}
-                          >
-                            <Trash2 className="h-4 w-4 text-red-500" />
-                          </Button>
+                    {items.length > 0 ? (
+                      items.map((item, index) => (
+                        <tr key={index} className="border-b">
+                          <td className="px-6 py-4">
+                            <Input
+                              value={item.product_name}
+                              onChange={(e) => handleItemChange(index, 'product_name', e.target.value)}
+                              placeholder="Enter item name"
+                            />
+                          </td>
+                          <td className="px-6 py-4">
+                            <Input
+                              value={item.sku || item.part_number || ''}
+                              onChange={(e) => handleItemChange(index, 'sku', e.target.value)}
+                              placeholder="SKU"
+                            />
+                          </td>
+                          <td className="px-6 py-4">
+                            <Input
+                              type="number"
+                              min="1"
+                              value={item.quantity}
+                              onChange={(e) => handleItemChange(index, 'quantity', parseInt(e.target.value))}
+                              className="w-24"
+                            />
+                          </td>
+                          <td className="px-6 py-4">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleRemoveItem(index)}
+                            >
+                              <Trash2 className="h-4 w-4 text-red-500" />
+                            </Button>
+                          </td>
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td colSpan={4} className="px-6 py-12 text-center text-muted-foreground">
+                          <Package className="h-12 w-12 mx-auto mb-4 text-muted-foreground/50" />
+                          <p className="text-lg font-medium mb-1">No items added</p>
+                          <p className="text-sm">Add items manually or select from the product library</p>
                         </td>
                       </tr>
-                    ))}
+                    )}
                   </tbody>
                 </table>
               </div>
@@ -544,74 +780,96 @@ export default function NewRFQPage() {
             </CardContent>
           </Card>
 
-          {/* Attach Documents */}
+          {/* Supporting Documents */}
           <Card>
-            <CardContent className="pt-6">
-              <div className="space-y-2">
-                <Label>Attach Supporting Documents</Label>
-                <p className="text-sm text-slate-500">e.g., technical drawings, specifications</p>
-              </div>
-              <div className="mt-4">
-                <div className="flex items-center justify-center w-full">
-                  <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed rounded-lg cursor-pointer bg-slate-50 dark:bg-slate-800/40 hover:bg-slate-100 dark:hover:bg-slate-800/60">
-                    <div className="flex flex-col items-center justify-center pt-5 pb-6">
-                      {uploading ? (
-                        <>
-                          <Loader2 className="h-10 w-10 text-slate-400 mb-2 animate-spin" />
-                          <p className="text-sm text-slate-500">Uploading...</p>
-                        </>
-                      ) : (
-                        <>
-                          <Upload className="h-10 w-10 text-slate-400 mb-2" />
-                          <p className="mb-2 text-sm text-slate-500">
-                            <span className="font-semibold">Click to upload</span> or drag and drop
-                          </p>
-                          <p className="text-xs text-slate-500">PDF, DOC, XLSX, PNG, JPG (MAX. 50MB)</p>
-                        </>
-                      )}
-                    </div>
-                    <input 
-                      type="file" 
-                      className="hidden" 
-                      multiple
-                      onChange={handleFileUpload}
-                      disabled={uploading}
-                      accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.gif,.webp,.zip,.rar,.txt,.csv"
-                    />
-                  </label>
-                </div>
+            <CardHeader>
+              <CardTitle>Supporting Documents</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-4">
+                <DocumentSelectDialog
+                  projectId={selectedProjectId}
+                  selectedDocuments={selectedDocumentIds}
+                  onSelect={handleSelectDocuments}
+                >
+                  <Button
+                    variant="outline"
+                    className="w-full justify-between"
+                    disabled={!selectedProjectId}
+                  >
+                    <span className="truncate">
+                      {selectedDocumentIds.length > 0 
+                        ? `${selectedDocumentIds.length} document${selectedDocumentIds.length > 1 ? 's' : ''} selected`
+                        : 'Select documents from project...'}
+                    </span>
+                    <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                  </Button>
+                </DocumentSelectDialog>
 
-                {/* Uploaded Files List */}
-                {uploadedFiles.length > 0 && (
-                  <div className="mt-4 space-y-2">
-                    <p className="text-sm font-medium">Uploaded Files ({uploadedFiles.length})</p>
-                    <div className="space-y-2">
-                      {uploadedFiles.map((file, index) => (
-                        <div
-                          key={index}
-                          className="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-800/40 rounded-lg"
-                        >
-                          <div className="flex items-center gap-3">
-                            <FileText className="h-5 w-5 text-slate-400" />
-                            <div>
-                              <p className="text-sm font-medium">{file.name}</p>
-                              <p className="text-xs text-slate-500">{formatFileSize(file.size)}</p>
-                            </div>
-                          </div>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleRemoveFile(file.path)}
-                            disabled={uploading}
-                          >
-                            <X className="h-4 w-4 text-red-500" />
-                          </Button>
-                        </div>
-                      ))}
+                <div className="border-2 border-dashed rounded-lg p-6 text-center">
+                  <div className="flex flex-col items-center justify-center space-y-2">
+                    <Upload className="h-10 w-10 text-muted-foreground" />
+                    <div className="text-sm text-muted-foreground">
+                      <label
+                        htmlFor="file-upload"
+                        className="relative cursor-pointer rounded-md font-medium text-primary hover:text-primary/80 focus-within:outline-none focus-within:ring-2 focus-within:ring-offset-2 focus-within:ring-primary"
+                      >
+                        <span>Or upload new files</span>
+                        <input
+                          id="file-upload"
+                          name="file-upload"
+                          type="file"
+                          className="sr-only"
+                          multiple
+                          onChange={handleFileUpload}
+                          disabled={uploading || !selectedProjectId}
+                        />
+                      </label>
+                      <p className="pl-1">and they'll be added to project documents</p>
                     </div>
+                    <p className="text-xs text-muted-foreground">
+                      PDF, DOCX, XLSX up to 10MB
+                    </p>
                   </div>
-                )}
+                </div>
               </div>
+
+              {uploadedFiles.length > 0 && (
+                <div className="mt-4">
+                  <h4 className="text-sm font-medium mb-2">Attached Files ({uploadedFiles.length})</h4>
+                  <div className="space-y-2">
+                    {uploadedFiles.map((file, index) => (
+                      <div key={file.id || index} className="flex items-center justify-between p-2 border rounded-md">
+                        <div className="flex items-center space-x-2">
+                          <FileText className="h-4 w-4 text-muted-foreground" />
+                          <span className="text-sm truncate max-w-xs">{file.name}</span>
+                          <span className="text-xs text-muted-foreground">
+                            {(file.size / 1024).toFixed(1)} KB
+                          </span>
+                        </div>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-6 w-6"
+                          onClick={() => {
+                            // Remove from selected documents if it's a project document
+                            if (file.id) {
+                              setSelectedDocumentIds(prev => 
+                                prev.filter(id => id !== file.id)
+                              );
+                            } else {
+                              // Otherwise, remove from uploaded files
+                              handleRemoveFile(index);
+                            }
+                          }}
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </CardContent>
           </Card>
 
@@ -640,6 +898,7 @@ export default function NewRFQPage() {
         onOpenChange={setProductDialogOpen}
         onSelectProducts={handleSelectProducts}
         projectId={selectedProjectId}
+        excludeItems={items}
       />
     </MainLayout>
   );

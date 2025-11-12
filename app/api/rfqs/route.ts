@@ -1,5 +1,28 @@
 import { createClient } from '@/lib/supabase/server';
 import { NextResponse } from 'next/server';
+import { EmailService } from '@/lib/services/email-service';
+
+interface Contact {
+  id: string;
+  email: string | null;
+  is_primary: boolean;
+}
+
+interface SupplierInfo {
+  id: string;
+  name: string;
+  email?: string | null;
+  contacts?: Contact[];
+  primary_contact_id?: string | null;
+}
+
+interface SupplierWithEmail {
+  id: string;
+  name: string;
+  name_en?: string;
+  supplier_number?: string;
+  email: string;
+}
 
 // GET /api/rfqs - 获取RFQ列表
 export async function GET(request: Request) {
@@ -45,12 +68,79 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const supabase = await createClient();
-    const body = await request.json();
-
+    
     // 获取当前用户
     const { data: { user }, error: userError } = await supabase.auth.getUser();
     if (userError || !user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    
+    // 检查 Content-Type 是否为 multipart/form-data
+    const contentType = request.headers.get('content-type');
+    let body: any = {};
+    
+    if (contentType && contentType.includes('multipart/form-data')) {
+      // 处理 FormData
+      const formData = await request.formData();
+      body = Object.fromEntries(formData.entries());
+      
+      // 处理数组字段
+      if (formData.getAll('supplier_ids[]').length > 0) {
+        body.supplier_ids = formData.getAll('supplier_ids[]');
+      }
+      
+      // 处理项目
+      const items = [];
+      let index = 0;
+      while (formData.has(`items[${index}][product_name]`)) {
+        items.push({
+          product_name: formData.get(`items[${index}][product_name]`),
+          description: formData.get(`items[${index}][description]`) || '',
+          quantity: parseInt(formData.get(`items[${index}][quantity]`) as string) || 0,
+          unit: formData.get(`items[${index}][unit]`) || '',
+          remarks: formData.get(`items[${index}][remarks]`) || ''
+        });
+        index++;
+      }
+      if (items.length > 0) {
+        body.items = items;
+      }
+      
+      // 处理文件
+      const files = formData.getAll('files') as File[];
+      if (files.length > 0) {
+        body.files = files;
+      }
+      
+      // 处理 Supabase 文件
+      const supabaseFiles = formData.getAll('supabaseFiles');
+      if (supabaseFiles.length > 0) {
+        try {
+          const parsedFiles = [];
+          for (const file of supabaseFiles) {
+            try {
+              let content: string;
+              if (typeof file === 'string') {
+                content = file;
+              } else if (file instanceof File) {
+                content = await file.text();
+              } else {
+                continue;
+              }
+              parsedFiles.push(JSON.parse(content));
+            } catch (e) {
+              console.error('解析 Supabase 文件数据失败:', e);
+            }
+          }
+          body.supabaseFiles = parsedFiles.flat();
+        } catch (e) {
+          console.error('处理 Supabase 文件时出错:', e);
+          body.supabaseFiles = [];
+        }
+      }
+    } else {
+      // 处理 JSON 请求
+      body = await request.json();
     }
 
     // 生成RFQ编号
@@ -77,7 +167,61 @@ export async function POST(request: Request) {
       }
     }
 
-    // 创建RFQ记录
+    // 处理附件 - 上传本地文件到 Supabase 存储
+    const attachmentUrls: string[] = [];
+    if (body.files && body.files.length > 0) {
+      for (const file of body.files) {
+        try {
+          const fileExt = file.name.split('.').pop();
+          const fileName = `${Math.random().toString(36).substring(2)}-${Date.now()}.${fileExt}`;
+          const filePath = `rfq_attachments/${body.project_id}/${fileName}`;
+
+          // 上传文件到存储
+          const { error: uploadError } = await supabase.storage
+            .from('documents')
+            .upload(filePath, file);
+
+          if (uploadError) {
+            console.error('Error uploading file:', uploadError);
+            continue;
+          }
+
+          // 获取公共 URL
+          const { data: { publicUrl } } = supabase.storage
+            .from('documents')
+            .getPublicUrl(filePath);
+
+          attachmentUrls.push(publicUrl);
+        } catch (error) {
+          console.error('Error processing uploaded file:', error);
+        }
+      }
+    }
+
+    // 准备附件列表用于邮件发送
+    const emailAttachments: Array<{
+      name: string;
+      path: string;
+      type: string;
+      size: number;
+    }> = [];
+    
+    // 添加 Supabase 文件
+    if (body.supabaseFiles && body.supabaseFiles.length > 0) {
+      for (const file of body.supabaseFiles) {
+        emailAttachments.push({
+          name: file.name,
+          path: file.path,
+          type: file.type || 'application/octet-stream',
+          size: file.size || 0
+        });
+      }
+    }
+
+    // Create RFQ record with initial status as 'Draft' or 'Pending' if status is 'Sent'
+    // We'll update it to 'Sent' only after emails are successfully sent
+    const initialStatus = body.status === 'Sent' ? 'Draft' : (body.status || 'Draft');
+    
     const rfqData = {
       project_id: body.project_id,
       rfq_number: rfqNumber,
@@ -90,10 +234,10 @@ export async function POST(request: Request) {
       port_of_loading: body.port_of_loading,
       port_of_destination: body.port_of_destination,
       special_instructions: body.special_instructions,
-      attachments: body.attachments || [],
-      status: body.status || 'Draft',
+      attachments: [...attachmentUrls, ...(body.attachments || [])],
+      status: initialStatus,
       sent_by: user.id,
-      sent_at: body.status === 'Sent' ? new Date().toISOString() : null,
+      sent_at: null, // Will be set after successful email sending
     };
 
     const { data: rfq, error: rfqError } = await supabase
@@ -102,27 +246,228 @@ export async function POST(request: Request) {
       .select()
       .single();
 
-    if (rfqError) throw rfqError;
+    if (rfqError) {
+      console.error('Error creating RFQ record:', rfqError);
+      throw rfqError;
+    }
 
-    // 如果选择了供应商，创建供应商记录
-    if (body.supplier_ids && body.supplier_ids.length > 0) {
-      const supplierRecords = body.supplier_ids.map((supplierId: string) => ({
+    // 获取供应商信息（包含邮箱）
+    interface SupplierWithEmail {
+      id: string;
+      name: string;
+      name_en: string;
+      supplier_number: string;
+      email: string;
+    }
+
+    let suppliers: SupplierWithEmail[] = [];
+
+    if (body.status === 'Sent' && body.supplier_ids && body.supplier_ids.length > 0) {
+      const { data: supplierData, error: supplierError } = await supabase
+        .from('suppliers')
+        .select(`
+          id, 
+          name,
+          name_cn,
+          email,
+          supplier_number,
+          supplier_contacts (
+            id,
+            name,
+            email,
+            phone,
+            is_primary
+          )
+        `)
+        .in('id', body.supplier_ids);
+
+      if (supplierError) {
+        console.error('Error fetching suppliers:', supplierError);
+        throw supplierError;
+      }
+
+      // 处理供应商数据，获取最佳可用邮箱
+      suppliers = (supplierData || []).map(supplier => {
+        const supplierId = supplier.id;
+        const contacts = supplier.supplier_contacts || [];
+        
+        // 首先尝试获取主要联系人的邮箱
+        const primaryContact = contacts.find(c => c.is_primary);
+        if (primaryContact?.email) {
+          return {
+            id: supplierId,
+            name: supplier.name_cn || supplier.name,
+            name_en: supplier.name,
+            supplier_number: supplier.supplier_number,
+            email: primaryContact.email
+          };
+        }
+        
+        // 如果没有主要联系人或主要联系人没有邮箱，则尝试获取任何有邮箱的联系人
+        const contactWithEmail = contacts.find(c => c.email);
+        if (contactWithEmail?.email) {
+          return {
+            id: supplierId,
+            name: supplier.name_cn || supplier.name,
+            name_en: supplier.name,
+            supplier_number: supplier.supplier_number,
+            email: contactWithEmail.email
+          };
+        }
+        
+        // 最后回退到供应商自己的邮箱（如果存在）
+        return {
+          id: supplierId,
+          name: supplier.name_cn || supplier.name,
+          name_en: supplier.name,
+          supplier_number: supplier.supplier_number,
+          email: supplier.email || ''
+        };
+      }).filter((supplier): supplier is SupplierWithEmail => !!supplier.email); // 过滤掉没有邮箱的供应商
+
+      // Create initial supplier records with 'Pending' status
+      const supplierRecords = suppliers.map((supplier) => ({
         rfq_id: rfq.id,
-        supplier_id: supplierId,
-        send_status: body.status === 'Sent' ? 'Sent' : 'Pending',
-        sent_at: body.status === 'Sent' ? new Date().toISOString() : null,
+        supplier_id: supplier.id,
+        send_status: 'Pending',
+        sent_at: null,
+        send_error: null,
       }));
 
-      const { error: supplierError } = await supabase
+      const { error: supplierRecordError } = await supabase
         .from('rfq_supplier_records')
         .insert(supplierRecords);
 
-      if (supplierError) throw supplierError;
+      if (supplierRecordError) {
+        console.error('Error creating supplier records:', supplierRecordError);
+        throw supplierRecordError;
+      }
     }
 
+    // If status is 'Sent', send emails to all suppliers
+    if (body.status === 'Sent' && suppliers.length > 0) {
+      try {
+        const emailService = await EmailService.getInstance();
+        const { data: userSettings } = await supabase
+          .from('user_settings')
+          .select('rfq_email_subject, rfq_email_company_name, rfq_email_greeting, rfq_email_intro, rfq_email_closing, rfq_email_signature, rfq_email_footer')
+          .eq('user_id', user.id)
+          .single();
+
+        // Send emails to each supplier
+        const emailPromises = suppliers.map(async (supplier) => {
+          try {
+            // Send email using the email service
+            const result = await emailService.sendRfqToSupplier(
+              supplier.email,
+              {
+                rfqNumber: rfq.rfq_number,
+                issueDate: rfq.issue_date,
+                responseDeadline: rfq.response_deadline,
+                items: rfq.items,
+                specialInstructions: rfq.special_instructions,
+                attachments: emailAttachments,
+              },
+              {
+                companyName: userSettings?.rfq_email_company_name || '贵公司',
+                subject: userSettings?.rfq_email_subject || '报价邀请函: {rfq_number}',
+                greeting: userSettings?.rfq_email_greeting,
+                intro: userSettings?.rfq_email_intro,
+                closing: userSettings?.rfq_email_closing,
+                signature: userSettings?.rfq_email_signature,
+                footer: userSettings?.rfq_email_footer,
+              }
+            );
+
+            // Update supplier record based on email sending result
+            const updateData: any = {
+              send_status: result.success ? 'Sent' : 'Failed',
+              sent_at: result.success ? new Date().toISOString() : null,
+            };
+
+            if (!result.success) {
+              updateData.send_error = result.error || 'Failed to send email';
+            }
+
+            await supabase
+              .from('rfq_supplier_records')
+              .update(updateData)
+              .eq('rfq_id', rfq.id)
+              .eq('supplier_id', supplier.id);
+
+            return { success: result.success, supplierId: supplier.id, error: result.error };
+          } catch (error: any) {
+            console.error(`Error sending email to ${supplier.email}:`, error);
+            
+            // Update supplier record with error
+            await supabase
+              .from('rfq_supplier_records')
+              .update({
+                send_status: 'Failed',
+                send_error: error.message || 'Error sending email',
+              })
+              .eq('rfq_id', rfq.id)
+              .eq('supplier_id', supplier.id);
+
+            return { success: false, supplierId: supplier.id, error: error.message };
+          }
+        });
+
+        // Wait for all emails to be sent
+        const results = await Promise.all(emailPromises);
+        const failedEmails = results.filter(r => !r.success);
+
+        // Update RFQ status based on email sending results
+        if (failedEmails.length === 0) {
+          // All emails sent successfully
+          await supabase
+            .from('rfq_records')
+            .update({ 
+              status: 'Sent',
+              sent_at: new Date().toISOString()
+            })
+            .eq('id', rfq.id);
+        } else if (failedEmails.length === results.length) {
+          // All emails failed
+          await supabase
+            .from('rfq_records')
+            .update({ 
+              status: 'Draft',
+              sent_at: null
+            })
+            .eq('id', rfq.id);
+          
+          throw new Error('Failed to send emails to all suppliers');
+        } else {
+          // Some emails failed, some succeeded
+          await supabase
+            .from('rfq_records')
+            .update({ 
+              status: 'Partially Sent',
+              sent_at: new Date().toISOString()
+            })
+            .eq('id', rfq.id);
+          
+          console.warn('Some emails failed to send:', failedEmails);
+        }
+      } catch (error: any) {
+        console.error('Error in email sending process:', error);
+        // Don't throw the error here, we've already updated the status
+      }
+    }
+
+    console.log('Successfully created RFQ:', rfq.id);
     return NextResponse.json(rfq, { status: 201 });
   } catch (error: any) {
-    console.error('Error creating RFQ:', error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error('Error in RFQ creation process:', {
+      message: error.message,
+      stack: error.stack,
+      name: error.name,
+      ...(error.response && { response: error.response })
+    });
+    return NextResponse.json({ 
+      error: error.message || 'Failed to create RFQ',
+      details: process.env.NODE_ENV === 'development' ? error.stack : undefined
+    }, { status: 500 });
   }
 }

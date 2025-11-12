@@ -4,6 +4,14 @@ import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { MainLayout } from '@/components/layout/main-layout';
 import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -59,6 +67,8 @@ export default function RFQDetailPage() {
   const [loading, setLoading] = useState(true);
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [selectedSupplierRecord, setSelectedSupplierRecord] = useState<RFQSupplierRecord | null>(null);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [errorDialog, setErrorDialog] = useState<{ open: boolean; message: string }>({ open: false, message: '' });
 
   useEffect(() => {
     if (params?.id) {
@@ -84,8 +94,10 @@ export default function RFQDetailPage() {
   };
 
   const handleDelete = async () => {
-    if (!confirm('Are you sure you want to delete this RFQ?')) return;
+    setShowDeleteDialog(true);
+  };
 
+  const confirmDelete = async () => {
     try {
       const res = await fetch(`/api/rfqs/${params?.id}`, {
         method: 'DELETE',
@@ -94,11 +106,20 @@ export default function RFQDetailPage() {
       if (res.ok) {
         router.push('/rfqs');
       } else {
-        alert('Failed to delete RFQ');
+        const errorData = await res.json().catch(() => ({}));
+        setErrorDialog({
+          open: true,
+          message: errorData.error || 'Failed to delete RFQ',
+        });
+        setShowDeleteDialog(false);
       }
     } catch (error) {
       console.error('Error deleting RFQ:', error);
-      alert('Failed to delete RFQ');
+      setErrorDialog({
+        open: true,
+        message: 'An unexpected error occurred while deleting the RFQ',
+      });
+      setShowDeleteDialog(false);
     }
   };
 
@@ -209,8 +230,8 @@ export default function RFQDetailPage() {
             <Button
               variant="outline"
               size="sm"
-              onClick={handleDelete}
-              className="text-red-600 hover:text-red-700"
+              onClick={() => setShowDeleteDialog(true)}
+              className="text-red-600 hover:text-red-700 hover:bg-red-50"
             >
               <Trash2 className="h-4 w-4 mr-2" />
               Delete
@@ -410,33 +431,36 @@ export default function RFQDetailPage() {
           </Card>
         )}
 
-        {/* Attachments */}
-        {rfq.attachments && rfq.attachments.length > 0 && (
-          <Card>
-            <CardHeader>
-              <CardTitle>Attachments</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-2">
-                {rfq.attachments.map((attachment, index) => (
-                  <div
-                    key={index}
-                    className="flex items-center justify-between p-3 border rounded-lg"
-                  >
-                    <div className="flex items-center gap-3">
-                      <FileText className="h-5 w-5 text-slate-400" />
-                      <span className="text-sm font-medium">{attachment}</span>
-                    </div>
-                    <Button variant="ghost" size="sm">
-                      Download
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        )}
+        {/* Attachments section removed as requested */}
       </div>
+
+      {/* Delete Confirmation Dialog */}
+      <Dialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+        <DialogContent className="sm:max-w-[425px] rounded-lg">
+          <DialogHeader>
+            <DialogTitle>删除 RFQ</DialogTitle>
+            <DialogDescription className="pt-2">
+              确定要删除这个 RFQ 吗？此操作无法撤销。
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="pt-4">
+            <Button 
+              variant="outline" 
+              onClick={() => setShowDeleteDialog(false)}
+              className="mr-2"
+            >
+              取消
+            </Button>
+            <Button 
+              variant="destructive" 
+              onClick={confirmDelete}
+              className="bg-red-600 hover:bg-red-700"
+            >
+              确认删除
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Quotation Import Dialog */}
       {selectedSupplierRecord && (

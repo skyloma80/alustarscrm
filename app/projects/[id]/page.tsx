@@ -10,6 +10,7 @@ import TasksTab from "./_components/tasks-tab"
 import DocumentsTab, { type ProjectDocument } from "./_components/documents-tab"
 import FinancialsTab from "./_components/financials-tab"
 import ProductsTab from "./_components/products-tab"
+import RFQsTab from "./_components/rfqs-tab"
 
 type Project = {
   id: string
@@ -123,6 +124,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
         <Tabs defaultValue="overview" className="w-full">
           <TabsList>
             <TabsTrigger value="overview">Overview</TabsTrigger>
+            <TabsTrigger value="rfqs">RFQs</TabsTrigger>
             <TabsTrigger value="products">Products</TabsTrigger>
             <TabsTrigger value="tasks">Tasks</TabsTrigger>
             <TabsTrigger value="documents">Documents</TabsTrigger>
@@ -131,6 +133,9 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
 
           <TabsContent value="overview" className="mt-6">
             <OverviewTab project={project} customer={customer} />
+          </TabsContent>
+          <TabsContent value="rfqs" className="mt-6">
+            <RFQsTab projectId={project.id} />
           </TabsContent>
           <TabsContent value="products" className="mt-6">
             <ProductsTab projectId={project.id} />

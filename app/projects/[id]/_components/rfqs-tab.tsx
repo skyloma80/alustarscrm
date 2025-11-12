@@ -1,0 +1,188 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+import { createClient } from '@/lib/supabase/client'
+import { Button } from '@/components/ui/button'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Badge } from '@/components/ui/badge'
+import { format } from 'date-fns'
+import Link from 'next/link'
+
+type RFQ = {
+  id: string
+  rfq_number: string
+  issue_date: string
+  response_deadline: string
+  status: string
+  sent_at: string | null
+  sent_by: string
+  supplier_count: number
+  suppliers: Array<{
+    id: string
+    name: string
+    status: string
+  }>
+}
+
+export default function RFQsTab({ projectId }: { projectId: string }) {
+  const [rfqs, setRfqs] = useState<RFQ[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const supabase = createClient()
+
+  useEffect(() => {
+    const fetchRFQs = async () => {
+      try {
+        setLoading(true)
+        
+        const { data, error } = await supabase
+          .from('rfq_records')
+          .select(`
+            *,
+            rfq_supplier_records!inner(
+              supplier:supplier_id(id, name),
+              status:send_status
+            )
+          `)
+          .eq('project_id', projectId)
+          .order('created_at', { ascending: false })
+
+        if (error) throw error
+
+        // Transform the data to group suppliers by RFQ
+        const transformedData = data.map(rfq => ({
+          ...rfq,
+          supplier_count: rfq.rfq_supplier_records.length,
+          suppliers: rfq.rfq_supplier_records.map((record: any) => ({
+            id: record.supplier.id,
+            name: record.supplier.name,
+            status: record.status
+          }))
+        }))
+
+        setRfqs(transformedData)
+      } catch (err) {
+        console.error('Error fetching RFQs:', err)
+        setError('Failed to load RFQs. Please try again.')
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    fetchRFQs()
+  }, [projectId])
+
+  const getStatusBadge = (status: string) => {
+    switch (status?.toLowerCase()) {
+      case 'draft':
+        return <Badge variant="outline">Draft</Badge>
+      case 'sent':
+        return <Badge className="bg-green-100 text-green-800 hover:bg-green-100">Sent</Badge>
+      case 'partially_sent':
+        return <Badge className="bg-yellow-100 text-yellow-800 hover:bg-yellow-100">Partially Sent</Badge>
+      case 'cancelled':
+        return <Badge variant="destructive">Cancelled</Badge>
+      default:
+        return <Badge variant="outline">Draft</Badge>
+    }
+  }
+
+  const getSupplierStatusBadge = (status: string) => {
+    switch (status?.toLowerCase()) {
+      case 'sent':
+        return <Badge variant="outline" className="text-green-600 border-green-300">Sent</Badge>
+      case 'pending':
+        return <Badge variant="outline" className="text-gray-600">Pending</Badge>
+      case 'failed':
+        return <Badge variant="outline" className="text-red-600 border-red-300">Failed</Badge>
+      default:
+        return <Badge variant="outline">Pending</Badge>
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center p-8">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-400"></div>
+      </div>
+    )
+  }
+
+  if (error) {
+    return (
+      <div className="p-8 text-center text-red-600">
+        {error}
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex justify-end mb-4">
+        <Link href={`/rfqs/new?project_id=${projectId}`}>
+          <Button>Create RFQ</Button>
+        </Link>
+      </div>
+
+      {rfqs.length === 0 ? (
+        <div className="text-center py-12 border rounded-lg">
+          <p className="text-muted-foreground">No RFQs found for this project.</p>
+          <Link href={`/rfqs/new?project_id=${projectId}`} className="mt-4 inline-block">
+            <Button variant="outline">Create Your First RFQ</Button>
+          </Link>
+        </div>
+      ) : (
+        <div className="border rounded-lg overflow-hidden">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>RFQ Number</TableHead>
+                <TableHead>Issue Date</TableHead>
+                <TableHead>Deadline</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Suppliers</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rfqs.map((rfq) => (
+                <TableRow key={rfq.id}>
+                  <TableCell className="font-medium">
+                    <Link href={`/rfqs/${rfq.id}`} className="hover:underline">
+                      {rfq.rfq_number}
+                    </Link>
+                  </TableCell>
+                  <TableCell>{format(new Date(rfq.issue_date), 'MMM dd, yyyy')}</TableCell>
+                  <TableCell>{format(new Date(rfq.response_deadline), 'MMM dd, yyyy')}</TableCell>
+                  <TableCell>{getStatusBadge(rfq.status)}</TableCell>
+                  <TableCell>
+                    <div className="flex flex-wrap gap-1 max-w-xs">
+                      {rfq.suppliers.slice(0, 3).map((supplier) => (
+                        <div key={supplier.id} className="flex items-center gap-1">
+                          <span className="text-sm truncate max-w-[100px]">{supplier.name}</span>
+                          {getSupplierStatusBadge(supplier.status)}
+                        </div>
+                      ))}
+                      {rfq.supplier_count > 3 && (
+                        <div className="text-xs text-muted-foreground">
+                          +{rfq.supplier_count - 3} more
+                        </div>
+                      )}
+                    </div>
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <Link href={`/rfqs/${rfq.id}`}>
+                      <Button variant="ghost" size="sm">
+                        View
+                      </Button>
+                    </Link>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
+    </div>
+  )
+}

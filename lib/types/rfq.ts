@@ -10,6 +10,7 @@ export interface RFQItem {
   quantity: number;
   unit: string;
   specs?: Record<string, any>;
+  remarks?: string;
 }
 
 export interface RFQRecord {
