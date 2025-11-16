@@ -11,6 +11,13 @@ import {
   Settings,
   Database,
   LogOut,
+  Bot,
+  BarChart3,
+  FolderKanban,
+  Users,
+  Factory,
+  FileText,
+  ShoppingCart,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -37,42 +44,49 @@ const menuItems = [
   {
     title: "Dashboard",
     href: "/dashboard",
-    // icon: BarChart3,
+    icon: BarChart3,
   },
   {
     title: "Projects",
     href: "/projects",
-    // icon: FolderKanban,
+    icon: FolderKanban,
   },
   {
     title: "Customers",
     href: "/customers",
-    // icon: Users,
+    icon: Users,
   },
   {
     title: "Suppliers",
     href: "/suppliers",
-    // icon: Factory,
+    icon: Factory,
   },
   {
-    title: "RFQs",
+    title: "RFQ",
     href: "/rfqs",
-    // icon: FileText,
+    icon: FileText,
   },
   {
     title: "Sales Orders",
     href: "#", // Assuming sales orders page doesn't exist yet
-    // icon: ShoppingCart,
+    icon: ShoppingCart,
   },
   {
     title: "Purchase Orders",
     href: "/purchase-orders",
-    // icon: ShoppingCart,
+    icon: ShoppingCart,
   },
   {
-    title: "Settings",
-    href: "/settings",
-    // icon: Database,
+    title: "AI Agents",
+    href: "/ai-agents",
+    icon: Bot,
+  },
+  
+
+  {
+    title: "Config",
+    href: "/config",
+    icon: Settings,
   },
 ]
 
@@ -88,7 +102,7 @@ export function Header() {
   }
 
   const handleUserSettings = () => {
-    router.push("/settings/user-settings")
+    router.push("/user-settings")
   }
 
   const handleSystemSettings = () => {
@@ -113,7 +127,7 @@ export function Header() {
         {/* Desktop Navigation */}
         <nav className="hidden items-center gap-2 md:flex">
           {menuItems.map((item) => {
-            // const Icon = item.icon
+            const Icon = item.icon
             const isActive = pathname === item.href || pathname.startsWith(item.href + "/")
 
             return (
@@ -122,11 +136,11 @@ export function Header() {
                 href={item.href}
                 className={
                   isActive
-                    ? "rounded-md bg-primary-html/10 px-3 py-2 text-sm font-medium text-primary-html dark:bg-primary-html/20"
-                    : "rounded-md px-3 py-2 text-sm font-medium text-text-light-secondary-html hover:bg-background-light-html hover:text-text-light-primary-html dark:text-text-dark-secondary-html dark:hover:bg-background-dark-html dark:hover:text-text-dark-primary-html"
+                    ? "flex items-center gap-2 rounded-md bg-primary-html/10 px-3 py-2 text-sm font-medium text-primary-html dark:bg-primary-html/20"
+                    : "flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-text-light-secondary-html hover:bg-background-light-html hover:text-text-light-primary-html dark:text-text-dark-secondary-html dark:hover:bg-background-dark-html dark:hover:text-text-dark-primary-html"
                 }
               >
-                {/* <Icon className="h-4 w-4" /> */}
+                <Icon className="h-4 w-4" />
                 <span>{item.title}</span>
               </Link>
             )
@@ -202,7 +216,7 @@ export function Header() {
             </SheetHeader>
             <nav className="mt-6 flex flex-col space-y-2">
               {menuItems.map((item) => {
-                // const Icon = item.icon
+                const Icon = item.icon
                 const isActive = pathname === item.href || pathname.startsWith(item.href + "/")
 
                 return (
@@ -212,14 +226,13 @@ export function Header() {
                     onClick={() => setMobileMenuOpen(false)}
                   >
                     <button
-                      // variant={isActive ? "secondary" : "ghost"}
                       className={
                         isActive
-                          ? "w-full justify-start gap-3 rounded-md bg-primary-html/10 px-3 py-2 text-primary-html font-semibold"
-                          : "w-full justify-start gap-3 rounded-md px-3 py-2 text-text-light-secondary-html hover:bg-background-light-html hover:text-text-light-primary-html dark:text-text-dark-secondary-html dark:hover:bg-background-dark-html dark:hover:text-text-dark-primary-html"
+                          ? "w-full flex items-center justify-start gap-3 rounded-md bg-primary-html/10 px-3 py-2 text-primary-html font-semibold"
+                          : "w-full flex items-center justify-start gap-3 rounded-md px-3 py-2 text-text-light-secondary-html hover:bg-background-light-html hover:text-text-light-primary-html dark:text-text-dark-secondary-html dark:hover:bg-background-dark-html dark:hover:text-text-dark-primary-html"
                       }
                     >
-                      {/* <Icon className="h-5 w-5" /> */}
+                      <Icon className="h-5 w-5" />
                       <span>{item.title}</span>
                     </button>
                   </Link>

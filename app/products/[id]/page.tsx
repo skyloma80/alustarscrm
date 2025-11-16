@@ -18,8 +18,9 @@ type Product = {
   supplier_id: string | null
   unit: string
   moq: number
-  price: number | null
-  cost: number | null
+  price_with_tax: number | null
+  price_without_tax: number | null
+  tax_refund_rate: number | null
   currency: string
   hs_code: string | null
   packaging_info: string | null
@@ -204,21 +205,29 @@ export default async function ProductDetailPage({
               <CardTitle>Pricing & Inventory</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                 <div>
                   <div className="text-sm font-medium text-muted-foreground mb-1">
-                    Price
+                    Price (With Tax)
                   </div>
                   <div className="text-2xl font-bold text-foreground">
-                    {formatPrice(product.price, product.currency)}
+                    {formatPrice(product.price_with_tax, product.currency)}
                   </div>
                 </div>
                 <div>
                   <div className="text-sm font-medium text-muted-foreground mb-1">
-                    Cost
+                    Price (Without Tax)
                   </div>
                   <div className="text-2xl font-bold text-foreground">
-                    {formatPrice(product.cost, product.currency)}
+                    {formatPrice(product.price_without_tax, product.currency)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-sm font-medium text-muted-foreground mb-1">
+                    Tax Refund Rate
+                  </div>
+                  <div className="text-2xl font-bold text-foreground">
+                    {product.tax_refund_rate ? `${product.tax_refund_rate}%` : "—"}
                   </div>
                 </div>
                 <div>

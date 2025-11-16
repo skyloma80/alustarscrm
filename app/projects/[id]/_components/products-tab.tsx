@@ -19,10 +19,12 @@ import {
   Package, 
   Edit, 
   Trash2,
-  Download
+  Download,
+  Bot
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { ProductImportDialog } from '@/components/project/product-import-dialog';
+import Link from 'next/link';
 
 interface Product {
   id: string;
@@ -134,6 +136,15 @@ export default function ProductsTab({ projectId }: ProductsTabProps) {
                 <Plus className="h-4 w-4 mr-2" />
                 Add New Product
               </Button>
+              <Link href={`/projects/${projectId}/ai-product-import?projectId=${projectId}`}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                >
+                  <Bot className="h-4 w-4 mr-2" />
+                  AI 产品导入助手
+                </Button>
+              </Link>
               <Button
                 variant="outline"
                 size="sm"

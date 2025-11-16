@@ -1,0 +1,173 @@
+import { createClient } from '@/lib/supabase/server';
+import { NextResponse } from 'next/server';
+
+// GET /api/purchase-orders/[id] - 获取单个PO详情
+export async function GET(
+  request: Request,
+  context: { params: { id: string } }
+) {
+  const params = await context.params;
+  const id = params.id;
+  try {
+    const supabase = await createClient();
+
+    const { data, error } = await supabase
+      .from('purchase_orders')
+      .select(`
+        *,
+        projects:project_id (
+          project_number,
+          name,
+          customer_id,
+          customer_name
+        ),
+        suppliers:supplier_id (
+          id,
+          name,
+          name_cn,
+          email,
+          phone,
+          address,
+          city,
+          country,
+          supplier_contacts (
+            id,
+            name,
+            email,
+            phone,
+            is_primary
+          )
+        ),
+        purchase_order_items (
+          *
+        )
+      `)
+      .eq('id', id)
+      .single();
+
+    if (error) throw error;
+
+    return NextResponse.json(data);
+  } catch (error: any) {
+    console.error('Error fetching purchase order:', error);
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+}
+
+// PATCH /api/purchase-orders/[id] - 更新PO
+export async function PATCH(
+  request: Request,
+  context: { params: { id: string } }
+) {
+  const params = await context.params;
+  const id = params.id;
+  try {
+    const supabase = await createClient();
+    const body = await request.json();
+
+    // 获取当前用户
+    const { data: { user }, error: userError } = await supabase.auth.getUser();
+    if (userError || !user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    // 检查PO状态，只有草稿状态才能编辑
+    const { data: existingPo, error: fetchError } = await supabase
+      .from('purchase_orders')
+      .select('status')
+      .eq('id', id)
+      .single();
+
+    if (fetchError) throw fetchError;
+
+    if (!existingPo) {
+      return NextResponse.json({ error: 'Purchase order not found' }, { status: 404 });
+    }
+
+    if (existingPo.status !== 'Draft') {
+      return NextResponse.json(
+        { error: '已发送的采购订单不能编辑' },
+        { status: 400 }
+      );
+    }
+
+    const updateData: any = {
+      ...body,
+      updated_at: new Date().toISOString(),
+    };
+
+    const { data, error } = await supabase
+      .from('purchase_orders')
+      .update(updateData)
+      .eq('id', id)
+      .select()
+      .single();
+
+    if (error) throw error;
+
+    return NextResponse.json(data);
+  } catch (error: any) {
+    console.error('Error updating purchase order:', error);
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+}
+
+// DELETE /api/purchase-orders/[id] - 删除PO
+export async function DELETE(
+  request: Request,
+  context: { params: { id: string } }
+) {
+  const params = await context.params;
+  const id = params.id;
+  try {
+    const supabase = await createClient();
+
+    // 获取当前用户
+    const { data: { user }, error: userError } = await supabase.auth.getUser();
+    if (userError || !user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    // 检查PO状态，只有草稿状态才能删除
+    const { data: existingPo, error: fetchError } = await supabase
+      .from('purchase_orders')
+      .select('status')
+      .eq('id', id)
+      .single();
+
+    if (fetchError) throw fetchError;
+
+    if (!existingPo) {
+      return NextResponse.json({ error: 'Purchase order not found' }, { status: 404 });
+    }
+
+    if (existingPo.status !== 'Draft') {
+      return NextResponse.json(
+        { error: '已发送的采购订单不能删除' },
+        { status: 400 }
+      );
+    }
+
+    // 删除订单明细（级联删除应该自动处理，但为了安全还是先删除）
+    const { error: itemsError } = await supabase
+      .from('purchase_order_items')
+      .delete()
+      .eq('purchase_order_id', id);
+
+    if (itemsError) throw itemsError;
+
+    // 删除订单
+    const { error } = await supabase
+      .from('purchase_orders')
+      .delete()
+      .eq('id', id);
+
+    if (error) throw error;
+
+    return NextResponse.json({ success: true });
+  } catch (error: any) {
+    console.error('Error deleting purchase order:', error);
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+}
+

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -36,7 +36,7 @@ import { DocumentSelectDialog } from '@/components/rfq/document-select-dialog';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 
-export default function NewRFQPage() {
+function NewRFQPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const urlProjectId = searchParams?.get('project_id');
@@ -901,5 +901,24 @@ export default function NewRFQPage() {
         excludeItems={items}
       />
     </MainLayout>
+  );
+}
+
+export default function NewRFQPage() {
+  return (
+    <Suspense fallback={
+      <MainLayout>
+        <div className="max-w-5xl mx-auto px-4 py-8">
+          <div className="mb-8">
+            <h1 className="text-3xl font-bold tracking-tight">Create Request for Quotation</h1>
+          </div>
+          <div className="flex items-center justify-center py-12">
+            <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+          </div>
+        </div>
+      </MainLayout>
+    }>
+      <NewRFQPageContent />
+    </Suspense>
   );
 }

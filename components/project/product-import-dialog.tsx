@@ -23,7 +23,8 @@ interface Product {
   name_cn?: string;
   description?: string;
   unit: string;
-  price?: number;
+  price_with_tax?: number;
+  price_without_tax?: number;
   currency?: string;
   moq?: number;
   project_id?: string;
@@ -231,9 +232,9 @@ export function ProductImportDialog({
                         {product.part_number && <span>P/N: {product.part_number}</span>}
                         <span>Unit: {product.unit}</span>
                         {product.moq && <span>MOQ: {product.moq}</span>}
-                        {product.price && (
+                        {(product.price_with_tax || product.price_without_tax) && (
                           <span className="font-medium text-slate-700 dark:text-slate-300">
-                            {formatPrice(product.price, product.currency)}
+                            {formatPrice(product.price_with_tax || product.price_without_tax, product.currency)}
                           </span>
                         )}
                       </div>

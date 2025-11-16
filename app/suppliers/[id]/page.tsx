@@ -207,10 +207,10 @@ export default async function SupplierDetailPage({
         {/* Tabs */}
         <Tabs defaultValue="overview" className="w-full">
           <TabsList>
-            <TabsTrigger value="overview">Overview</TabsTrigger>
-            <TabsTrigger value="products">Products</TabsTrigger>
-            <TabsTrigger value="purchase-orders">Purchase Orders</TabsTrigger>
-            <TabsTrigger value="notes">Notes</TabsTrigger>
+            <TabsTrigger value="overview">概览</TabsTrigger>
+            <TabsTrigger value="products">产品</TabsTrigger>
+            <TabsTrigger value="purchase-orders">采购订单</TabsTrigger>
+            <TabsTrigger value="notes">备注</TabsTrigger>
           </TabsList>
 
           <TabsContent value="overview" className="mt-6">

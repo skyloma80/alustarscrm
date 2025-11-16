@@ -7,34 +7,33 @@ export async function GET(request: Request) {
     const supabase = await createClient();
     const { searchParams } = new URL(request.url);
     
-    const customer_id = searchParams.get('customer_id');
-    const status = searchParams.get('status');
     const search = searchParams.get('search');
-
+    const limit = searchParams.get('limit');
+    const offset = searchParams.get('offset');
+    
     let query = supabase
       .from('projects')
-      .select('id, project_number, name, customer_id, customer_name, status, stage')
+      .select('id, project_number, name, customer_name, status, stage, probability, expected_close_date, notes, created_at')
       .order('created_at', { ascending: false });
-
-    // 按客户筛选
-    if (customer_id) {
-      query = query.eq('customer_id', customer_id);
-    }
-
-    // 按状态筛选
-    if (status) {
-      query = query.eq('status', status);
-    }
-
-    // 搜索功能
+    
+    // 如果有搜索参数，添加搜索条件
     if (search) {
-      query = query.or(`name.ilike.%${search}%,project_number.ilike.%${search}%,customer_name.ilike.%${search}%`);
+      query = query.or(
+        `name.ilike.%${search}%,customer_name.ilike.%${search}%,project_number.ilike.%${search}%`
+      );
     }
-
+    
+    // 如果有分页参数，添加分页
+    if (limit) {
+      const limitNum = parseInt(limit as string);
+      const offsetNum = parseInt(offset as string) || 0;
+      query = query.range(offsetNum, offsetNum + limitNum - 1);
+    }
+    
     const { data, error } = await query;
-
+    
     if (error) throw error;
-
+    
     return NextResponse.json(data || []);
   } catch (error: any) {
     console.error('Error fetching projects:', error);

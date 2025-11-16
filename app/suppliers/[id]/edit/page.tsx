@@ -372,7 +372,7 @@ export default function EditSupplierPage() {
                 <Label htmlFor="website">Website</Label>
                 <Input
                   id="website"
-                  type="url"
+                  type="text"
                   value={formData.website}
                   onChange={(e) => handleChange("website", e.target.value)}
                   placeholder="https://"

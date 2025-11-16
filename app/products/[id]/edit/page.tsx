@@ -60,8 +60,9 @@ export default function EditProductPage() {
     supplier_id: "",
     unit: "pcs",
     moq: "1",
-    price: "",
-    cost: "",
+    price_with_tax: "",
+    price_without_tax: "",
+    tax_refund_rate: "",
     currency: "USD",
     hs_code: "",
     packaging_info: "",
@@ -97,8 +98,9 @@ export default function EditProductPage() {
         supplier_id: product.supplier_id || "",
         unit: product.unit || "pcs",
         moq: product.moq?.toString() || "1",
-        price: product.price?.toString() || "",
-        cost: product.cost?.toString() || "",
+        price_with_tax: product.price_with_tax?.toString() || "",
+        price_without_tax: product.price_without_tax?.toString() || "",
+        tax_refund_rate: product.tax_refund_rate?.toString() || "",
         currency: product.currency || "USD",
         hs_code: product.hs_code || "",
         packaging_info: product.packaging_info || "",
@@ -294,8 +296,9 @@ export default function EditProductPage() {
         supplier_id: formData.supplier_id || null,
         unit: formData.unit,
         moq: parseInt(formData.moq) || 1,
-        price: formData.price ? parseFloat(formData.price) : null,
-        cost: formData.cost ? parseFloat(formData.cost) : null,
+        price_with_tax: formData.price_with_tax ? parseFloat(formData.price_with_tax) : null,
+        price_without_tax: formData.price_without_tax ? parseFloat(formData.price_without_tax) : null,
+        tax_refund_rate: formData.tax_refund_rate ? parseFloat(formData.tax_refund_rate) : null,
         currency: formData.currency,
         hs_code: formData.hs_code || null,
         packaging_info: formData.packaging_info || null,
@@ -503,25 +506,37 @@ export default function EditProductPage() {
             <CardContent className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="price">Price</Label>
+                  <Label htmlFor="price_with_tax">Price (With Tax)</Label>
                   <Input
-                    id="price"
-                    name="price"
+                    id="price_with_tax"
+                    name="price_with_tax"
                     type="number"
                     step="0.01"
-                    value={formData.price}
+                    value={formData.price_with_tax}
                     onChange={handleChange}
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="cost">Cost</Label>
+                  <Label htmlFor="price_without_tax">Price (Without Tax)</Label>
                   <Input
-                    id="cost"
-                    name="cost"
+                    id="price_without_tax"
+                    name="price_without_tax"
                     type="number"
                     step="0.01"
-                    value={formData.cost}
+                    value={formData.price_without_tax}
                     onChange={handleChange}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="tax_refund_rate">Tax Refund Rate (%)</Label>
+                  <Input
+                    id="tax_refund_rate"
+                    name="tax_refund_rate"
+                    type="number"
+                    step="0.01"
+                    value={formData.tax_refund_rate}
+                    onChange={handleChange}
+                    placeholder="13.00"
                   />
                 </div>
                 <div className="space-y-2">
