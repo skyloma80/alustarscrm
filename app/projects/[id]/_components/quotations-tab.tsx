@@ -95,7 +95,7 @@ export default function QuotationsTab({ projectId }: QuotationsTabProps) {
   }
 
   const handleDelete = async (quotationId: string) => {
-    if (!confirm('确定要删除此报价单吗？')) return
+    if (!confirm('Are you sure you want to delete this QTN?')) return
 
     try {
       const { error: deleteError } = await supabase
@@ -105,11 +105,11 @@ export default function QuotationsTab({ projectId }: QuotationsTabProps) {
 
       if (deleteError) throw deleteError
 
-      // 刷新列表
+      // Refresh list
       fetchQuotations()
     } catch (err: any) {
       console.error('Error deleting quotation:', err)
-      alert(`删除报价单失败: ${err.message}`)
+      alert(`Failed to delete QTN: ${err.message}`)
     }
   }
 
@@ -139,13 +139,13 @@ export default function QuotationsTab({ projectId }: QuotationsTabProps) {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <FileText className="h-5 w-5" />
-              <CardTitle>报价单</CardTitle>
+              <CardTitle>QTN</CardTitle>
               <Badge variant="secondary">{quotations.length}</Badge>
             </div>
-            <Link href={`/projects/${projectId}/quotations/new`}>
+            <Link href={`/quotations/new?project_id=${projectId}`}>
               <Button>
                 <Plus className="h-4 w-4 mr-2" />
-                新建报价单
+                New QTN
               </Button>
             </Link>
           </div>
@@ -154,14 +154,14 @@ export default function QuotationsTab({ projectId }: QuotationsTabProps) {
           {quotations.length === 0 ? (
             <div className="text-center py-12">
               <FileText className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
-              <h3 className="text-lg font-medium mb-2">暂无报价单</h3>
+              <h3 className="text-lg font-medium mb-2">No QTN</h3>
               <p className="text-sm text-muted-foreground mb-4">
-                为此项目创建第一个报价单
+                Create the first quotation for this project
               </p>
-              <Link href={`/projects/${projectId}/quotations/new`}>
+              <Link href={`/quotations/new?project_id=${projectId}`}>
                 <Button>
                   <Plus className="h-4 w-4 mr-2" />
-                  创建报价单
+                  Create QTN
                 </Button>
               </Link>
             </div>
@@ -170,18 +170,18 @@ export default function QuotationsTab({ projectId }: QuotationsTabProps) {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>报价单号</TableHead>
-                    <TableHead>客户</TableHead>
-                    <TableHead>版本</TableHead>
-                    <TableHead>状态</TableHead>
-                    <TableHead>币种</TableHead>
-                    <TableHead className="text-right">总金额</TableHead>
-                    <TableHead className="text-right">折扣</TableHead>
-                    <TableHead className="text-right">最终金额</TableHead>
-                    <TableHead>有效期</TableHead>
-                    <TableHead>交货期</TableHead>
-                    <TableHead>发送时间</TableHead>
-                    <TableHead className="text-right">操作</TableHead>
+                    <TableHead>QTN No.</TableHead>
+                    <TableHead>Customer</TableHead>
+                    <TableHead>Version</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Currency</TableHead>
+                    <TableHead className="text-right">Total Amount</TableHead>
+                    <TableHead className="text-right">Discount</TableHead>
+                    <TableHead className="text-right">Final Amount</TableHead>
+                    <TableHead>Validity</TableHead>
+                    <TableHead>Delivery</TableHead>
+                    <TableHead>Sent At</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -207,8 +207,8 @@ export default function QuotationsTab({ projectId }: QuotationsTabProps) {
                       <TableCell className="text-right font-medium">
                         {formatCurrency(quotation.final_amount, quotation.currency)}
                       </TableCell>
-                      <TableCell>{quotation.validity_days} 天</TableCell>
-                      <TableCell>{quotation.delivery_days} 天</TableCell>
+                      <TableCell>{quotation.validity_days} days</TableCell>
+                      <TableCell>{quotation.delivery_days} days</TableCell>
                       <TableCell>
                         {quotation.sent_at
                           ? format(new Date(quotation.sent_at), 'yyyy-MM-dd')
@@ -216,12 +216,12 @@ export default function QuotationsTab({ projectId }: QuotationsTabProps) {
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-2">
-                          <Link href={`/projects/${projectId}/quotations/${quotation.id}`}>
+                          <Link href={`/quotations/${quotation.id}`}>
                             <Button variant="ghost" size="sm">
                               <Eye className="h-4 w-4" />
                             </Button>
                           </Link>
-                          <Link href={`/projects/${projectId}/quotations/${quotation.id}/edit`}>
+                          <Link href={`/quotations/${quotation.id}/edit`}>
                             <Button variant="ghost" size="sm">
                               <Edit className="h-4 w-4" />
                             </Button>

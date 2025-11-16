@@ -124,7 +124,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
           <TabsList>
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="rfqs">RFQs</TabsTrigger>
-            <TabsTrigger value="quotations">报价单</TabsTrigger>
+            <TabsTrigger value="quotations">QTN</TabsTrigger>
             <TabsTrigger value="products">Products</TabsTrigger>
             <TabsTrigger value="purchase-orders">PO</TabsTrigger>
             <TabsTrigger value="tasks">Tasks</TabsTrigger>

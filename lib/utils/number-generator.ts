@@ -108,3 +108,33 @@ export async function generateNumber(
   const sequenceStr = sequence.toString().padStart(4, '0')
   return `${fullPrefix}${sequenceStr}`
 }
+
+/**
+ * 生成报价单号
+ * 格式: QTN-000001
+ */
+export async function generateQuotationNumber(): Promise<string> {
+  const supabase = createClient()
+  
+  // 查询最后一个报价单号
+  const { data, error } = await supabase
+    .from('quotations')
+    .select('quotation_number')
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .single()
+
+  if (error && error.code !== 'PGRST116') {
+    console.error('Error fetching last quotation number:', error)
+  }
+
+  let nextNum = 1
+  if (data?.quotation_number) {
+    const match = data.quotation_number.match(/QTN-(\d+)/)
+    if (match) {
+      nextNum = parseInt(match[1]) + 1
+    }
+  }
+
+  return `QTN-${String(nextNum).padStart(6, '0')}`
+}
