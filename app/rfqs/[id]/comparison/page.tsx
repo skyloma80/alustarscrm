@@ -6,6 +6,7 @@ import { MainLayout } from '@/components/layout/main-layout';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { Label } from '@/components/ui/label';
 import {
   Table,
   TableBody,
@@ -49,6 +50,8 @@ export default function RFQComparisonPage() {
   const [analyzing, setAnalyzing] = useState(false);
   const [showAnalysis, setShowAnalysis] = useState(false);
   const [generatingPO, setGeneratingPO] = useState(false);
+  const [selectedPlanType, setSelectedPlanType] = useState<'mixed' | 'single' | null>(null);
+  const [selectedSingleSupplier, setSelectedSingleSupplier] = useState<string | null>(null);
 
   useEffect(() => {
     if (params?.id) {
@@ -69,6 +72,13 @@ export default function RFQComparisonPage() {
           (record: RFQSupplierRecordWithDetails) => record.quotation && record.reply_status === 'Replied'
         );
         setSupplierRecords(recordsWithQuotations);
+        
+        // 检查是否有已保存的AI分析结果
+        if (data.ai_analysis) {
+          console.log('✅ 发现已保存的AI分析结果，自动加载');
+          setAiAnalysis(data.ai_analysis);
+          setShowAnalysis(true);
+        }
       } else {
         router.push('/rfqs');
       }
@@ -151,14 +161,28 @@ export default function RFQComparisonPage() {
       return;
     }
 
-    // 确认生成采购订单
-    const supplierCount = new Set(
-      aiAnalysis.item_recommendations.map((item: any) => item.best_supplier_id)
-    ).size;
+    // 检查用户是否选择了方案
+    if (!selectedPlanType) {
+      alert('请先选择采购方案（组合采购或单一供应商）');
+      return;
+    }
 
-    const confirmMessage = supplierCount > 1
-      ? `将根据AI分析结果为 ${supplierCount} 个供应商分别生成采购订单草稿。是否继续？`
-      : `将根据AI分析结果生成 1 个采购订单草稿。是否继续？`;
+    if (selectedPlanType === 'single' && !selectedSingleSupplier) {
+      alert('请选择要采购的供应商');
+      return;
+    }
+
+    // 确认生成采购订单
+    let confirmMessage = '';
+    if (selectedPlanType === 'mixed') {
+      const supplierCount = new Set(
+        aiAnalysis.item_recommendations.map((item: any) => item.best_supplier_id)
+      ).size;
+      confirmMessage = `将按组合采购方案为 ${supplierCount} 个供应商分别生成采购订单草稿。是否继续？`;
+    } else {
+      const supplierName = supplierRecords.find(r => r.supplier_id === selectedSingleSupplier)?.suppliers?.name;
+      confirmMessage = `将从 ${supplierName} 生成 1 个采购订单草稿。是否继续？`;
+    }
 
     if (!confirm(confirmMessage)) {
       return;
@@ -172,6 +196,8 @@ export default function RFQComparisonPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           aiAnalysis,
+          planType: selectedPlanType,
+          singleSupplierId: selectedSingleSupplier,
         }),
       });
 
@@ -463,10 +489,17 @@ export default function RFQComparisonPage() {
         {showAnalysis && aiAnalysis && (
           <Card className="border-primary/50">
             <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-primary">
-                <Sparkles className="h-5 w-5" />
-                AI 智能采购建议
-              </CardTitle>
+              <div className="flex items-center justify-between">
+                <CardTitle className="flex items-center gap-2 text-primary">
+                  <Sparkles className="h-5 w-5" />
+                  AI 智能采购建议
+                </CardTitle>
+                {aiAnalysis.analysis_metadata?.analyzed_at && (
+                  <div className="text-xs text-slate-500">
+                    分析时间: {new Date(aiAnalysis.analysis_metadata.analyzed_at).toLocaleString('zh-CN')}
+                  </div>
+                )}
+              </div>
             </CardHeader>
             <CardContent className="space-y-6">
               {/* 总体推荐 */}
@@ -570,6 +603,137 @@ export default function RFQComparisonPage() {
                   </p>
                 </div>
               )}
+              
+              {/* 方案选择区域 */}
+              <div className="border-t pt-6">
+                <h3 className="font-semibold text-lg mb-4">选择采购方案</h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {/* 组合采购方案 */}
+                  <div 
+                    onClick={() => {
+                      setSelectedPlanType('mixed');
+                      setSelectedSingleSupplier(null);
+                    }}
+                    className={`cursor-pointer border-2 rounded-lg p-4 transition-all ${
+                      selectedPlanType === 'mixed'
+                        ? 'border-primary bg-primary/5'
+                        : 'border-slate-200 hover:border-slate-300'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between mb-2">
+                      <div className="flex items-center gap-2">
+                        <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${
+                          selectedPlanType === 'mixed'
+                            ? 'border-primary bg-primary'
+                            : 'border-slate-300'
+                        }`}>
+                          {selectedPlanType === 'mixed' && (
+                            <div className="w-2 h-2 rounded-full bg-white"></div>
+                          )}
+                        </div>
+                        <h4 className="font-medium">组合采购方案（推荐）</h4>
+                      </div>
+                      <Badge className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300">
+                        最优成本
+                      </Badge>
+                    </div>
+                    <p className="text-sm text-slate-600 dark:text-slate-300 mb-3">
+                      按AI推荐，从不同供应商采购各自最优价格的产品
+                    </p>
+                    <div className="space-y-1 text-xs">
+                      <div className="flex justify-between">
+                        <span className="text-slate-500">供应商数量：</span>
+                        <span className="font-medium">
+                          {new Set(aiAnalysis.item_recommendations?.map((item: any) => item.best_supplier_id)).size} 个
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-slate-500">总成本：</span>
+                        <span className="font-bold text-green-600">
+                          {formatCurrency(aiAnalysis.cost_analysis?.recommended_plan_total, rfq?.currency)}
+                        </span>
+                      </div>
+                      {aiAnalysis.cost_analysis?.savings > 0 && (
+                        <div className="flex justify-between text-green-600">
+                          <span>节省：</span>
+                          <span className="font-medium">
+                            {formatCurrency(aiAnalysis.cost_analysis.savings, rfq?.currency)} ({aiAnalysis.cost_analysis.savings_percentage?.toFixed(2)}%)
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* 单一供应商方案 */}
+                  <div 
+                    onClick={() => setSelectedPlanType('single')}
+                    className={`cursor-pointer border-2 rounded-lg p-4 transition-all ${
+                      selectedPlanType === 'single'
+                        ? 'border-primary bg-primary/5'
+                        : 'border-slate-200 hover:border-slate-300'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between mb-2">
+                      <div className="flex items-center gap-2">
+                        <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${
+                          selectedPlanType === 'single'
+                            ? 'border-primary bg-primary'
+                            : 'border-slate-300'
+                        }`}>
+                          {selectedPlanType === 'single' && (
+                            <div className="w-2 h-2 rounded-full bg-white"></div>
+                          )}
+                        </div>
+                        <h4 className="font-medium">单一供应商方案</h4>
+                      </div>
+                    </div>
+                    <p className="text-sm text-slate-600 dark:text-slate-300 mb-3">
+                      从单个供应商采购全部产品，简化管理流程
+                    </p>
+                    
+                    {selectedPlanType === 'single' && (
+                      <div className="space-y-2 mt-3">
+                        <Label className="text-xs">选择供应商：</Label>
+                        {supplierRecords.map((record) => {
+                          const quotation = record.quotation;
+                          return (
+                            <div
+                              key={record.id}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedSingleSupplier(record.supplier_id);
+                              }}
+                              className={`flex items-center justify-between p-2 rounded border cursor-pointer ${
+                                selectedSingleSupplier === record.supplier_id
+                                  ? 'border-primary bg-primary/10'
+                                  : 'border-slate-200 hover:border-slate-300'
+                              }`}
+                            >
+                              <div className="flex items-center gap-2">
+                                <div className={`w-3 h-3 rounded-full border ${
+                                  selectedSingleSupplier === record.supplier_id
+                                    ? 'border-primary bg-primary'
+                                    : 'border-slate-300'
+                                }`}></div>
+                                <span className="text-sm font-medium">{record.suppliers?.name}</span>
+                              </div>
+                              <span className="text-sm font-semibold">
+                                {formatCurrency(quotation?.total_price, quotation?.currency)}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                    
+                    {!selectedPlanType || selectedPlanType !== 'single' ? (
+                      <div className="text-xs text-slate-500 mt-2">
+                        点击选择此方案后可选择具体供应商
+                      </div>
+                    ) : null}
+                  </div>
+                </div>
+              </div>
             </CardContent>
           </Card>
         )}
@@ -591,29 +755,32 @@ export default function RFQComparisonPage() {
             ) : (
               <>
                 <Sparkles className="h-4 w-4 mr-2" />
-                AI 智能分析
+                {aiAnalysis ? '重新分析' : 'AI 智能分析'}
               </>
             )}
           </Button>
           
-          <Button
-            size="lg"
-            onClick={handleCreatePurchaseOrder}
-            disabled={!aiAnalysis || generatingPO}
-            className="bg-primary hover:bg-primary/90"
-          >
-            {generatingPO ? (
-              <>
-                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                生成中...
-              </>
-            ) : (
-              <>
-                <ShoppingCart className="h-4 w-4 mr-2" />
-                生成采购订单
-              </>
-            )}
-          </Button>
+          {/* 只在有AI分析结果时显示生成采购订单按钮 */}
+          {aiAnalysis && (
+            <Button
+              size="lg"
+              onClick={handleCreatePurchaseOrder}
+              disabled={generatingPO}
+              className="bg-primary hover:bg-primary/90"
+            >
+              {generatingPO ? (
+                <>
+                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                  生成中...
+                </>
+              ) : (
+                <>
+                  <ShoppingCart className="h-4 w-4 mr-2" />
+                  生成采购订单
+                </>
+              )}
+            </Button>
+          )}
         </div>
       </div>
     </MainLayout>

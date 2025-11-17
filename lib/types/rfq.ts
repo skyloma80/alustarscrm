@@ -13,6 +13,53 @@ export interface RFQItem {
   remarks?: string;
 }
 
+// AI分析结果类型
+export interface AIAnalysisMetadata {
+  model: string;
+  temperature?: number;
+  analyzed_at: string;
+  version: string;
+  quotations_count: number;
+}
+
+export interface AIItemRecommendation {
+  item_name: string;
+  best_supplier_id: string;
+  best_supplier_name: string;
+  unit_price: number;
+  reason: string;
+  alternatives?: Array<{
+    supplier_id: string;
+    supplier_name: string;
+    unit_price: number;
+    note: string;
+  }>;
+}
+
+export interface AICostAnalysis {
+  recommended_plan_total: number;
+  single_supplier_min_total: number;
+  savings: number;
+  savings_percentage: number;
+}
+
+export interface AIRiskAssessment {
+  multi_supplier_complexity: string;
+  recommendation: string;
+}
+
+export interface AIAnalysisResult {
+  overall_recommendation: {
+    best_supplier_id: string;
+    best_supplier_name: string;
+    reason: string;
+  };
+  item_recommendations: AIItemRecommendation[];
+  cost_analysis: AICostAnalysis;
+  risk_assessment: AIRiskAssessment;
+  analysis_metadata?: AIAnalysisMetadata;
+}
+
 export interface RFQRecord {
   id: string;
   project_id: string;
@@ -32,6 +79,8 @@ export interface RFQRecord {
   special_instructions?: string;
   status: 'Draft' | 'Sent' | 'Responded' | 'Closed' | 'Cancelled';
   notes?: string;
+  ai_analysis?: AIAnalysisResult; // AI分析结果
+  ai_analyzed_at?: string; // AI分析时间
   created_at: string;
   updated_at: string;
 }

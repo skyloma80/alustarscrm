@@ -1,6 +1,8 @@
 -- ==================== 供应商管理表 ====================
 -- 生成时间：2025-11-13
+-- 更新时间：2024-11-17
 -- 包含：供应商、供应商联系人、供应商银行账户表（整合010迁移）
+-- 说明：本文件仅包含产品供应商相关表，服务供应商已移至 20_service_providers_system.sql
 -- 无ALTER操作，纯净建表SQL
 
 -- ==================== 供应商表 ====================
@@ -76,25 +78,6 @@ CREATE TABLE IF NOT EXISTS public.supplier_bank_accounts (
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- ==================== 物流服务商表 ====================
-
-CREATE TABLE IF NOT EXISTS public.logistics_suppliers (
-    id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
-    name TEXT NOT NULL,
-    type TEXT NOT NULL, -- forwarder, carrier, courier, customs_broker
-    contact TEXT,
-    email TEXT,
-    phone TEXT,
-    website TEXT,
-    services TEXT[] DEFAULT '{}', -- 提供的服务
-    routes TEXT[] DEFAULT '{}', -- 覆盖路线
-    rating DECIMAL(3, 2) DEFAULT 0, -- 服务评级
-    is_active BOOLEAN DEFAULT true,
-    notes TEXT,
-    created_at TIMESTAMPTZ DEFAULT NOW(),
-    updated_at TIMESTAMPTZ DEFAULT NOW()
-);
-
 -- ==================== 索引 ====================
 
 -- 供应商表索引
@@ -113,11 +96,6 @@ CREATE INDEX IF NOT EXISTS idx_supplier_contacts_email ON public.supplier_contac
 -- 供应商银行账户表索引
 CREATE INDEX IF NOT EXISTS idx_supplier_bank_accounts_supplier_id ON public.supplier_bank_accounts(supplier_id);
 CREATE INDEX IF NOT EXISTS idx_supplier_bank_accounts_is_primary ON public.supplier_bank_accounts(supplier_id, is_primary) WHERE is_primary = true;
-
--- 物流服务商表索引
-CREATE INDEX IF NOT EXISTS idx_logistics_suppliers_type ON public.logistics_suppliers(type);
-CREATE INDEX IF NOT EXISTS idx_logistics_suppliers_is_active ON public.logistics_suppliers(is_active);
-CREATE INDEX IF NOT EXISTS idx_logistics_suppliers_rating ON public.logistics_suppliers(rating DESC);
 
 -- ==================== 表注释 ====================
 
@@ -141,8 +119,3 @@ COMMENT ON COLUMN public.supplier_bank_accounts.account_holder_name IS '账户�
 COMMENT ON COLUMN public.supplier_bank_accounts.swift_code IS 'SWIFT代码，用于国际转账';
 COMMENT ON COLUMN public.supplier_bank_accounts.iban IS 'IBAN号码，国际银行账户号码';
 COMMENT ON COLUMN public.supplier_bank_accounts.is_primary IS '是否为主账户，默认付款账户';
-
-COMMENT ON TABLE public.logistics_suppliers IS '物流服务商表，包含货代、承运人、快递、报关行等';
-COMMENT ON COLUMN public.logistics_suppliers.type IS '服务商类型：forwarder(货代)、carrier(承运人)、courier(快递)、customs_broker(报关行)';
-COMMENT ON COLUMN public.logistics_suppliers.services IS '提供的服务列表';
-COMMENT ON COLUMN public.logistics_suppliers.routes IS '覆盖的运输路线';

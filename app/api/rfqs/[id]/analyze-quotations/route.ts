@@ -63,6 +63,37 @@ export async function POST(
     // 调用DeepSeek AI进行分析
     const aiAnalysis = await analyzeQuotationsWithAI(supabase, analysisData);
 
+    // 保存AI分析结果到数据库
+    try {
+      const analysisWithMetadata = {
+        ...aiAnalysis,
+        analysis_metadata: {
+          model: process.env.AI_MODEL || 'deepseek-chat',
+          analyzed_at: new Date().toISOString(),
+          version: 'v1.0',
+          quotations_count: recordsWithQuotations.length,
+        }
+      };
+
+      const { error: updateError } = await supabase
+        .from('rfq_records')
+        .update({
+          ai_analysis: analysisWithMetadata,
+          ai_analyzed_at: new Date().toISOString(),
+        })
+        .eq('id', id);
+
+      if (updateError) {
+        console.error('保存AI分析结果失败:', updateError);
+        // 不中断返回，只记录错误
+      } else {
+        console.log('✅ AI分析结果已保存到数据库');
+      }
+    } catch (saveError) {
+      console.error('保存AI分析结果异常:', saveError);
+      // 不中断返回
+    }
+
     return NextResponse.json({
       success: true,
       analysis: aiAnalysis,

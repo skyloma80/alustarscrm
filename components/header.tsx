@@ -18,6 +18,12 @@ import {
   Factory,
   FileText,
   ShoppingCart,
+  Truck,
+  ClipboardCheck,
+  Shield,
+  Anchor,
+  Plane,
+  ChevronDown,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -62,6 +68,38 @@ const menuItems = [
     icon: Factory,
   },
   {
+    title: "Service Providers",
+    icon: Truck,
+    hasDropdown: true,
+    children: [
+      {
+        title: "物流服务商",
+        href: "/service-providers/logistics",
+        icon: Truck,
+      },
+      {
+        title: "质检机构",
+        href: "/service-providers/inspection",
+        icon: ClipboardCheck,
+      },
+      {
+        title: "保险公司",
+        href: "/service-providers/insurance",
+        icon: Shield,
+      },
+      {
+        title: "报关行",
+        href: "/service-providers/customs",
+        icon: Anchor,
+      },
+      {
+        title: "国际货代",
+        href: "/service-providers/freight",
+        icon: Plane,
+      },
+    ],
+  },
+  {
     title: "RFQ",
     href: "/rfqs",
     icon: FileText,
@@ -81,8 +119,6 @@ const menuItems = [
     href: "/ai-agents",
     icon: Bot,
   },
-  
-
   {
     title: "Config",
     href: "/config",
@@ -128,12 +164,61 @@ export function Header() {
         <nav className="hidden items-center gap-2 md:flex">
           {menuItems.map((item) => {
             const Icon = item.icon
-            const isActive = pathname === item.href || pathname.startsWith(item.href + "/")
+            
+            // 处理下拉菜单项
+            if (item.hasDropdown && item.children) {
+              const isActive = item.children.some(
+                child => pathname === child.href || pathname.startsWith(child.href + "/")
+              )
+              
+              return (
+                <DropdownMenu key={item.title}>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      className={
+                        isActive
+                          ? "flex items-center gap-2 rounded-md bg-primary-html/10 px-3 py-2 text-sm font-medium text-primary-html dark:bg-primary-html/20"
+                          : "flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-text-light-secondary-html hover:bg-background-light-html hover:text-text-light-primary-html dark:text-text-dark-secondary-html dark:hover:bg-background-dark-html dark:hover:text-text-dark-primary-html"
+                      }
+                    >
+                      <Icon className="h-4 w-4" />
+                      <span>{item.title}</span>
+                      <ChevronDown className="h-3 w-3" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" className="w-48">
+                    {item.children.map((child) => {
+                      const ChildIcon = child.icon
+                      const isChildActive = pathname === child.href || pathname.startsWith(child.href + "/")
+                      
+                      return (
+                        <DropdownMenuItem key={child.href} asChild>
+                          <Link
+                            href={child.href}
+                            className={
+                              isChildActive
+                                ? "flex items-center gap-2 text-primary-html font-medium cursor-pointer"
+                                : "flex items-center gap-2 cursor-pointer"
+                            }
+                          >
+                            <ChildIcon className="h-4 w-4" />
+                            <span>{child.title}</span>
+                          </Link>
+                        </DropdownMenuItem>
+                      )
+                    })}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )
+            }
+            
+            // 处理普通菜单项
+            const isActive = pathname === item.href || (item.href && pathname.startsWith(item.href + "/"))
 
             return (
               <Link
                 key={item.href}
-                href={item.href}
+                href={item.href || "#"}
                 className={
                   isActive
                     ? "flex items-center gap-2 rounded-md bg-primary-html/10 px-3 py-2 text-sm font-medium text-primary-html dark:bg-primary-html/20"
@@ -150,17 +235,7 @@ export function Header() {
 
       {/* Right: Search, Notifications, User Menu */}
       <div className="flex items-center gap-4">
-        {/* Search */}
-        <div className="hidden sm:block max-w-xs">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-text-light-secondary-html dark:text-text-dark-secondary-html" />
-            <input
-              placeholder="Search..."
-              className="form-input h-10 w-full rounded-md border-border-light-html bg-background-light-html py-2 pl-10 pr-4 text-sm placeholder:text-text-light-secondary-html focus:border-primary-html focus:ring-primary-html dark:border-border-dark-html dark:bg-background-dark-html dark:placeholder:text-text-dark-secondary-html"
-              type="search"
-            />
-          </div>
-        </div>
+        
 
         {/* Notifications */}
         <button className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-background-light-html dark:bg-background-dark-html">
@@ -217,12 +292,51 @@ export function Header() {
             <nav className="mt-6 flex flex-col space-y-2">
               {menuItems.map((item) => {
                 const Icon = item.icon
-                const isActive = pathname === item.href || pathname.startsWith(item.href + "/")
+                
+                // 处理下拉菜单项（移动端展开显示所有子项）
+                if (item.hasDropdown && item.children) {
+                  return (
+                    <div key={item.title} className="space-y-1">
+                      {/* 父级标题 */}
+                      <div className="flex items-center gap-3 px-3 py-2 text-sm font-semibold text-text-light-secondary-html dark:text-text-dark-secondary-html">
+                        <Icon className="h-5 w-5" />
+                        <span>{item.title}</span>
+                      </div>
+                      {/* 子项列表 */}
+                      {item.children.map((child) => {
+                        const ChildIcon = child.icon
+                        const isChildActive = pathname === child.href || pathname.startsWith(child.href + "/")
+                        
+                        return (
+                          <Link
+                            key={child.href}
+                            href={child.href}
+                            onClick={() => setMobileMenuOpen(false)}
+                          >
+                            <button
+                              className={
+                                isChildActive
+                                  ? "w-full flex items-center justify-start gap-3 rounded-md bg-primary-html/10 px-3 py-2 pl-8 text-primary-html font-semibold"
+                                  : "w-full flex items-center justify-start gap-3 rounded-md px-3 py-2 pl-8 text-text-light-secondary-html hover:bg-background-light-html hover:text-text-light-primary-html dark:text-text-dark-secondary-html dark:hover:bg-background-dark-html dark:hover:text-text-dark-primary-html"
+                              }
+                            >
+                              <ChildIcon className="h-4 w-4" />
+                              <span className="text-sm">{child.title}</span>
+                            </button>
+                          </Link>
+                        )
+                      })}
+                    </div>
+                  )
+                }
+                
+                // 处理普通菜单项
+                const isActive = pathname === item.href || (item.href && pathname.startsWith(item.href + "/"))
 
                 return (
                   <Link
                     key={item.href}
-                    href={item.href}
+                    href={item.href || "#"}
                     onClick={() => setMobileMenuOpen(false)}
                   >
                     <button

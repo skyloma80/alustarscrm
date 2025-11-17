@@ -9,7 +9,7 @@ export async function POST(
     const supabase = await createClient();
     const { id: rfqId } = await params;
     const body = await request.json();
-    const { aiAnalysis } = body;
+    const { aiAnalysis, planType = 'mixed', singleSupplierId } = body;
 
     // 获取当前用户
     const { data: { user }, error: userError } = await supabase.auth.getUser();
@@ -54,29 +54,63 @@ export async function POST(
       );
     }
 
-    // 按供应商分组产品
+    // 根据方案类型准备供应商产品映射
     const supplierProductsMap = new Map<string, any[]>();
     
-    for (const recommendation of aiAnalysis.item_recommendations) {
-      const supplierId = recommendation.best_supplier_id;
-      
-      if (!supplierProductsMap.has(supplierId)) {
-        supplierProductsMap.set(supplierId, []);
+    if (planType === 'single') {
+      // 单一供应商方案：从指定供应商采购所有产品
+      if (!singleSupplierId) {
+        return NextResponse.json(
+          { error: 'Supplier ID is required for single supplier plan' },
+          { status: 400 }
+        );
       }
+
+      const supplierRecord = rfq.rfq_supplier_records?.find(
+        (r: any) => r.supplier_id === singleSupplierId
+      );
+
+      if (!supplierRecord || !supplierRecord.quotation) {
+        return NextResponse.json(
+          { error: 'Supplier quotation not found' },
+          { status: 404 }
+        );
+      }
+
+      // 使用该供应商报价中的所有产品
+      const products = supplierRecord.quotation.items.map((item: any) => ({
+        product_name: item.product_name,
+        unit_price: item.unit_price,
+        quantity: item.quantity,
+        unit: item.unit,
+        sku: item.sku || '',
+      }));
+
+      supplierProductsMap.set(singleSupplierId, products);
       
-      supplierProductsMap.get(supplierId)!.push({
-        product_name: recommendation.item_name,
-        unit_price: recommendation.unit_price,
-        quantity: rfq.items.find((item: any) => 
-          item.product_name === recommendation.item_name
-        )?.quantity || 1,
-        unit: rfq.items.find((item: any) => 
-          item.product_name === recommendation.item_name
-        )?.unit || 'pcs',
-        sku: rfq.items.find((item: any) => 
-          item.product_name === recommendation.item_name
-        )?.sku || '',
-      });
+    } else {
+      // 组合采购方案：按AI推荐从多个供应商采购
+      for (const recommendation of aiAnalysis.item_recommendations) {
+        const supplierId = recommendation.best_supplier_id;
+        
+        if (!supplierProductsMap.has(supplierId)) {
+          supplierProductsMap.set(supplierId, []);
+        }
+        
+        supplierProductsMap.get(supplierId)!.push({
+          product_name: recommendation.item_name,
+          unit_price: recommendation.unit_price,
+          quantity: rfq.items.find((item: any) => 
+            item.product_name === recommendation.item_name
+          )?.quantity || 1,
+          unit: rfq.items.find((item: any) => 
+            item.product_name === recommendation.item_name
+          )?.unit || 'pcs',
+          sku: rfq.items.find((item: any) => 
+            item.product_name === recommendation.item_name
+          )?.sku || '',
+        });
+      }
     }
 
     // 为每个供应商创建采购订单
@@ -130,10 +164,12 @@ export async function POST(
           tax_amount: taxAmount,
           grand_total: grandTotal,
           status: 'Draft',
-          notes: `由RFQ ${rfq.rfq_number} 的AI分析结果自动生成\n\n${aiAnalysis.item_recommendations
-            .filter((r: any) => r.best_supplier_id === supplierId)
-            .map((r: any) => `${r.item_name}: ${r.reason}`)
-            .join('\n')}`,
+          notes: planType === 'single'
+            ? `由RFQ ${rfq.rfq_number} 自动生成\n\n采购方案：单一供应商方案\n供应商：${supplier.name}\n\n采购所有RFQ中的产品。`
+            : `由RFQ ${rfq.rfq_number} 的AI分析结果自动生成\n\n采购方案：组合采购方案（最优成本）\n${aiAnalysis.item_recommendations
+                .filter((r: any) => r.best_supplier_id === supplierId)
+                .map((r: any) => `${r.item_name}: ${r.reason}`)
+                .join('\n')}`,
           created_by: user.id,
         })
         .select()
