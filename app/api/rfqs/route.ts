@@ -251,7 +251,7 @@ export async function POST(request: Request) {
       throw rfqError;
     }
 
-    // 获取供应商信息（包含邮箱）
+    // 获取供应商信息（包含邮箱）- 无论状态如何都应该创建供应商关联记录
     interface SupplierWithEmail {
       id: string;
       name: string;
@@ -261,8 +261,12 @@ export async function POST(request: Request) {
     }
 
     let suppliers: SupplierWithEmail[] = [];
+    let allSupplierIds: string[] = [];
 
-    if (body.status === 'Sent' && body.supplier_ids && body.supplier_ids.length > 0) {
+    // 无论状态如何，只要有supplier_ids就创建关联记录
+    if (body.supplier_ids && body.supplier_ids.length > 0) {
+      allSupplierIds = body.supplier_ids;
+      
       const { data: supplierData, error: supplierError } = await supabase
         .from('suppliers')
         .select(`
@@ -325,13 +329,12 @@ export async function POST(request: Request) {
         };
       }).filter((supplier): supplier is SupplierWithEmail => !!supplier.email); // 过滤掉没有邮箱的供应商
 
-      // Create initial supplier records with 'Pending' status
-      const supplierRecords = suppliers.map((supplier) => ({
+      // 为所有供应商创建关联记录，无论RFQ状态如何
+      const supplierRecords = allSupplierIds.map((supplierId) => ({
         rfq_id: rfq.id,
-        supplier_id: supplier.id,
+        supplier_id: supplierId,
         send_status: 'Pending',
         sent_at: null,
-        send_error: null,
       }));
 
       const { error: supplierRecordError } = await supabase
@@ -386,7 +389,7 @@ export async function POST(request: Request) {
             };
 
             if (!result.success) {
-              updateData.send_error = result.error || 'Failed to send email';
+              updateData.notes = result.error || 'Failed to send email';
             }
 
             await supabase
@@ -404,7 +407,7 @@ export async function POST(request: Request) {
               .from('rfq_supplier_records')
               .update({
                 send_status: 'Failed',
-                send_error: error.message || 'Error sending email',
+                notes: error.message || 'Error sending email',
               })
               .eq('rfq_id', rfq.id)
               .eq('supplier_id', supplier.id);

@@ -31,6 +31,9 @@ import {
   Truck,
   CreditCard,
   Package,
+  Sparkles,
+  ShoppingCart,
+  AlertCircle,
 } from 'lucide-react';
 import { RFQRecord, RFQSupplierRecordWithDetails, SupplierQuotation } from '@/lib/types/rfq';
 
@@ -42,6 +45,10 @@ export default function RFQComparisonPage() {
   const [selectedRfq, setSelectedRfq] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [preferredSuppliers, setPreferredSuppliers] = useState<Set<string>>(new Set());
+  const [aiAnalysis, setAiAnalysis] = useState<any>(null);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [showAnalysis, setShowAnalysis] = useState(false);
+  const [generatingPO, setGeneratingPO] = useState(false);
 
   useEffect(() => {
     if (params?.id) {
@@ -111,9 +118,81 @@ export default function RFQComparisonPage() {
     }).format(amount);
   };
 
-  const handleSelectSupplierAndCreatePO = () => {
-    // TODO: Implement PO creation
-    alert('Create Purchase Order functionality - To be implemented');
+  const handleAnalyzeWithAI = async () => {
+    setAnalyzing(true);
+    try {
+      const res = await fetch(`/api/rfqs/${params?.id}/analyze-quotations`, {
+        method: 'POST',
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        setAiAnalysis(data.analysis);
+        setShowAnalysis(true);
+      } else {
+        const error = await res.json();
+        const errorMsg = error.details 
+          ? `${error.error}\n详细信息: ${error.details}`
+          : error.error;
+        alert(`AI分析失败: ${errorMsg}`);
+        console.error('AI Analysis Error:', error);
+      }
+    } catch (error) {
+      console.error('Error analyzing quotations:', error);
+      alert('AI分析失败，请稍后重试');
+    } finally {
+      setAnalyzing(false);
+    }
+  };
+
+  const handleCreatePurchaseOrder = async () => {
+    if (!aiAnalysis || !aiAnalysis.item_recommendations) {
+      alert('请先进行AI分析以获取采购建议');
+      return;
+    }
+
+    // 确认生成采购订单
+    const supplierCount = new Set(
+      aiAnalysis.item_recommendations.map((item: any) => item.best_supplier_id)
+    ).size;
+
+    const confirmMessage = supplierCount > 1
+      ? `将根据AI分析结果为 ${supplierCount} 个供应商分别生成采购订单草稿。是否继续？`
+      : `将根据AI分析结果生成 1 个采购订单草稿。是否继续？`;
+
+    if (!confirm(confirmMessage)) {
+      return;
+    }
+
+    setGeneratingPO(true);
+
+    try {
+      const res = await fetch(`/api/rfqs/${params?.id}/generate-purchase-orders`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          aiAnalysis,
+        }),
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        alert(`${data.message}\n\n${data.orders.map((order: any) => 
+          `${order.po_number} - ${order.supplier_name}: ${order.items_count}个产品`
+        ).join('\n')}`);
+        
+        // 跳转到采购订单列表
+        router.push('/purchase-orders');
+      } else {
+        const error = await res.json();
+        alert(`生成采购订单失败: ${error.error}\n${error.details || ''}`);
+      }
+    } catch (error) {
+      console.error('Error creating purchase orders:', error);
+      alert('生成采购订单失败，请稍后重试');
+    } finally {
+      setGeneratingPO(false);
+    }
   };
 
   if (loading) {
@@ -380,14 +459,160 @@ export default function RFQComparisonPage() {
           </CardContent>
         </Card>
 
-        {/* Action Button */}
-        <div className="flex justify-end">
+        {/* AI Analysis Section */}
+        {showAnalysis && aiAnalysis && (
+          <Card className="border-primary/50">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-primary">
+                <Sparkles className="h-5 w-5" />
+                AI 智能采购建议
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              {/* 总体推荐 */}
+              <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-lg">
+                <h3 className="font-semibold text-lg mb-2">总体推荐</h3>
+                <div className="space-y-2">
+                  <p className="text-sm">
+                    <span className="font-medium">推荐供应商：</span>
+                    {aiAnalysis.overall_recommendation?.best_supplier_name}
+                  </p>
+                  <p className="text-sm text-slate-600 dark:text-slate-300">
+                    {aiAnalysis.overall_recommendation?.reason}
+                  </p>
+                </div>
+              </div>
+
+              {/* 产品级推荐 */}
+              <div>
+                <h3 className="font-semibold text-lg mb-3">产品级推荐</h3>
+                <div className="space-y-3">
+                  {aiAnalysis.item_recommendations?.map((item: any, index: number) => (
+                    <div key={index} className="border rounded-lg p-4 bg-slate-50 dark:bg-slate-800/50">
+                      <div className="flex items-start justify-between mb-2">
+                        <div>
+                          <h4 className="font-medium">{item.item_name}</h4>
+                          <p className="text-sm text-green-600 dark:text-green-400 mt-1">
+                            推荐供应商：{item.best_supplier_name} - {formatCurrency(item.unit_price, rfq?.currency)}
+                          </p>
+                        </div>
+                        <Badge className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300">
+                          最优选择
+                        </Badge>
+                      </div>
+                      <p className="text-sm text-slate-600 dark:text-slate-300 mb-2">
+                        {item.reason}
+                      </p>
+                      
+                      {/* 备选方案 */}
+                      {item.alternatives && item.alternatives.length > 0 && (
+                        <div className="mt-2 pt-2 border-t">
+                          <p className="text-xs font-medium text-slate-500 mb-1">备选方案：</p>
+                          <div className="space-y-1">
+                            {item.alternatives.map((alt: any, altIndex: number) => (
+                              <p key={altIndex} className="text-xs text-slate-600 dark:text-slate-400">
+                                • {alt.supplier_name}: {formatCurrency(alt.unit_price, rfq?.currency)} - {alt.note}
+                              </p>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* 成本分析 */}
+              {aiAnalysis.cost_analysis && (
+                <div className="bg-green-50 dark:bg-green-900/20 p-4 rounded-lg">
+                  <h3 className="font-semibold text-lg mb-3">成本分析</h3>
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <div>
+                      <p className="text-xs text-slate-500">推荐方案总价</p>
+                      <p className="text-lg font-bold text-green-600">
+                        {formatCurrency(aiAnalysis.cost_analysis.recommended_plan_total, rfq?.currency)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-slate-500">单一供应商最低价</p>
+                      <p className="text-lg font-semibold">
+                        {formatCurrency(aiAnalysis.cost_analysis.single_supplier_min_total, rfq?.currency)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-slate-500">节省金额</p>
+                      <p className="text-lg font-bold text-green-600">
+                        {formatCurrency(aiAnalysis.cost_analysis.savings, rfq?.currency)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-slate-500">节省比例</p>
+                      <p className="text-lg font-bold text-green-600">
+                        {aiAnalysis.cost_analysis.savings_percentage?.toFixed(2)}%
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* 风险评估 */}
+              {aiAnalysis.risk_assessment && (
+                <div className="bg-yellow-50 dark:bg-yellow-900/20 p-4 rounded-lg">
+                  <h3 className="font-semibold text-lg mb-2 flex items-center gap-2">
+                    <AlertCircle className="h-5 w-5 text-yellow-600" />
+                    风险评估
+                  </h3>
+                  <p className="text-sm text-slate-600 dark:text-slate-300 mb-2">
+                    {aiAnalysis.risk_assessment.multi_supplier_complexity}
+                  </p>
+                  <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
+                    {aiAnalysis.risk_assessment.recommendation}
+                  </p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Action Buttons */}
+        <div className="flex flex-col sm:flex-row gap-3 justify-end">
           <Button
             size="lg"
-            onClick={handleSelectSupplierAndCreatePO}
+            variant="outline"
+            onClick={handleAnalyzeWithAI}
+            disabled={analyzing || supplierRecords.length === 0}
+            className="border-primary text-primary hover:bg-primary/10"
+          >
+            {analyzing ? (
+              <>
+                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary mr-2"></div>
+                AI分析中...
+              </>
+            ) : (
+              <>
+                <Sparkles className="h-4 w-4 mr-2" />
+                AI 智能分析
+              </>
+            )}
+          </Button>
+          
+          <Button
+            size="lg"
+            onClick={handleCreatePurchaseOrder}
+            disabled={!aiAnalysis || generatingPO}
             className="bg-primary hover:bg-primary/90"
           >
-            Select Supplier & Create PO
+            {generatingPO ? (
+              <>
+                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                生成中...
+              </>
+            ) : (
+              <>
+                <ShoppingCart className="h-4 w-4 mr-2" />
+                生成采购订单
+              </>
+            )}
           </Button>
         </div>
       </div>

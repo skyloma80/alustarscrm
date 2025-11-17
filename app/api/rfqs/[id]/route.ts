@@ -2,6 +2,8 @@ import { createClient } from '@/lib/supabase/server';
 import { NextResponse } from 'next/server';
 import { EmailService } from '@/lib/services/email-service';
 
+const SUPABASE_DOCS_BUCKET = 'documents';
+
 // GET /api/rfqs/[id] - 获取单个RFQ详情
 /**
  * Next.js App Router 动态 API 路由参数正确读取写法，直接 context.params.id
@@ -65,14 +67,17 @@ export async function PATCH(
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
+    // 从body中移除old_status，它不是数据库字段
+    const { old_status, ...updateFields } = body;
+    
     const updateData: any = {
-      ...body,
+      ...updateFields,
       updated_at: new Date().toISOString(),
     };
 
     // 如果状态改为Sent，更新sent_at
     let rfqJustSent = false;
-    if (body.status === 'Sent' && body.status !== body.old_status) {
+    if (body.status === 'Sent' && body.status !== old_status) {
       updateData.sent_at = new Date().toISOString();
       rfqJustSent = true;
     }
@@ -102,9 +107,11 @@ export async function PATCH(
           .single();
         if (rfqDetailError || !rfqDetail) throw new Error('RFQ not found or failed to load suppliers');
 
-        // 只认body.attachments作为附件来源
-        let docList = Array.isArray(body.attachments) && body.attachments.length > 0 ? body.attachments : [];
-        docList = docList.filter(a => !!a && !!a.name && !!a.path && !!a.type);
+        // 从body.attachments或rfqDetail.attachments读取附件
+        let docList = Array.isArray(body.attachments) && body.attachments.length > 0 
+          ? body.attachments 
+          : (Array.isArray((rfqDetail as any).attachments) ? (rfqDetail as any).attachments : []);
+        docList = docList.filter((a: any) => !!a && !!a.name && !!a.path && !!a.type);
         console.log('[RFQ PATCH][过滤后 attachments]', docList);
         /**
          * 后续流程与docList一致，严禁再fallback/db auto查找，
@@ -147,10 +154,10 @@ export async function PATCH(
           }
         }
         attachments = attachments.filter(a => !!a && !!a.filename && !!a.content && a.content.length > 0);
-        console.log('[RFQ邮件][预发送] 组装attachments（长度=%d）：', attachments.length, attachments.map(a => (a ? (a.filename + ',type:' + a.contentType + ',size:' + (a.content?.length || 0)) : a)));
+        console.log('[RFQ邮件][预发送] 组装attachments（长度=%d）：', attachments.length, attachments.map((a: any) => (a ? (a.filename + ',type:' + a.contentType + ',size:' + (a.content?.length || 0)) : a)));
         // 邮件发送前打印全部参数
         const sendTasks: Promise<any>[] = [];
-        (rfqDetail.rfq_supplier_records || []).forEach((rec) => {
+        (rfqDetail.rfq_supplier_records || []).forEach((rec: any) => {
           const supplier = rec.suppliers;
           if (!supplier?.email) return;
           const mailToSend = {

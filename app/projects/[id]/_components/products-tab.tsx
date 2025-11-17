@@ -20,11 +20,12 @@ import {
   Edit, 
   Trash2,
   Download,
-  Bot
+  Upload,
+  FileSpreadsheet
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { ProductImportDialog } from '@/components/project/product-import-dialog';
-import Link from 'next/link';
+import { ExcelImportDialog } from '@/components/products/excel-import-dialog';
 
 interface Product {
   id: string;
@@ -55,6 +56,8 @@ export default function ProductsTab({ projectId }: ProductsTabProps) {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [importDialogOpen, setImportDialogOpen] = useState(false);
+  const [excelImportDialogOpen, setExcelImportDialogOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
     loadProducts();
@@ -108,6 +111,35 @@ export default function ProductsTab({ projectId }: ProductsTabProps) {
     }
   };
 
+  const handleExportToExcel = async () => {
+    setExporting(true);
+    try {
+      const url = new URL('/api/products/export', window.location.origin);
+      url.searchParams.append('project_id', projectId);
+      
+      const response = await fetch(url.toString());
+      
+      if (response.ok) {
+        const blob = await response.blob();
+        const downloadUrl = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = downloadUrl;
+        a.download = `products_project_${projectId}_${new Date().toISOString().split('T')[0]}.xlsx`;
+        document.body.appendChild(a);
+        a.click();
+        window.URL.revokeObjectURL(downloadUrl);
+        document.body.removeChild(a);
+      } else {
+        alert('导出失败，请重试');
+      }
+    } catch (error) {
+      console.error('Error exporting products:', error);
+      alert('导出过程中出现错误');
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const formatPrice = (price?: number, currency?: string) => {
     if (!price) return '-';
     return new Intl.NumberFormat('en-US', {
@@ -136,15 +168,6 @@ export default function ProductsTab({ projectId }: ProductsTabProps) {
                 <Plus className="h-4 w-4 mr-2" />
                 Add New Product
               </Button>
-              <Link href={`/projects/${projectId}/ai-product-import?projectId=${projectId}`}>
-                <Button
-                  variant="outline"
-                  size="sm"
-                >
-                  <Bot className="h-4 w-4 mr-2" />
-                  AI 产品导入助手
-                </Button>
-              </Link>
               <Button
                 variant="outline"
                 size="sm"
@@ -152,6 +175,32 @@ export default function ProductsTab({ projectId }: ProductsTabProps) {
               >
                 <Download className="h-4 w-4 mr-2" />
                 Import from Library
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setExcelImportDialogOpen(true)}
+              >
+                <Upload className="h-4 w-4 mr-2" />
+                从Excel导入
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleExportToExcel}
+                disabled={exporting || products.length === 0}
+              >
+                {exporting ? (
+                  <>
+                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-slate-600 mr-2" />
+                    导出中...
+                  </>
+                ) : (
+                  <>
+                    <FileSpreadsheet className="h-4 w-4 mr-2" />
+                    导出到Excel
+                  </>
+                )}
               </Button>
             </div>
           </div>
@@ -327,6 +376,14 @@ export default function ProductsTab({ projectId }: ProductsTabProps) {
       <ProductImportDialog
         open={importDialogOpen}
         onOpenChange={setImportDialogOpen}
+        projectId={projectId}
+        onImportComplete={loadProducts}
+      />
+
+      {/* Excel Import Dialog */}
+      <ExcelImportDialog
+        open={excelImportDialogOpen}
+        onOpenChange={setExcelImportDialogOpen}
         projectId={projectId}
         onImportComplete={loadProducts}
       />

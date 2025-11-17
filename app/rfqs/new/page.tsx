@@ -145,28 +145,12 @@ function NewRFQPageContent() {
     setItems(uniqueItems);
   };
 
-  const handleImportItems = () => {
-    // TODO: 实现Excel/CSV导入功能
-    alert('Import functionality will be implemented soon. You can manually add items for now.');
-  };
-
   const handleSelectSuppliers = (supplierIds: string[]) => {
     setSelectedSuppliers(supplierIds);
   };
 
   const handleRemoveSupplier = (supplierId: string) => {
     setSelectedSuppliers(selectedSuppliers.filter(id => id !== supplierId));
-  };
-
-  const handleAddItem = () => {
-    setItems([...items, {
-      product_name: '',
-      sku: '',
-      part_number: '',
-      description: '',
-      quantity: 1,
-      unit: 'pcs',
-    }]);
   };
 
   const handleRemoveItem = (index: number) => {
@@ -681,21 +665,15 @@ function NewRFQPageContent() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between border-b">
               <CardTitle>Requested Items</CardTitle>
-              <div className="flex gap-3">
-                <Button variant="outline" size="sm" onClick={handleImportItems}>
-                  <Upload className="h-4 w-4 mr-2" />
-                  Import Items
-                </Button>
-                <Button 
-                  variant="outline" 
-                  size="sm" 
-                  onClick={() => setProductDialogOpen(true)}
-                  disabled={!selectedProjectId}
-                >
-                  <Package className="h-4 w-4 mr-2" />
-                  Select from Library
-                </Button>
-              </div>
+              <Button 
+                variant="outline" 
+                size="sm" 
+                onClick={() => setProductDialogOpen(true)}
+                disabled={!selectedProjectId}
+              >
+                <Package className="h-4 w-4 mr-2" />
+                Select from Library
+              </Button>
             </CardHeader>
             <CardContent className="p-0">
               <div className="overflow-x-auto">
@@ -751,18 +729,12 @@ function NewRFQPageContent() {
                         <td colSpan={4} className="px-6 py-12 text-center text-muted-foreground">
                           <Package className="h-12 w-12 mx-auto mb-4 text-muted-foreground/50" />
                           <p className="text-lg font-medium mb-1">No items added</p>
-                          <p className="text-sm">Add items manually or select from the product library</p>
+                          <p className="text-sm">Click "Select from Library" to add items from the product library</p>
                         </td>
                       </tr>
                     )}
                   </tbody>
                 </table>
-              </div>
-              <div className="p-6">
-                <Button variant="outline" onClick={handleAddItem}>
-                  <Plus className="h-4 w-4 mr-2" />
-                  Add Item
-                </Button>
               </div>
             </CardContent>
           </Card>

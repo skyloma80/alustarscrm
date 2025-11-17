@@ -38,26 +38,45 @@ import {
   BarChart3,
 } from 'lucide-react';
 import { RFQRecord, RFQSupplierRecord, SupplierQuotation } from '@/lib/types/rfq';
-import { QuotationImportDialog } from '@/components/rfq/quotation-import-dialog';
 
-const statusColors = {
-  Draft: 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200',
-  Sent: 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200',
-  Responded: 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200',
-  Closed: 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200',
-  Cancelled: 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200',
+const statusColors: Record<string, string> = {
+  'Draft': 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200',
+  'Sent': 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200',
+  'Responded': 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200',
+  'Closed': 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200',
+  'Cancelled': 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200',
 };
 
-const supplierStatusColors = {
-  Pending: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200',
-  Sent: 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200',
-  Failed: 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200',
+const statusLabels: Record<string, string> = {
+  'Draft': '草稿',
+  'Sent': '已发送',
+  'Responded': '已回复',
+  'Closed': '已关闭',
+  'Cancelled': '已取消',
 };
 
-const replyStatusColors = {
-  NoReply: 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200',
-  Replied: 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200',
-  Declined: 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200',
+const supplierStatusColors: Record<string, string> = {
+  'Pending': 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200',
+  'Sent': 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200',
+  'Failed': 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200',
+};
+
+const supplierStatusLabels: Record<string, string> = {
+  'Pending': '待发送',
+  'Sent': '已发送',
+  'Failed': '失败',
+};
+
+const replyStatusColors: Record<string, string> = {
+  'NoReply': 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200',
+  'Replied': 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200',
+  'Declined': 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200',
+};
+
+const replyStatusLabels: Record<string, string> = {
+  'NoReply': '无回复',
+  'Replied': '已回复',
+  'Declined': '已拒绝',
 };
 
 export default function RFQDetailPage() {
@@ -65,8 +84,6 @@ export default function RFQDetailPage() {
   const router = useRouter();
   const [rfq, setRfq] = useState<RFQRecord | null>(null);
   const [loading, setLoading] = useState(true);
-  const [importDialogOpen, setImportDialogOpen] = useState(false);
-  const [selectedSupplierRecord, setSelectedSupplierRecord] = useState<RFQSupplierRecord | null>(null);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [errorDialog, setErrorDialog] = useState<{ open: boolean; message: string }>({ open: false, message: '' });
 
@@ -133,34 +150,41 @@ export default function RFQDetailPage() {
   };
 
   const handleImportQuotation = (record: RFQSupplierRecord) => {
-    setSelectedSupplierRecord(record);
-    setImportDialogOpen(true);
+    // 跳转到独立的quotation录入页面
+    router.push(`/rfqs/${params?.id}/quotations/new?supplier_id=${record.supplier_id}`);
   };
 
-  const handleSaveQuotation = async (quotation: SupplierQuotation) => {
-    if (!selectedSupplierRecord) return;
-
+  const handleSendRFQ = async () => {
+    if (!rfq) return;
+    
     try {
-      const res = await fetch(`/api/rfqs/${params?.id}/quotations`, {
-        method: 'POST',
+      const res = await fetch(`/api/rfqs/${params?.id}`, {
+        method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          supplier_record_id: selectedSupplierRecord.id,
-          quotation,
+          status: 'Sent',
+          old_status: rfq.status,
         }),
       });
 
-      if (res.ok) {
-        // Reload RFQ data
-        await loadRFQ();
-        alert('Quotation saved successfully');
-      } else {
-        const error = await res.json();
-        alert(`Failed to save quotation: ${error.error || 'Unknown error'}`);
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        throw new Error(errorData.error || 'Failed to send RFQ');
       }
-    } catch (error) {
-      console.error('Error saving quotation:', error);
-      alert('Failed to save quotation');
+
+      // Reload RFQ data
+      await loadRFQ();
+      
+      setErrorDialog({
+        open: true,
+        message: 'RFQ已成功发送给所有供应商',
+      });
+    } catch (error: any) {
+      console.error('Error sending RFQ:', error);
+      setErrorDialog({
+        open: true,
+        message: `发送RFQ失败: ${error.message || '未知错误'}`,
+      });
     }
   };
 
@@ -182,7 +206,7 @@ export default function RFQDetailPage() {
     return (
       <MainLayout>
         <div className="text-center py-12">
-          <p className="text-lg text-slate-500">RFQ not found</p>
+          <p className="text-lg text-slate-500">未找到RFQ</p>
         </div>
       </MainLayout>
     );
@@ -200,19 +224,30 @@ export default function RFQDetailPage() {
               onClick={() => router.push('/rfqs')}
             >
               <ArrowLeft className="h-4 w-4 mr-2" />
-              Back
+              返回
             </Button>
             <div>
               <h1 className="text-3xl font-bold tracking-tight">{rfq.rfq_number}</h1>
               <div className="flex items-center gap-2 mt-1">
-                <Badge className={statusColors[rfq.status]}>{rfq.status}</Badge>
+                <Badge className={statusColors[rfq.status]}>{statusLabels[rfq.status] || rfq.status}</Badge>
                 <span className="text-sm text-slate-500">
-                  Created {formatDate(rfq.created_at)}
+                  创建于 {formatDate(rfq.created_at)}
                 </span>
               </div>
             </div>
           </div>
           <div className="flex gap-2">
+            {rfq.status === 'Draft' && (
+              <Button
+                variant="default"
+                size="sm"
+                onClick={handleSendRFQ}
+                className="bg-blue-600 hover:bg-blue-700"
+              >
+                <Mail className="h-4 w-4 mr-2" />
+                发送RFQ
+              </Button>
+            )}
             {hasQuotations && (
               <Button
                 variant="default"
@@ -220,22 +255,27 @@ export default function RFQDetailPage() {
                 onClick={() => router.push(`/rfqs/${params?.id}/comparison`)}
               >
                 <BarChart3 className="h-4 w-4 mr-2" />
-                Compare Quotations
+                比较报价
               </Button>
             )}
-            <Button variant="outline" size="sm">
-              <Edit className="h-4 w-4 mr-2" />
-              Edit
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setShowDeleteDialog(true)}
-              className="text-red-600 hover:text-red-700 hover:bg-red-50"
-            >
-              <Trash2 className="h-4 w-4 mr-2" />
-              Delete
-            </Button>
+            {/* 只有草稿状态才能编辑和删除 */}
+            {rfq.status === 'Draft' && (
+              <>
+                <Button variant="outline" size="sm" onClick={() => router.push(`/rfqs/${params?.id}/edit`)}>
+                  <Edit className="h-4 w-4 mr-2" />
+                  编辑
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowDeleteDialog(true)}
+                  className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                >
+                  <Trash2 className="h-4 w-4 mr-2" />
+                  删除
+                </Button>
+              </>
+            )}
           </div>
         </div>
 
@@ -342,13 +382,13 @@ export default function RFQDetailPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Supplier</TableHead>
-                    <TableHead>Contact</TableHead>
-                    <TableHead>Send Status</TableHead>
-                    <TableHead>Reply Status</TableHead>
-                    <TableHead>Sent At</TableHead>
-                    <TableHead>Replied At</TableHead>
-                    <TableHead>Actions</TableHead>
+                    <TableHead>供应商</TableHead>
+                    <TableHead>联系方式</TableHead>
+                    <TableHead>发送状态</TableHead>
+                    <TableHead>回复状态</TableHead>
+                    <TableHead>发送时间</TableHead>
+                    <TableHead>回复时间</TableHead>
+                    <TableHead>操作</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -375,12 +415,12 @@ export default function RFQDetailPage() {
                       </TableCell>
                       <TableCell>
                         <Badge className={supplierStatusColors[record.send_status]}>
-                          {record.send_status}
+                          {supplierStatusLabels[record.send_status] || record.send_status}
                         </Badge>
                       </TableCell>
                       <TableCell>
                         <Badge className={replyStatusColors[record.reply_status]}>
-                          {record.reply_status === 'NoReply' ? 'No Reply' : record.reply_status}
+                          {replyStatusLabels[record.reply_status] || record.reply_status}
                         </Badge>
                       </TableCell>
                       <TableCell>{formatDate(record.sent_at)}</TableCell>
@@ -393,7 +433,7 @@ export default function RFQDetailPage() {
                               size="sm"
                               onClick={() => handleImportQuotation(record)}
                             >
-                              Edit Quote
+                              编辑报价
                             </Button>
                           ) : (
                             <Button
@@ -402,7 +442,7 @@ export default function RFQDetailPage() {
                               onClick={() => handleImportQuotation(record)}
                             >
                               <Upload className="h-4 w-4 mr-2" />
-                              Import Quote
+                              录入报价
                             </Button>
                           )}
                         </div>
@@ -462,20 +502,25 @@ export default function RFQDetailPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Quotation Import Dialog */}
-      {selectedSupplierRecord && (
-        <QuotationImportDialog
-          open={importDialogOpen}
-          onClose={() => {
-            setImportDialogOpen(false);
-            setSelectedSupplierRecord(null);
-          }}
-          onSave={handleSaveQuotation}
-          supplierName={(selectedSupplierRecord as any).suppliers?.name || 'Unknown Supplier'}
-          rfqItems={rfq?.items || []}
-          existingQuotation={(selectedSupplierRecord.quotation as SupplierQuotation) || undefined}
-        />
-      )}
+      {/* Message Dialog */}
+      <Dialog open={errorDialog.open} onOpenChange={(open) => setErrorDialog({ ...errorDialog, open })}>
+        <DialogContent className="sm:max-w-[425px] rounded-lg">
+          <DialogHeader>
+            <DialogTitle>提示</DialogTitle>
+            <DialogDescription className="pt-2">
+              {errorDialog.message}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="pt-4">
+            <Button 
+              onClick={() => setErrorDialog({ open: false, message: '' })}
+            >
+              确定
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
     </MainLayout>
   );
 }

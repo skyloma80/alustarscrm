@@ -4,16 +4,32 @@ import { createClient } from '@/lib/supabase/server';
 // POST /api/rfqs/[id]/quotations - Save or update supplier quotation
 export async function POST(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const supabase = await createClient();
+    const { id: rfqId } = await params;
     const body = await request.json();
-    const { supplier_record_id, quotation } = body;
+    const { supplier_id, supplier_record_id, quotation } = body;
 
-    if (!supplier_record_id || !quotation) {
+    // Support both supplier_id (new) and supplier_record_id (legacy)
+    let recordId = supplier_record_id;
+    
+    if (!recordId && supplier_id) {
+      // Find the supplier record by supplier_id
+      const { data: record } = await supabase
+        .from('rfq_supplier_records')
+        .select('id')
+        .eq('rfq_id', rfqId)
+        .eq('supplier_id', supplier_id)
+        .single();
+      
+      recordId = record?.id;
+    }
+
+    if (!recordId || !quotation) {
       return NextResponse.json(
-        { error: 'Supplier record ID and quotation data are required' },
+        { error: 'Supplier ID/record ID and quotation data are required' },
         { status: 400 }
       );
     }
@@ -26,8 +42,8 @@ export async function POST(
         reply_status: 'Replied',
         replied_at: new Date().toISOString(),
       })
-      .eq('id', supplier_record_id)
-      .eq('rfq_id', params.id)
+      .eq('id', recordId)
+      .eq('rfq_id', rfqId)
       .select()
       .single();
 
@@ -40,7 +56,7 @@ export async function POST(
     const { data: rfqSuppliers } = await supabase
       .from('rfq_supplier_records')
       .select('reply_status')
-      .eq('rfq_id', params.id);
+      .eq('rfq_id', rfqId);
 
     const hasReplies = rfqSuppliers?.some(
       (record) => record.reply_status === 'Replied'
@@ -50,7 +66,7 @@ export async function POST(
       await supabase
         .from('rfq_records')
         .update({ status: 'Responded' })
-        .eq('id', params.id)
+        .eq('id', rfqId)
         .eq('status', 'Sent'); // Only update if currently 'Sent'
     }
 
@@ -67,10 +83,11 @@ export async function POST(
 // GET /api/rfqs/[id]/quotations - Get all quotations for an RFQ
 export async function GET(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const supabase = await createClient();
+    const { id: rfqId } = await params;
 
     // Get RFQ with supplier records and quotations
     const { data: rfq, error: rfqError } = await supabase
@@ -93,7 +110,7 @@ export async function GET(
           )
         )
       `)
-      .eq('id', params.id)
+      .eq('id', rfqId)
       .single();
 
     if (rfqError) {
@@ -140,10 +157,11 @@ export async function GET(
 // DELETE /api/rfqs/[id]/quotations/[supplier_record_id] - Delete a quotation
 export async function DELETE(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const supabase = await createClient();
+    const { id: rfqId } = await params;
     const { searchParams } = new URL(request.url);
     const supplier_record_id = searchParams.get('supplier_record_id');
 
@@ -163,7 +181,7 @@ export async function DELETE(
         replied_at: null,
       })
       .eq('id', supplier_record_id)
-      .eq('rfq_id', params.id);
+      .eq('rfq_id', rfqId);
 
     if (error) {
       console.error('Error deleting quotation:', error);
@@ -174,7 +192,7 @@ export async function DELETE(
     const { data: remainingQuotations } = await supabase
       .from('rfq_supplier_records')
       .select('reply_status')
-      .eq('rfq_id', params.id)
+      .eq('rfq_id', rfqId)
       .eq('reply_status', 'Replied');
 
     // Update RFQ status if no quotations remain
@@ -182,7 +200,7 @@ export async function DELETE(
       await supabase
         .from('rfq_records')
         .update({ status: 'Sent' })
-        .eq('id', params.id)
+        .eq('id', rfqId)
         .eq('status', 'Responded');
     }
 
