@@ -155,6 +155,40 @@ export default function RFQDetailPage() {
     router.push(`/rfqs/${params?.id}/quotations/new?supplier_id=${record.supplier_id}`);
   };
 
+  const handleGeneratePO = async () => {
+    try {
+      const res = await fetch(`/api/rfqs/${params?.id}/generate-purchase-orders`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        setErrorDialog({
+          open: true,
+          message: `✅ 成功生成 ${data.orders?.length || 0} 个采购订单！\n\n将跳转到采购订单列表...`,
+        });
+        
+        // 2秒后跳转到采购订单页面
+        setTimeout(() => {
+          router.push('/purchase-orders');
+        }, 2000);
+      } else {
+        const error = await res.json();
+        setErrorDialog({
+          open: true,
+          message: `生成采购订单失败: ${error.error || '未知错误'}`,
+        });
+      }
+    } catch (error: any) {
+      setErrorDialog({
+        open: true,
+        message: `生成采购订单失败: ${error.message || '未知错误'}`,
+      });
+    }
+  };
+
   const handleSendRFQ = async () => {
     if (!rfq) return;
     
@@ -192,6 +226,11 @@ export default function RFQDetailPage() {
   const hasQuotations = (rfq as any)?.rfq_supplier_records?.some(
     (record: RFQSupplierRecord) => record.quotation && record.reply_status === 'Replied'
   );
+
+  // 计算已回复的供应商数量
+  const repliedSuppliersCount = (rfq as any)?.rfq_supplier_records?.filter(
+    (record: RFQSupplierRecord) => record.quotation && record.reply_status === 'Replied'
+  ).length || 0;
 
   if (loading) {
     return (
@@ -249,7 +288,18 @@ export default function RFQDetailPage() {
                 发送RFQ
               </Button>
             )}
-            {hasQuotations && (
+            {hasQuotations && repliedSuppliersCount === 1 && (
+              <Button
+                variant="default"
+                size="sm"
+                onClick={handleGeneratePO}
+                className="bg-green-600 hover:bg-green-700"
+              >
+                <DollarSign className="h-4 w-4 mr-2" />
+                生成采购订单
+              </Button>
+            )}
+            {hasQuotations && repliedSuppliersCount > 1 && (
               <Button
                 variant="default"
                 size="sm"

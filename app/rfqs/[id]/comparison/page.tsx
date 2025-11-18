@@ -24,7 +24,6 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import CostBudgetTab from '@/app/projects/[id]/_components/cost-budget-tab';
 import {
   Select,
   SelectContent,
@@ -84,12 +83,6 @@ export default function RFQComparisonPage() {
     message: '' 
   });
   
-  // 比价完成和产品成本状态
-  const [procurementPlanCreated, setProcurementPlanCreated] = useState(false);
-  const [productCosts, setProductCosts] = useState<any[]>([]);
-  const [showCostBudget, setShowCostBudget] = useState(false);
-  const [budgetKey, setBudgetKey] = useState(0); // 用于强制刷新费用预算组件
-  const [planItems, setPlanItems] = useState<any[]>([]); // 采购计划明细
 
   useEffect(() => {
     if (params?.id) {
@@ -109,6 +102,14 @@ export default function RFQComparisonPage() {
         const recordsWithQuotations = (data.rfq_supplier_records || []).filter(
           (record: RFQSupplierRecordWithDetails) => record.quotation && record.reply_status === 'Replied'
         );
+        
+        // 只允许多家供应商报价的情况访问比价页面
+        if (recordsWithQuotations.length <= 1) {
+          console.log('⚠️ 只有1家或更少供应商报价，跳转回RFQ详情页');
+          router.push(`/rfqs/${params?.id}`);
+          return;
+        }
+        
         setSupplierRecords(recordsWithQuotations);
         
         // 检查是否有已保存的AI分析结果
@@ -204,175 +205,25 @@ export default function RFQComparisonPage() {
   };
 
   const handleCreateProcurementPlan = async () => {
-    // 智能处理：如果只有1个供应商，自动使用单一供应商方案
-    if (supplierRecords.length === 1 && !selectedPlanType) {
-      const onlySupplier = supplierRecords[0];
-      
-      setConfirmDialog({
-        open: true,
-        title: '单供应商采购',
-        message: `检测到只有 ${onlySupplier.suppliers?.name} 一家供应商报价。\n\n是否完成比价？\n\n将会自动创建：\n- 产品成本记录\n- 并在当前页面显示`,
-        onConfirm: () => {
-          // 自动设置为单一供应商方案
-          setSelectedPlanType('single');
-          setSelectedSingleSupplier(onlySupplier.supplier_id);
-          
-          // 继续执行生成逻辑
-          executeCreateProcurementPlan('single', onlySupplier.supplier_id);
-          setConfirmDialog({ ...confirmDialog, open: false });
-        }
-      });
-      return;
-    }
-
-    if (!selectedPlanType) {
-      setResultDialog({
-        open: true,
-        type: 'info',
-        title: '请选择采购方案',
-        message: '请先选择采购方案（组合采购或单一供应商）',
-      });
-      return;
-    }
-
-    // 单一供应商方案必须选择供应商
-    if (selectedPlanType === 'single' && !selectedSingleSupplier) {
-      setResultDialog({
-        open: true,
-        type: 'info',
-        title: '请选择供应商',
-        message: '请选择要采购的供应商',
-      });
-      return;
-    }
-
-    // 组合采购方案需要AI分析
-    if (selectedPlanType === 'mixed' && (!aiAnalysis || !aiAnalysis.item_recommendations)) {
-      setResultDialog({
-        open: true,
-        type: 'info',
-        title: '需要AI分析',
-        message: '组合采购方案需要先进行AI分析以获取最优推荐',
-      });
-      return;
-    }
-
-    await executeCreateProcurementPlan(selectedPlanType, selectedSingleSupplier);
-  };
-
-  const executeCreateProcurementPlan = async (planType: 'mixed' | 'single', singleSupplierId: string | null) => {
-
-    // 确认完成比价（单供应商自动确认时已经显示过确认对话框，跳过）
-    let needConfirm = true;
-    
-    // 如果是自动单供应商方案且尚未选择，说明是自动触发的，已经确认过
-    if (supplierRecords.length === 1 && planType === 'single' && !selectedPlanType) {
-      needConfirm = false;
-    }
-    
-    if (needConfirm) {
-      let title = '';
-      let message = '';
-      
-      if (planType === 'mixed') {
-        const supplierCount = new Set(
-          aiAnalysis.item_recommendations.map((item: any) => item.best_supplier_id)
-        ).size;
-        title = '组合采购方案';
-        message = `将按AI推荐的组合方案完成比价（涉及 ${supplierCount} 个供应商）。\n\n将会自动创建：\n- 产品成本记录\n- 并在当前页面显示\n\n是否继续？`;
-      } else {
-        const supplierName = supplierRecords.find(r => r.supplier_id === singleSupplierId)?.suppliers?.name;
-        title = '单一供应商采购';
-        message = `将从 ${supplierName} 完成比价。\n\n将会自动创建：\n- 产品成本记录\n- 并在当前页面显示\n\n是否继续？`;
-      }
-      
-      // 显示确认对话框，等待用户确认
-      return new Promise<void>((resolve) => {
-        setConfirmDialog({
-          open: true,
-          title,
-          message,
-          onConfirm: () => {
-            setConfirmDialog({ ...confirmDialog, open: false });
-            resolve();
-            // 确认后执行生成逻辑
-            doExecuteGeneration(planType, singleSupplierId);
-          }
-        });
-      });
-    } else {
-      // 直接执行生成逻辑
-      doExecuteGeneration(planType, singleSupplierId);
-    }
+    // 费用预算功能已删除，仅显示提示
+    setResultDialog({
+      open: true,
+      type: 'info',
+      title: '功能提示',
+      message: '比价功能已移除。\n\n请使用以下功能：\n- AI智能分析：获取采购建议\n- 生成采购订单：直接创建采购订单',
+      details: ''
+    });
   };
 
   const doExecuteGeneration = async (planType: 'mixed' | 'single', singleSupplierId: string | null) => {
-
-    setGeneratingPO(true);
-
-    try {
-      const res = await fetch(`/api/rfqs/${params?.id}/generate-procurement-plan`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          aiAnalysis: planType === 'mixed' ? aiAnalysis : null,
-          planType: planType,
-          singleSupplierId: singleSupplierId,
-        }),
-      });
-
-      if (res.ok) {
-        const data = await res.json();
-        const summary = data.summary;
-        
-        // 标记比价已完成
-        setProcurementPlanCreated(true);
-        
-        // 加载产品成本数据
-        if (data.productCosts) {
-          setProductCosts(data.productCosts);
-        }
-        
-        // 加载采购计划明细
-        if (data.planItems) {
-          setPlanItems(data.planItems);
-          console.log('📦 采购计划明细:', data.planItems);
-        }
-        
-        setResultDialog({
-          open: true,
-          type: 'success',
-          title: `✅ ${data.message}`,
-          message: `📋 比价结果：\n- 产品数量: ${summary.product_count} 个\n- 供应商数量: ${summary.supplier_count} 个\n- 总成本: ${formatCurrency(summary.total_cost, summary.currency)}\n- 库存充足: ${summary.stock_sufficient_count} 个\n- 需要采购: ${summary.need_purchase_count} 个\n\n✅ ${data.isUpdate ? '产品成本已更新' : '已自动创建产品成本记录'}`,
-          details: `💡 下一步：\n产品成本已创建，您可以直接在下方完善其他费用项（运费、保险、关税等），完成完整的费用预算。`
-        });
-        
-        // 显示费用预算编辑区域
-        setShowCostBudget(true);
-        
-        // 强制刷新费用预算组件以加载新创建的产品成本
-        setBudgetKey(prev => prev + 1);
-      } else {
-        const error = await res.json();
-        setResultDialog({
-          open: true,
-          type: 'error',
-          title: '比价失败',
-          message: error.error,
-          details: error.details || '',
-        });
-      }
-    } catch (error) {
-      console.error('Error creating procurement plan:', error);
-      setResultDialog({
-        open: true,
-        type: 'error',
-        title: '比价失败',
-        message: '请稍后重试',
-      });
-    } finally {
-      setGeneratingPO(false);
-    }
+    // 费用预算功能已删除，仅显示提示信息
+    setResultDialog({
+      open: true,
+      type: 'info',
+      title: '功能提示',
+      message: '比价功能已移除。请直接使用"生成采购订单"功能。',
+      details: ''
+    });
   };
 
   if (loading) {
@@ -419,12 +270,12 @@ export default function RFQComparisonPage() {
               </Button>
               <div>
                 <h1 className="text-3xl lg:text-4xl font-black tracking-tight">
-                  报价比较与费用预算
+                  供应商报价比较分析
                 </h1>
               </div>
             </div>
             <p className="text-slate-500 dark:text-slate-400">
-              比较供应商报价并生成费用预算 - {rfq.rfq_number}
+              比较多家供应商报价并生成采购订单 - {rfq.rfq_number}
             </p>
           </div>
 
@@ -450,12 +301,12 @@ export default function RFQComparisonPage() {
               <Table>
                 <TableHeader>
                   <TableRow className="bg-slate-50 dark:bg-slate-800/50">
-                    <TableHead className="w-1/4 font-semibold">Metric</TableHead>
+                    <TableHead className="w-1/4 font-semibold">指标</TableHead>
                     {supplierRecords.map((record) => (
                       <TableHead key={record.id} className="w-1/4">
                         <div className="flex justify-between items-center">
                           <span className="font-semibold">
-                            {record.suppliers?.name || 'Unknown Supplier'}
+                            {record.suppliers?.name || '未知供应商'}
                           </span>
                           <Button
                             variant="ghost"
@@ -470,7 +321,7 @@ export default function RFQComparisonPage() {
                               fill={preferredSuppliers.has(record.supplier_id) ? 'currentColor' : 'none'}
                             />
                             <span className="text-sm font-medium">
-                              {preferredSuppliers.has(record.supplier_id) ? 'Preferred' : 'Mark'}
+                              {preferredSuppliers.has(record.supplier_id) ? '优选' : '标记'}
                             </span>
                           </Button>
                         </div>
@@ -484,7 +335,7 @@ export default function RFQComparisonPage() {
                     <TableCell className="font-medium">
                       <div className="flex items-center gap-2">
                         <DollarSign className="h-4 w-4 text-slate-400" />
-                        Total Price
+                        总价
                       </div>
                     </TableCell>
                     {supplierRecords.map((record) => {
@@ -509,7 +360,7 @@ export default function RFQComparisonPage() {
                     <TableCell className="font-medium">
                       <div className="flex items-center gap-2">
                         <Clock className="h-4 w-4 text-slate-400" />
-                        Lead Time
+                        交货时间
                       </div>
                     </TableCell>
                     {supplierRecords.map((record) => {
@@ -520,7 +371,7 @@ export default function RFQComparisonPage() {
                           key={record.id}
                           className={isBest ? 'bg-green-50 dark:bg-green-900/20 font-bold' : ''}
                         >
-                          {quotation?.lead_time_days ? `${quotation.lead_time_days} days` : '-'}
+                          {quotation?.lead_time_days ? `${quotation.lead_time_days} 天` : '-'}
                           {isBest && quotation?.lead_time_days && (
                             <TrendingDown className="inline-block ml-2 h-4 w-4 text-green-600" />
                           )}
@@ -534,7 +385,7 @@ export default function RFQComparisonPage() {
                     <TableCell className="font-medium">
                       <div className="flex items-center gap-2">
                         <CreditCard className="h-4 w-4 text-slate-400" />
-                        Payment Terms
+                        付款条款
                       </div>
                     </TableCell>
                     {supplierRecords.map((record) => {
@@ -552,7 +403,7 @@ export default function RFQComparisonPage() {
                     <TableCell className="font-medium">
                       <div className="flex items-center gap-2">
                         <Truck className="h-4 w-4 text-slate-400" />
-                        Shipping Terms
+                        运输条款
                       </div>
                     </TableCell>
                     {supplierRecords.map((record) => {
@@ -571,7 +422,7 @@ export default function RFQComparisonPage() {
                       colSpan={supplierRecords.length + 1}
                       className="bg-slate-50 dark:bg-slate-800/50 font-semibold text-xs uppercase tracking-wider"
                     >
-                      Item Breakdown
+                      产品明细
                     </TableCell>
                   </TableRow>
 
@@ -580,9 +431,9 @@ export default function RFQComparisonPage() {
                     <TableRow key={index} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
                       <TableCell className="font-medium">
                         <div className="flex flex-col">
-                          <span>Item {index + 1}: {rfqItem.product_name}</span>
+                          <span>产品 {index + 1}: {rfqItem.product_name}</span>
                           <span className="text-xs text-slate-500">
-                            Requested Qty: {rfqItem.quantity} {rfqItem.unit}
+                            需求数量: {rfqItem.quantity} {rfqItem.unit}
                           </span>
                         </div>
                       </TableCell>
@@ -613,20 +464,20 @@ export default function RFQComparisonPage() {
                             {quotedItem ? (
                               <div className="text-sm">
                                 <div className={isBestPrice ? 'font-bold' : ''}>
-                                  Unit Price: {formatCurrency(quotedItem.unit_price, quotation.currency)}
+                                  单价: {formatCurrency(quotedItem.unit_price, quotation.currency)}
                                   {isBestPrice && (
                                     <TrendingDown className="inline-block ml-1 h-3 w-3 text-green-600" />
                                   )}
                                 </div>
                                 <div className="text-slate-500">
-                                  Qty: {quotedItem.quantity} {quotedItem.unit}
+                                  数量: {quotedItem.quantity} {quotedItem.unit}
                                 </div>
                                 {quotedItem.notes && (
                                   <div className="text-xs text-slate-400 mt-1">{quotedItem.notes}</div>
                                 )}
                               </div>
                             ) : (
-                              <span className="text-slate-400">Not quoted</span>
+                              <span className="text-slate-400">未报价</span>
                             )}
                           </TableCell>
                         );
@@ -938,185 +789,7 @@ export default function RFQComparisonPage() {
           </Button>
         </div>
 
-        {/* 采购计划明细表格 */}
-        {procurementPlanCreated && planItems.length > 0 && (
-          <Card className="border-primary/50">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Package className="h-5 w-5" />
-                采购计划明细
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow className="bg-slate-50 dark:bg-slate-800/50">
-                      <TableHead className="font-semibold">产品名称</TableHead>
-                      <TableHead className="text-center font-semibold">需求数量</TableHead>
-                      <TableHead className="text-center font-semibold">计划采购</TableHead>
-                      <TableHead className="font-semibold">选中供应商</TableHead>
-                      <TableHead className="text-right font-semibold">单价</TableHead>
-                      <TableHead className="text-right font-semibold">总价</TableHead>
-                      <TableHead className="text-center font-semibold">当前库存</TableHead>
-                      <TableHead className="font-semibold">采购建议</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {planItems.map((item: any, index: number) => (
-                      <TableRow key={index} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                        <TableCell className="font-medium">
-                          {item.product_name}
-                        </TableCell>
-                        <TableCell className="text-center">
-                          {item.required_quantity}
-                        </TableCell>
-                        <TableCell className="text-center">
-                          {item.planned_quantity}
-                        </TableCell>
-                        <TableCell>
-                          {item.selected_supplier_name}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          {formatCurrency(item.unit_cost, item.currency)}
-                        </TableCell>
-                        <TableCell className="text-right font-semibold">
-                          {formatCurrency(item.total_cost, item.currency)}
-                        </TableCell>
-                        <TableCell className="text-center">
-                          <Badge 
-                            variant={item.stock_sufficient ? "default" : "destructive"}
-                            className={item.stock_sufficient 
-                              ? "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300" 
-                              : "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300"}
-                          >
-                            {item.current_stock}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-sm text-slate-600 dark:text-slate-300 max-w-xs">
-                          {item.procurement_recommendation}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                    {/* 汇总行 */}
-                    <TableRow className="bg-slate-100 dark:bg-slate-800 font-semibold">
-                      <TableCell colSpan={5} className="text-right">
-                        总计：
-                      </TableCell>
-                      <TableCell className="text-right">
-                        {formatCurrency(
-                          planItems.reduce((sum: number, item: any) => sum + item.total_cost, 0),
-                          planItems[0]?.currency || 'CNY'
-                        )}
-                      </TableCell>
-                      <TableCell colSpan={2} className="text-center">
-                        共 {planItems.length} 个产品
-                      </TableCell>
-                    </TableRow>
-                  </TableBody>
-                </Table>
-              </div>
-            </CardContent>
-          </Card>
-        )}
 
-        {/* 产品成本记录表格 (cost_budget_items) */}
-        {procurementPlanCreated && productCosts.length > 0 && (
-          <Card className="border-green-500/50">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <DollarSign className="h-5 w-5 text-green-600" />
-                产品成本记录 (cost_budget_items)
-              </CardTitle>
-              <CardDescription>
-                已自动创建到费用预算系统，可在下方费用预算区域进一步编辑
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow className="bg-slate-50 dark:bg-slate-800/50">
-                      <TableHead className="font-semibold">产品名称 (item_name)</TableHead>
-                      <TableHead className="font-semibold">供应商 (metadata.supplier_name)</TableHead>
-                      <TableHead className="text-center font-semibold">数量 (quantity)</TableHead>
-                      <TableHead className="text-right font-semibold">单价 (unit_price)</TableHead>
-                      <TableHead className="text-right font-semibold">预算金额 (estimated_amount)</TableHead>
-                      <TableHead className="font-semibold">币种 (currency)</TableHead>
-                      <TableHead className="font-semibold">分类 (category)</TableHead>
-                      <TableHead className="font-semibold">来源 (source_type)</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {productCosts.map((cost: any, index: number) => (
-                      <TableRow key={index} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                        <TableCell className="font-medium">
-                          {cost.item_name}
-                        </TableCell>
-                        <TableCell>
-                          {cost.supplier_name}
-                        </TableCell>
-                        <TableCell className="text-center">
-                          {cost.quantity}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          {cost.unit_cost?.toFixed(2)}
-                        </TableCell>
-                        <TableCell className="text-right font-semibold">
-                          {cost.estimated_amount?.toFixed(2)}
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant="outline">{cost.currency}</Badge>
-                        </TableCell>
-                        <TableCell>
-                          <Badge className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300">
-                            PRODUCT_COST
-                          </Badge>
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant="secondary">
-                            PROCUREMENT_PLAN
-                          </Badge>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                    {/* 汇总行 */}
-                    <TableRow className="bg-green-50 dark:bg-green-900/20 font-semibold">
-                      <TableCell colSpan={4} className="text-right">
-                        产品成本合计：
-                      </TableCell>
-                      <TableCell className="text-right text-green-600 dark:text-green-400">
-                        {productCosts.reduce((sum: number, cost: any) => sum + (cost.estimated_amount || 0), 0).toFixed(2)}
-                      </TableCell>
-                      <TableCell>
-                        {productCosts[0]?.currency || 'CNY'}
-                      </TableCell>
-                      <TableCell colSpan={2} className="text-center">
-                        共 {productCosts.length} 条记录
-                      </TableCell>
-                    </TableRow>
-                  </TableBody>
-                </Table>
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* 费用预算区域 - 完整费用预算功能 */}
-        {showCostBudget && rfq?.project_id && (
-          <div id="cost-budget-section" className="mt-8">
-            <div className="mb-4">
-              <h2 className="text-2xl font-bold flex items-center gap-2">
-                <DollarSign className="h-6 w-6" />
-                完整费用预算
-              </h2>
-              <p className="text-sm text-muted-foreground mt-1">
-                产品成本已创建，您可以在下方添加运费、保险、关税等其他费用项
-              </p>
-            </div>
-            <CostBudgetTab key={budgetKey} projectId={rfq.project_id} />
-          </div>
-        )}
       </div>
 
       {/* 确认对话框 */}
@@ -1186,29 +859,11 @@ export default function RFQComparisonPage() {
             </div>
           </ScrollArea>
           <DialogFooter className="gap-2 sm:gap-0">
-            {procurementPlanCreated && resultDialog.type === 'success' && (
-              <Button
-                onClick={() => {
-                  setResultDialog({ ...resultDialog, open: false });
-                  // 滚动到费用预算区域
-                  setTimeout(() => {
-                    const budgetSection = document.getElementById('cost-budget-section');
-                    if (budgetSection) {
-                      budgetSection.scrollIntoView({ behavior: 'smooth' });
-                    }
-                  }, 100);
-                }}
-                className="bg-primary hover:bg-primary/90"
-              >
-                <DollarSign className="h-4 w-4 mr-2" />
-                完善费用预算
-              </Button>
-            )}
             <Button 
-              variant={procurementPlanCreated && resultDialog.type === 'success' ? "outline" : "default"}
+              variant="default"
               onClick={() => setResultDialog({ ...resultDialog, open: false })}
             >
-              {procurementPlanCreated && resultDialog.type === 'success' ? '稍后处理' : '关闭'}
+              关闭
             </Button>
           </DialogFooter>
         </DialogContent>
