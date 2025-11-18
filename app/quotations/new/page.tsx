@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, Suspense } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import { MainLayout } from "@/components/layout/main-layout"
@@ -57,7 +57,8 @@ interface ProductItem {
   total: number
 }
 
-export default function NewQuotationPage() {
+// 内部组件，包含所有使用 useSearchParams 的逻辑
+function NewQuotationContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const supabase = createClient()
@@ -834,5 +835,34 @@ export default function NewQuotationPage() {
         onSelectTerms={handleSelectTerms}
       />
     </>
+  )
+}
+
+// 主导出组件，用 Suspense 包裹内容
+export default function NewQuotationPage() {
+  return (
+    <Suspense
+      fallback={
+        <MainLayout>
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            <div className="mb-8">
+              <h1 className="text-3xl font-black tracking-tight text-foreground">
+                Create New Quotation
+              </h1>
+            </div>
+            <Card className="rounded-xl shadow-sm border border-border">
+              <CardContent className="p-6 md:p-8">
+                <div className="flex items-center justify-center py-12">
+                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+                  <span className="ml-3 text-muted-foreground">Loading...</span>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </MainLayout>
+      }
+    >
+      <NewQuotationContent />
+    </Suspense>
   )
 }

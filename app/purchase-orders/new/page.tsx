@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, Suspense } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import { MainLayout } from "@/components/layout/main-layout"
@@ -8,13 +8,6 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import { Card, CardContent } from "@/components/ui/card"
 import {
   Table,
@@ -24,28 +17,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { Search, Plus, Trash2 } from "lucide-react"
+import { Factory, Plus, Trash2, FolderKanban, FileText } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { useAuth } from "@/components/auth-provider"
-
-interface Project {
-  id: string
-  name: string
-  project_number: string
-}
-
-interface Supplier {
-  id: string
-  name: string
-  address?: {
-    address?: string
-    city?: string
-    state?: string
-    postal_code?: string
-    country?: string
-  }
-  contact?: string
-}
+import { SupplierSingleSelectDialog, type Supplier } from "@/components/purchase-order/supplier-single-select-dialog"
+import { ProductSelectDialog, type Product, type ProductSelectItem } from "@/components/product/product-select-dialog"
+import { ProjectSelectDialog, type Project as ProjectType } from "@/components/project/project-select-dialog"
+import { TermsSelectDialog } from "@/components/quotation/terms-select-dialog"
 
 interface ProductItem {
   id: string
@@ -56,7 +34,8 @@ interface ProductItem {
   total: number
 }
 
-export default function NewPurchaseOrderPage() {
+// 内部组件，包含所有使用 useSearchParams 的逻辑
+function NewPurchaseOrderContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const supabase = createClient()
@@ -68,13 +47,14 @@ export default function NewPurchaseOrderPage() {
 
   // 状态管理
   const [loading, setLoading] = useState(false)
-  const [projectsLoading, setProjectsLoading] = useState(true)
-  const [projects, setProjects] = useState<Project[]>([])
   const [selectedProjectId, setSelectedProjectId] = useState<string>(urlProjectId)
-  
-  const [suppliers, setSuppliers] = useState<Supplier[]>([])
-  const [supplierSearchTerm, setSupplierSearchTerm] = useState("")
+  const [selectedProject, setSelectedProject] = useState<ProjectType | null>(null)
   const [selectedSupplier, setSelectedSupplier] = useState<Supplier | null>(null)
+  
+  const [projectDialogOpen, setProjectDialogOpen] = useState(false)
+  const [supplierDialogOpen, setSupplierDialogOpen] = useState(false)
+  const [productDialogOpen, setProductDialogOpen] = useState(false)
+  const [termsDialogOpen, setTermsDialogOpen] = useState(false)
   
   const [orderDate, setOrderDate] = useState<string>(
     new Date().toISOString().split("T")[0]
@@ -85,65 +65,41 @@ export default function NewPurchaseOrderPage() {
   const [taxRate, setTaxRate] = useState(10) // 默认税率 10%
   
   const [items, setItems] = useState<ProductItem[]>([])
+  const [notes, setNotes] = useState("")
+  const [terms, setTerms] = useState("")
   
   // 计算金额
   const subtotal = items.reduce((sum, item) => sum + item.total, 0)
   const taxAmount = (subtotal * taxRate) / 100
   const grandTotal = subtotal + taxAmount
 
-  // 加载项目列表
+  // Load project from URL if provided
   useEffect(() => {
-    const loadProjects = async () => {
-      setProjectsLoading(true)
+    const loadProjectFromUrl = async () => {
+      if (!urlProjectId) return
+      
       try {
         const { data, error } = await supabase
           .from("projects")
-          .select("id, name, project_number")
-          .order("name")
+          .select(`
+            id,
+            name,
+            project_number
+          `)
+          .eq("id", urlProjectId)
+          .single()
         
         if (error) throw error
-        setProjects(data || [])
+        if (data) {
+          setSelectedProject(data as ProjectType)
+          setSelectedProjectId(data.id)
+        }
       } catch (error) {
-        console.error("加载项目失败:", error)
-        toast({
-          title: "错误",
-          description: "加载项目列表失败",
-          variant: "destructive",
-        })
-      } finally {
-        setProjectsLoading(false)
+        console.error("Error loading project:", error)
       }
     }
-    loadProjects()
-  }, [supabase, toast])
-
-  // 加载供应商列表（根据搜索词）
-  useEffect(() => {
-    const loadSuppliers = async () => {
-      if (!supplierSearchTerm || supplierSearchTerm.length < 2) {
-        setSuppliers([])
-        return
-      }
-
-      try {
-        let query = supabase
-          .from("suppliers")
-          .select("id, name, address")
-          .ilike("name", `%${supplierSearchTerm}%`)
-          .limit(10)
-
-        const { data, error } = await query
-        if (error) throw error
-        setSuppliers(data || [])
-      } catch (error: any) {
-        console.error("搜索供应商失败:", error)
-        // 不显示错误提示，避免干扰用户体验
-      }
-    }
-
-    const timer = setTimeout(loadSuppliers, 300) // 防抖
-    return () => clearTimeout(timer)
-  }, [supplierSearchTerm, supabase])
+    loadProjectFromUrl()
+  }, [urlProjectId, supabase])
 
   // 生成 PO 编号
   useEffect(() => {
@@ -165,17 +121,22 @@ export default function NewPurchaseOrderPage() {
     generatePONumber()
   }, [supabase])
 
-  // 添加产品
+  // Open product selection dialog
   const handleAddProduct = () => {
-    const newItem: ProductItem = {
-      id: Date.now().toString(),
-      product_name: "",
-      sku: "",
-      quantity: 1,
-      unit_cost: 0,
-      total: 0,
-    }
-    setItems([...items, newItem])
+    setProductDialogOpen(true)
+  }
+
+  // Handle product selection from dialog
+  const handleSelectProducts = (selectedProducts: ProductSelectItem[]) => {
+    const newItems: ProductItem[] = selectedProducts.map(product => ({
+      id: Date.now().toString() + Math.random().toString(36).substring(2, 9),
+      product_name: product.product_name,
+      sku: product.sku,
+      quantity: product.quantity || 1,
+      unit_cost: product.price || 0,
+      total: (product.quantity || 1) * (product.price || 0),
+    }))
+    setItems([...items, ...newItems])
   }
 
   // 删除产品
@@ -191,7 +152,7 @@ export default function NewPurchaseOrderPage() {
           const updated = { ...item, [field]: value }
           // 自动计算总价
           if (field === "quantity" || field === "unit_cost") {
-            updated.total = updated.quantity * updated.unit_cost
+            updated.total = Number(updated.quantity) * Number(updated.unit_cost)
           }
           return updated
         }
@@ -200,11 +161,22 @@ export default function NewPurchaseOrderPage() {
     )
   }
 
-  // 选择供应商
+  // Handle supplier selection from dialog
   const handleSelectSupplier = (supplier: Supplier) => {
     setSelectedSupplier(supplier)
-    setSupplierSearchTerm(supplier.name)
-    setSuppliers([])
+    setSupplierDialogOpen(false)
+  }
+
+  // Handle project selection from dialog
+  const handleSelectProject = (project: ProjectType) => {
+    setSelectedProject(project)
+    setSelectedProjectId(project.id)
+    setProjectDialogOpen(false)
+  }
+
+  // Handle terms selection from dialog
+  const handleSelectTerms = (selectedTerms: string) => {
+    setTerms(selectedTerms)
   }
 
   // 保存草稿
@@ -229,6 +201,12 @@ export default function NewPurchaseOrderPage() {
 
     setLoading(true)
     try {
+      const supplierAddressObj = {
+        address: selectedSupplier.address || '',
+        city: selectedSupplier.city || '',
+        country: selectedSupplier.country || '',
+      };
+
       const { data, error } = await supabase
         .from("purchase_orders")
         .insert({
@@ -236,8 +214,7 @@ export default function NewPurchaseOrderPage() {
           project_id: selectedProjectId,
           supplier_id: selectedSupplier.id,
           supplier_name: selectedSupplier.name,
-          supplier_address: selectedSupplier.address || null,
-          supplier_contact: selectedSupplier.contact || null,
+          supplier_address: supplierAddressObj,
           order_date: orderDate ? new Date(orderDate).toISOString() : new Date().toISOString(),
           expected_delivery_date: expectedDeliveryDate ? new Date(expectedDeliveryDate).toISOString() : null,
           subtotal: subtotal,
@@ -246,6 +223,8 @@ export default function NewPurchaseOrderPage() {
           grand_total: grandTotal,
           status: "Draft",
           created_by: user.id,
+          notes: notes,
+          terms_and_conditions: terms,
         })
         .select()
         .single()
@@ -320,6 +299,12 @@ export default function NewPurchaseOrderPage() {
 
     setLoading(true)
     try {
+      const supplierAddressObj = {
+        address: selectedSupplier.address || '',
+        city: selectedSupplier.city || '',
+        country: selectedSupplier.country || '',
+      };
+
       const { data, error } = await supabase
         .from("purchase_orders")
         .insert({
@@ -327,8 +312,7 @@ export default function NewPurchaseOrderPage() {
           project_id: selectedProjectId,
           supplier_id: selectedSupplier.id,
           supplier_name: selectedSupplier.name,
-          supplier_address: selectedSupplier.address || null,
-          supplier_contact: selectedSupplier.contact || null,
+          supplier_address: supplierAddressObj,
           order_date: orderDate ? new Date(orderDate).toISOString() : new Date().toISOString(),
           expected_delivery_date: expectedDeliveryDate ? new Date(expectedDeliveryDate).toISOString() : null,
           subtotal: subtotal,
@@ -337,6 +321,8 @@ export default function NewPurchaseOrderPage() {
           grand_total: grandTotal,
           status: "Sent",
           created_by: user.id,
+          notes: notes,
+          terms_and_conditions: terms,
         })
         .select()
         .single()
@@ -381,320 +367,431 @@ export default function NewPurchaseOrderPage() {
   }
 
   return (
-    <MainLayout>
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="mb-8">
-          <h1 className="text-3xl font-black tracking-tight text-foreground">
-            创建采购订单
-          </h1>
-        </div>
+    <>
+      <MainLayout>
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <div className="mb-8">
+            <h1 className="text-3xl font-black tracking-tight text-foreground">
+              创建采购订单
+            </h1>
+          </div>
 
-        <Card className="rounded-xl shadow-sm border border-border">
-          <CardContent className="p-6 md:p-8 space-y-8">
-            {/* PO 详情 */}
-            <section>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                {/* 项目选择 */}
-                <div className="flex flex-col">
-                  <Label className="text-sm font-medium pb-2 text-foreground">
-                    选择项目 <span className="text-destructive">*</span>
-                  </Label>
-                  <Select
-                    value={selectedProjectId}
-                    onValueChange={setSelectedProjectId}
-                    disabled={projectsLoading}
-                  >
-                    <SelectTrigger className="h-11">
-                      <SelectValue
-                        placeholder={
-                          projectsLoading
-                            ? "加载中..."
-                            : projects.length === 0
-                            ? "暂无项目"
-                            : "请选择项目"
-                        }
-                      />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {projectsLoading ? (
-                        <div className="py-6 text-center text-sm text-muted-foreground">
-                          加载中...
-                        </div>
-                      ) : projects.length === 0 ? (
-                        <div className="py-6 text-center text-sm text-muted-foreground">
-                          暂无项目，请先创建项目
-                        </div>
-                      ) : (
-                        projects.map((project) => (
-                          <SelectItem key={project.id} value={project.id}>
-                            {project.project_number} - {project.name}
-                          </SelectItem>
-                        ))
-                      )}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                {/* PO 编号 */}
-                <div className="flex flex-col">
-                  <Label className="text-sm font-medium pb-2 text-foreground">
-                    PO 编号
-                  </Label>
-                  <Input
-                    className="h-11 bg-muted/50"
-                    value={poNumber}
-                    disabled
-                    placeholder="自动生成"
-                  />
-                </div>
-
-                {/* 订单日期 */}
-                <div className="flex flex-col">
-                  <Label className="text-sm font-medium pb-2 text-foreground">
-                    订单日期
-                  </Label>
-                  <Input
-                    type="date"
-                    className="h-11"
-                    value={orderDate}
-                    onChange={(e) => setOrderDate(e.target.value)}
-                  />
-                </div>
-
-                {/* 预计交货日期 */}
-                <div className="flex flex-col">
-                  <Label className="text-sm font-medium pb-2 text-foreground">
-                    预计交货日期
-                  </Label>
-                  <Input
-                    type="date"
-                    className="h-11"
-                    value={expectedDeliveryDate}
-                    onChange={(e) => setExpectedDeliveryDate(e.target.value)}
-                  />
-                </div>
-              </div>
-            </section>
-
-            <div className="border-t border-border" />
-
-            {/* 供应商信息 */}
-            <section>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="flex flex-col">
-                  <Label className="text-sm font-medium pb-2 text-foreground">
-                    选择供应商 <span className="text-destructive">*</span>
-                  </Label>
-                  <div className="relative">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
-                    <Input
-                      className="h-11 pl-10 pr-10"
-                      placeholder="搜索供应商..."
-                      value={supplierSearchTerm}
-                      onChange={(e) => setSupplierSearchTerm(e.target.value)}
-                    />
-                    {suppliers.length > 0 && (
-                      <div className="absolute z-10 w-full mt-1 bg-card border border-border rounded-lg shadow-lg max-h-60 overflow-auto">
-                        {suppliers.map((supplier) => (
-                          <div
-                            key={supplier.id}
-                            className="px-4 py-2 hover:bg-muted cursor-pointer"
-                            onClick={() => handleSelectSupplier(supplier)}
-                          >
-                            {supplier.name}
-                          </div>
-                        ))}
-                      </div>
+          <Card className="rounded-xl shadow-sm border border-border">
+            <CardContent className="p-6 md:p-8 space-y-8">
+              {/* PO Details */}
+              <section>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                  {/* Project Selection */}
+                  <div className="flex flex-col">
+                    <Label className="text-sm font-medium pb-2 text-foreground">
+                      项目
+                    </Label>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setProjectDialogOpen(true)}
+                      disabled={loading || !!urlProjectId}
+                      className="w-full justify-start"
+                    >
+                      <FolderKanban className="mr-2 h-4 w-4" />
+                      {selectedProject ? selectedProject.name : "选择项目（可选）"}
+                    </Button>
+                    {urlProjectId && selectedProject && (
+                      <p className="text-xs text-blue-600 dark:text-blue-400 mt-2 flex items-center gap-1">
+                        <span className="inline-block w-1.5 h-1.5 bg-blue-600 dark:bg-blue-400 rounded-full"></span>
+                        项目信息已从链接自动加载
+                      </p>
                     )}
                   </div>
+
+                  {/* PO Number */}
+                  <div className="flex flex-col">
+                    <Label className="text-sm font-medium pb-2 text-foreground">
+                      PO 编号
+                    </Label>
+                    <Input
+                      type="text"
+                      value={poNumber}
+                      readOnly
+                      className="bg-muted/50"
+                    />
+                  </div>
+
+                  {/* Order Date */}
+                  <div className="flex flex-col">
+                    <Label className="text-sm font-medium pb-2 text-foreground">
+                      订单日期
+                    </Label>
+                    <Input
+                      type="date"
+                      value={orderDate}
+                      onChange={(e) => setOrderDate(e.target.value)}
+                      disabled={loading}
+                    />
+                  </div>
+
+                  {/* Expected Delivery Date */}
+                  <div className="flex flex-col">
+                    <Label className="text-sm font-medium pb-2 text-foreground">
+                      预计交货日期
+                    </Label>
+                    <Input
+                      type="date"
+                      value={expectedDeliveryDate}
+                      onChange={(e) => setExpectedDeliveryDate(e.target.value)}
+                      min={orderDate}
+                      disabled={loading}
+                    />
+                  </div>
+                </div>
+              </section>
+
+              {/* Supplier Information */}
+              <section>
+                <div className="space-y-4">
+                  <div className="flex flex-col">
+                    <Label className="text-sm font-medium pb-2 text-foreground">
+                      供应商 <span className="text-destructive">*</span>
+                    </Label>
+                    
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setSupplierDialogOpen(true)}
+                      disabled={loading}
+                      className="w-full justify-start"
+                    >
+                      <Factory className="mr-2 h-4 w-4" />
+                      {selectedSupplier ? selectedSupplier.name : "选择供应商"}
+                    </Button>
+                  </div>
+
+                  {selectedSupplier && (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 bg-muted/20 rounded-md">
+                      <div>
+                        <h4 className="font-medium">{selectedSupplier.name}</h4>
+                        {selectedSupplier.email && (
+                          <p className="text-sm">邮箱: {selectedSupplier.email}</p>
+                        )}
+                        {selectedSupplier.phone && (
+                          <p className="text-sm">电话: {selectedSupplier.phone}</p>
+                        )}
+                      </div>
+                      {(selectedSupplier.address || selectedSupplier.city || selectedSupplier.country) && (
+                        <div className="text-sm">
+                          <div className="text-muted-foreground">地址</div>
+                          <div>
+                            {[selectedSupplier.address, selectedSupplier.city, selectedSupplier.country]
+                              .filter(Boolean)
+                              .join(', ')}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </section>
+
+              {/* Items */}
+              <section>
+                <div className="flex justify-between items-center mb-4">
+                  <h3 className="text-lg font-semibold text-foreground">
+                    产品明细
+                  </h3>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleAddProduct}
+                    disabled={loading}
+                  >
+                    <Plus className="mr-2 h-4 w-4" />
+                    添加产品
+                  </Button>
                 </div>
 
-                <div className="flex flex-col">
-                  <Label className="text-sm font-medium pb-2 text-foreground">
-                    供应商详情
-                  </Label>
-                  <Textarea
-                    className="min-h-28 bg-muted/50 border-none"
-                    readOnly
-                    value={
-                      selectedSupplier
-                        ? `${selectedSupplier.name}\n${
-                            selectedSupplier.address?.address || ""
-                          }\n${
-                            selectedSupplier.address?.city || ""
-                          }${
-                            selectedSupplier.address?.state
-                              ? `, ${selectedSupplier.address.state}`
-                              : ""
-                          } ${
-                            selectedSupplier.address?.postal_code || ""
-                          }\n${selectedSupplier.address?.country || ""}`
-                        : ""
-                    }
-                  />
-                </div>
-              </div>
-            </section>
-
-            <div className="border-t border-border" />
-
-            {/* 产品列表 */}
-            <section>
-              <h3 className="text-lg font-bold text-foreground mb-4">产品</h3>
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="min-w-[200px]">产品</TableHead>
-                      <TableHead>SKU</TableHead>
-                      <TableHead className="text-center">数量</TableHead>
-                      <TableHead className="text-right">单价</TableHead>
-                      <TableHead className="text-right">总计</TableHead>
-                      <TableHead className="w-[60px]"></TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {items.length === 0 ? (
+                <div className="border rounded-md">
+                  <Table>
+                    <TableHeader>
                       <TableRow>
-                        <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
-                          暂无产品，请点击下方按钮添加
-                        </TableCell>
+                        <TableHead className="w-[40%]">产品</TableHead>
+                        <TableHead className="w-[15%]">SKU</TableHead>
+                        <TableHead className="w-[10%] text-right">数量</TableHead>
+                        <TableHead className="w-[15%] text-right">单价</TableHead>
+                        <TableHead className="w-[15%] text-right">总计</TableHead>
+                        <TableHead className="w-[5%]"></TableHead>
                       </TableRow>
-                    ) : (
-                      items.map((item) => (
-                        <TableRow key={item.id}>
-                          <TableCell>
-                            <Input
-                              className="border-0 bg-transparent focus-visible:ring-0 p-1 h-auto"
-                              value={item.product_name}
-                              onChange={(e) =>
-                                handleItemChange(item.id, "product_name", e.target.value)
-                              }
-                              placeholder="产品名称"
-                            />
-                          </TableCell>
-                          <TableCell>
-                            <Input
-                              className="w-24 border-0 bg-transparent focus-visible:ring-0 p-1 h-auto"
-                              value={item.sku}
-                              onChange={(e) =>
-                                handleItemChange(item.id, "sku", e.target.value)
-                              }
-                              placeholder="SKU"
-                            />
-                          </TableCell>
-                          <TableCell>
-                            <Input
-                              type="number"
-                              className="w-16 text-center border-0 bg-transparent focus-visible:ring-0 p-1 h-auto"
-                              value={item.quantity}
-                              onChange={(e) =>
-                                handleItemChange(
-                                  item.id,
-                                  "quantity",
-                                  parseInt(e.target.value) || 0
-                                )
-                              }
-                              min="1"
-                            />
-                          </TableCell>
-                          <TableCell>
-                            <Input
-                              type="number"
-                              step="0.01"
-                              className="w-24 text-right border-0 bg-transparent focus-visible:ring-0 p-1 h-auto"
-                              value={item.unit_cost}
-                              onChange={(e) =>
-                                handleItemChange(
-                                  item.id,
-                                  "unit_cost",
-                                  parseFloat(e.target.value) || 0
-                                )
-                              }
-                              placeholder="0.00"
-                            />
-                          </TableCell>
-                          <TableCell className="text-right font-medium">
-                            ¥{item.total.toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                          </TableCell>
-                          <TableCell className="text-center">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive"
-                              onClick={() => handleRemoveProduct(item.id)}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
+                    </TableHeader>
+                    <TableBody>
+                      {items.length > 0 ? (
+                        items.map((item) => (
+                          <TableRow key={item.id}>
+                            <TableCell>
+                              <Input
+                                type="text"
+                                value={item.product_name}
+                                onChange={(e) =>
+                                  handleItemChange(item.id, "product_name", e.target.value)
+                                }
+                                placeholder="产品名称"
+                                className="border-0 focus-visible:ring-1"
+                                disabled={loading}
+                              />
+                            </TableCell>
+                            <TableCell>
+                              <Input
+                                type="text"
+                                value={item.sku}
+                                onChange={(e) =>
+                                  handleItemChange(item.id, "sku", e.target.value)
+                                }
+                                placeholder="SKU"
+                                className="border-0 focus-visible:ring-1"
+                                disabled={loading}
+                              />
+                            </TableCell>
+                            <TableCell>
+                              <Input
+                                type="number"
+                                min="1"
+                                value={item.quantity}
+                                onChange={(e) =>
+                                  handleItemChange(item.id, "quantity", parseInt(e.target.value) || 0)
+                                }
+                                className="border-0 focus-visible:ring-1 text-right"
+                                disabled={loading}
+                              />
+                            </TableCell>
+                            <TableCell>
+                              <div className="relative">
+                                <span className="absolute left-3 top-2 text-muted-foreground">
+                                  ¥
+                                </span>
+                                <Input
+                                  type="number"
+                                  min="0"
+                                  step="0.01"
+                                  value={item.unit_cost}
+                                  onChange={(e) =>
+                                    handleItemChange(item.id, "unit_cost", parseFloat(e.target.value) || 0)
+                                  }
+                                  className="pl-6 border-0 focus-visible:ring-1 text-right"
+                                  disabled={loading}
+                                />
+                              </div>
+                            </TableCell>
+                            <TableCell className="text-right">
+                              ¥{item.total.toFixed(2)}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8"
+                                onClick={() => handleRemoveProduct(item.id)}
+                                disabled={loading}
+                              >
+                                <Trash2 className="h-4 w-4 text-destructive" />
+                              </Button>
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      ) : (
+                        <TableRow>
+                          <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                            暂无产品。点击"添加产品"开始添加。
                           </TableCell>
                         </TableRow>
-                      ))
-                    )}
-                  </TableBody>
-                </Table>
-              </div>
-              <Button
-                variant="ghost"
-                className="mt-4 text-primary hover:text-primary hover:bg-primary/10"
-                onClick={handleAddProduct}
-              >
-                <Plus className="mr-2 h-4 w-4" />
-                添加产品
-              </Button>
-            </section>
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
+              </section>
 
-            {/* 金额汇总 */}
-            <div className="flex flex-col items-end gap-4 mt-8">
-              <div className="w-full max-w-xs space-y-2">
-                <div className="flex justify-between text-sm text-muted-foreground">
-                  <span>小计</span>
-                  <span className="text-foreground font-medium">
-                    ¥{subtotal.toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                  </span>
+              {/* Summary */}
+              <section className="flex justify-end">
+                <div className="w-full md:w-1/3 space-y-2">
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">小计:</span>
+                    <span>¥{subtotal.toFixed(2)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <div className="flex items-center">
+                      <span className="text-muted-foreground">税率:</span>
+                      <Input
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="0.1"
+                        value={taxRate}
+                        onChange={(e) => setTaxRate(parseFloat(e.target.value) || 0)}
+                        className="w-20 h-8 mx-2 px-2 py-1 text-right"
+                        disabled={loading}
+                      />
+                      <span>%</span>
+                    </div>
+                    <span>¥{taxAmount.toFixed(2)}</span>
+                  </div>
+                  <div className="border-t pt-2 mt-2">
+                    <div className="flex justify-between font-semibold">
+                      <span>总计:</span>
+                      <span>¥{grandTotal.toFixed(2)}</span>
+                    </div>
+                  </div>
                 </div>
-                <div className="flex justify-between text-sm text-muted-foreground">
-                  <span>税费 ({taxRate}%)</span>
-                  <span className="text-foreground font-medium">
-                    ¥{taxAmount.toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                  </span>
-                </div>
-                <div className="border-t border-border my-2" />
-                <div className="flex justify-between text-base text-foreground font-bold">
-                  <span>总计</span>
-                  <span>
-                    ¥{grandTotal.toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                  </span>
-                </div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+              </section>
 
-        {/* 操作按钮 */}
-        <div className="flex justify-end gap-3 mt-8">
-          <Button
-            variant="outline"
-            onClick={() => router.back()}
-            disabled={loading}
-          >
-            取消
-          </Button>
-          <Button
-            variant="secondary"
-            onClick={handleSaveDraft}
-            disabled={loading}
-          >
-            保存为草稿
-          </Button>
-          <Button
-            onClick={handleSaveAndSend}
-            disabled={loading}
-          >
-            {loading ? "保存中..." : "保存并发送 PO"}
-          </Button>
+              {/* Notes & Terms */}
+              <section className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="space-y-2">
+                  <Label htmlFor="notes" className="text-sm font-medium">
+                    备注（内部）
+                  </Label>
+                  <Textarea
+                    id="notes"
+                    placeholder="关于此采购订单的内部备注..."
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    disabled={loading}
+                    className="min-h-[100px]"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="terms" className="text-sm font-medium">
+                      条款和条件
+                    </Label>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setTermsDialogOpen(true)}
+                      disabled={loading}
+                      className="h-7 text-xs"
+                    >
+                      <FileText className="mr-1 h-3 w-3" />
+                      导入模板
+                    </Button>
+                  </div>
+                  <Textarea
+                    id="terms"
+                    placeholder="付款条款、交货条款等..."
+                    value={terms}
+                    onChange={(e) => setTerms(e.target.value)}
+                    disabled={loading}
+                    className="min-h-[100px]"
+                  />
+                </div>
+              </section>
+
+              {/* Actions */}
+              <section className="flex justify-end space-x-3 pt-4 border-t">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => router.back()}
+                  disabled={loading}
+                >
+                  取消
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleSaveDraft}
+                  disabled={loading || items.length === 0}
+                >
+                  {loading ? "保存中..." : "保存为草稿"}
+                </Button>
+                <Button
+                  type="button"
+                  onClick={handleSaveAndSend}
+                  disabled={loading || items.length === 0}
+                >
+                  {loading ? "发送中..." : "保存并发送 PO"}
+                </Button>
+              </section>
+            </CardContent>
+          </Card>
         </div>
-      </div>
-    </MainLayout>
+      </MainLayout>
+
+      {/* Project Selection Dialog */}
+      <ProjectSelectDialog
+        open={projectDialogOpen}
+        onOpenChange={setProjectDialogOpen}
+        onSelectProject={handleSelectProject}
+        selectedProjectId={selectedProjectId}
+        title="选择项目"
+        description="为此采购订单选择一个项目（可选）。"
+      />
+
+      {/* Supplier Selection Dialog */}
+      <SupplierSingleSelectDialog
+        open={supplierDialogOpen}
+        onOpenChange={setSupplierDialogOpen}
+        onSelectSupplier={handleSelectSupplier}
+        selectedSupplierId={selectedSupplier?.id}
+        title="选择供应商"
+        description="为此采购订单选择一个供应商"
+      />
+
+      {/* Product Selection Dialog */}
+      <ProductSelectDialog
+        open={productDialogOpen}
+        onOpenChange={setProductDialogOpen}
+        onSelectProducts={handleSelectProducts}
+        projectId={selectedProjectId}
+        excludeItems={items}
+        title="选择产品"
+        description="从产品库中选择要添加到采购订单的产品。已添加的产品不会重复显示。"
+        showChinese={true}
+        transformProduct={(product: Product) => ({
+          product_id: product.id,
+          product_name: product.name_cn || product.name,
+          sku: product.sku,
+          part_number: product.part_number || '',
+          quantity: product.moq || 1,
+          unit: product.unit || 'pcs',
+          price: product.cost || product.price || 0,
+        })}
+      />
+
+      {/* Terms Selection Dialog */}
+      <TermsSelectDialog
+        open={termsDialogOpen}
+        onOpenChange={setTermsDialogOpen}
+        onSelectTerms={handleSelectTerms}
+      />
+    </>
   )
 }
 
+// 主导出组件，用 Suspense 包裹内容
+export default function NewPurchaseOrderPage() {
+  return (
+    <Suspense
+      fallback={
+        <MainLayout>
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            <div className="mb-8">
+              <h1 className="text-3xl font-black tracking-tight text-foreground">
+                创建采购订单
+              </h1>
+            </div>
+            <Card className="rounded-xl shadow-sm border border-border">
+              <CardContent className="p-6 md:p-8">
+                <div className="flex items-center justify-center py-12">
+                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+                  <span className="ml-3 text-muted-foreground">加载中...</span>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </MainLayout>
+      }
+    >
+      <NewPurchaseOrderContent />
+    </Suspense>
+  )
+}

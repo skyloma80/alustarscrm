@@ -160,7 +160,7 @@ export async function PUT(
     }
 
     // Fetch complete quotation with items
-    const { data: completeQuotation, error: fetchError } = await supabase
+    const { data: completeQuotation, error: fetchCompleteError } = await supabase
       .from('quotations')
       .select(`
         *,
@@ -171,7 +171,7 @@ export async function PUT(
       .eq('id', id)
       .single();
 
-    if (fetchError) throw fetchError;
+    if (fetchCompleteError) throw fetchCompleteError;
 
     return NextResponse.json(completeQuotation);
   } catch (error: any) {

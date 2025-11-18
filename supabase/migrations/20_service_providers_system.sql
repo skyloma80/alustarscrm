@@ -412,50 +412,58 @@ CREATE TABLE IF NOT EXISTS service_inquiry_records (
 -- =====================================================
 
 -- logistics_providers 索引
-CREATE INDEX idx_logistics_providers_status ON logistics_providers(status);
-CREATE INDEX idx_logistics_providers_rating ON logistics_providers(rating DESC);
-CREATE INDEX idx_logistics_providers_preferred ON logistics_providers(is_preferred) WHERE is_preferred = true;
-CREATE INDEX idx_logistics_providers_service_types ON logistics_providers USING GIN(service_types);
+CREATE INDEX IF NOT EXISTS idx_logistics_providers_status ON logistics_providers(status);
+CREATE INDEX IF NOT EXISTS idx_logistics_providers_rating ON logistics_providers(rating DESC);
+CREATE INDEX IF NOT EXISTS idx_logistics_providers_preferred ON logistics_providers(is_preferred) WHERE is_preferred = true;
+CREATE INDEX IF NOT EXISTS idx_logistics_providers_service_types ON logistics_providers USING GIN(service_types);
 
 -- inspection_agencies 索引
-CREATE INDEX idx_inspection_agencies_status ON inspection_agencies(status);
-CREATE INDEX idx_inspection_agencies_rating ON inspection_agencies(rating DESC);
-CREATE INDEX idx_inspection_agencies_preferred ON inspection_agencies(is_preferred) WHERE is_preferred = true;
-CREATE INDEX idx_inspection_agencies_types ON inspection_agencies USING GIN(inspection_types);
-CREATE INDEX idx_inspection_agencies_industry ON inspection_agencies USING GIN(industry_focus);
+CREATE INDEX IF NOT EXISTS idx_inspection_agencies_status ON inspection_agencies(status);
+CREATE INDEX IF NOT EXISTS idx_inspection_agencies_rating ON inspection_agencies(rating DESC);
+CREATE INDEX IF NOT EXISTS idx_inspection_agencies_preferred ON inspection_agencies(is_preferred) WHERE is_preferred = true;
+CREATE INDEX IF NOT EXISTS idx_inspection_agencies_types ON inspection_agencies USING GIN(inspection_types);
+CREATE INDEX IF NOT EXISTS idx_inspection_agencies_industry ON inspection_agencies USING GIN(industry_focus);
 
 -- insurance_companies 索引
-CREATE INDEX idx_insurance_companies_status ON insurance_companies(status);
-CREATE INDEX idx_insurance_companies_rating ON insurance_companies(rating DESC);
-CREATE INDEX idx_insurance_companies_preferred ON insurance_companies(is_preferred) WHERE is_preferred = true;
-CREATE INDEX idx_insurance_companies_types ON insurance_companies USING GIN(insurance_types);
+CREATE INDEX IF NOT EXISTS idx_insurance_companies_status ON insurance_companies(status);
+CREATE INDEX IF NOT EXISTS idx_insurance_companies_rating ON insurance_companies(rating DESC);
+CREATE INDEX IF NOT EXISTS idx_insurance_companies_preferred ON insurance_companies(is_preferred) WHERE is_preferred = true;
+CREATE INDEX IF NOT EXISTS idx_insurance_companies_types ON insurance_companies USING GIN(insurance_types);
 
 -- customs_brokers 索引
-CREATE INDEX idx_customs_brokers_status ON customs_brokers(status);
-CREATE INDEX idx_customs_brokers_rating ON customs_brokers(rating DESC);
-CREATE INDEX idx_customs_brokers_preferred ON customs_brokers(is_preferred) WHERE is_preferred = true;
-CREATE INDEX idx_customs_brokers_ports ON customs_brokers USING GIN(service_ports);
+CREATE INDEX IF NOT EXISTS idx_customs_brokers_status ON customs_brokers(status);
+CREATE INDEX IF NOT EXISTS idx_customs_brokers_rating ON customs_brokers(rating DESC);
+CREATE INDEX IF NOT EXISTS idx_customs_brokers_preferred ON customs_brokers(is_preferred) WHERE is_preferred = true;
+CREATE INDEX IF NOT EXISTS idx_customs_brokers_ports ON customs_brokers USING GIN(service_ports);
 
 -- freight_forwarders 索引
-CREATE INDEX idx_freight_forwarders_status ON freight_forwarders(status);
-CREATE INDEX idx_freight_forwarders_rating ON freight_forwarders(rating DESC);
-CREATE INDEX idx_freight_forwarders_preferred ON freight_forwarders(is_preferred) WHERE is_preferred = true;
-CREATE INDEX idx_freight_forwarders_modes ON freight_forwarders USING GIN(transport_modes);
-CREATE INDEX idx_freight_forwarders_routes ON freight_forwarders USING GIN(service_routes);
+CREATE INDEX IF NOT EXISTS idx_freight_forwarders_status ON freight_forwarders(status);
+CREATE INDEX IF NOT EXISTS idx_freight_forwarders_rating ON freight_forwarders(rating DESC);
+CREATE INDEX IF NOT EXISTS idx_freight_forwarders_preferred ON freight_forwarders(is_preferred) WHERE is_preferred = true;
+CREATE INDEX IF NOT EXISTS idx_freight_forwarders_modes ON freight_forwarders USING GIN(transport_modes);
+CREATE INDEX IF NOT EXISTS idx_freight_forwarders_routes ON freight_forwarders USING GIN(service_routes);
 
 -- service_inquiry_records 索引
-CREATE INDEX idx_service_inquiry_project ON service_inquiry_records(project_id);
-CREATE INDEX idx_service_inquiry_cost_budget ON service_inquiry_records(cost_budget_id);
-CREATE INDEX idx_service_inquiry_cost_item ON service_inquiry_records(cost_item_id);
-CREATE INDEX idx_service_inquiry_provider ON service_inquiry_records(provider_type, provider_id);
-CREATE INDEX idx_service_inquiry_category ON service_inquiry_records(service_category);
-CREATE INDEX idx_service_inquiry_status ON service_inquiry_records(status);
-CREATE INDEX idx_service_inquiry_sent_at ON service_inquiry_records(sent_at DESC);
-CREATE INDEX idx_service_inquiry_number ON service_inquiry_records(inquiry_number);
+CREATE INDEX IF NOT EXISTS idx_service_inquiry_project ON service_inquiry_records(project_id);
+CREATE INDEX IF NOT EXISTS idx_service_inquiry_cost_budget ON service_inquiry_records(cost_budget_id);
+CREATE INDEX IF NOT EXISTS idx_service_inquiry_cost_item ON service_inquiry_records(cost_item_id);
+CREATE INDEX IF NOT EXISTS idx_service_inquiry_provider ON service_inquiry_records(provider_type, provider_id);
+CREATE INDEX IF NOT EXISTS idx_service_inquiry_category ON service_inquiry_records(service_category);
+CREATE INDEX IF NOT EXISTS idx_service_inquiry_status ON service_inquiry_records(status);
+CREATE INDEX IF NOT EXISTS idx_service_inquiry_sent_at ON service_inquiry_records(sent_at DESC);
+CREATE INDEX IF NOT EXISTS idx_service_inquiry_number ON service_inquiry_records(inquiry_number);
 
 -- =====================================================
 -- 8. 创建触发器（自动更新时间戳）
 -- =====================================================
+
+-- 先删除可能存在的旧触发器
+DROP TRIGGER IF EXISTS update_logistics_providers_updated_at ON logistics_providers;
+DROP TRIGGER IF EXISTS update_inspection_agencies_updated_at ON inspection_agencies;
+DROP TRIGGER IF EXISTS update_insurance_companies_updated_at ON insurance_companies;
+DROP TRIGGER IF EXISTS update_customs_brokers_updated_at ON customs_brokers;
+DROP TRIGGER IF EXISTS update_freight_forwarders_updated_at ON freight_forwarders;
+DROP TRIGGER IF EXISTS update_service_inquiry_records_updated_at ON service_inquiry_records;
 
 CREATE TRIGGER update_logistics_providers_updated_at 
     BEFORE UPDATE ON logistics_providers

@@ -11,6 +11,7 @@ import DocumentsTab, { type ProjectDocument } from "./_components/documents-tab"
 import FinancialsTab from "./_components/financials-tab"
 import ProductsTab from "./_components/products-tab"
 import RFQsTab from "./_components/rfqs-tab"
+import CostBudgetTab from "./_components/cost-budget-tab"
 import PurchaseOrdersTab from "./_components/purchase-orders-tab"
 import QuotationsTab from "./_components/quotations-tab"
 
@@ -124,6 +125,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
           <TabsList>
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="rfqs">RFQs</TabsTrigger>
+            <TabsTrigger value="cost-budget">费用预算</TabsTrigger>
             <TabsTrigger value="quotations">QTN</TabsTrigger>
             <TabsTrigger value="products">Products</TabsTrigger>
             <TabsTrigger value="purchase-orders">PO</TabsTrigger>
@@ -137,6 +139,9 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
           </TabsContent>
           <TabsContent value="rfqs" className="mt-6">
             <RFQsTab projectId={project.id} />
+          </TabsContent>
+          <TabsContent value="cost-budget" className="mt-6">
+            <CostBudgetTab projectId={project.id} />
           </TabsContent>
           <TabsContent value="quotations" className="mt-6">
             <QuotationsTab projectId={project.id} />

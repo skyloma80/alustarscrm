@@ -1,4 +1,4 @@
-import { createClient } from '@/lib/supabase/server';
+import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
 import { EmailService } from '@/lib/services/email-service';
 
@@ -11,7 +11,10 @@ export async function POST(
   const id = params.id;
   
   try {
-    const supabase = await createClient();
+    const supabase = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+    );
 
     // 获取当前用户
     const { data: { user }, error: userError } = await supabase.auth.getUser();

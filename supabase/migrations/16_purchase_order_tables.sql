@@ -103,6 +103,16 @@ COMMENT ON COLUMN public.purchase_order_items.sort_order IS '项目排序，控�
 ALTER TABLE public.purchase_orders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.purchase_order_items ENABLE ROW LEVEL SECURITY;
 
+-- 先删除可能存在的旧策略
+DROP POLICY IF EXISTS "Authenticated users can view purchase orders" ON public.purchase_orders;
+DROP POLICY IF EXISTS "Authenticated users can insert purchase orders" ON public.purchase_orders;
+DROP POLICY IF EXISTS "Users can update their own purchase orders" ON public.purchase_orders;
+DROP POLICY IF EXISTS "Users can delete their own purchase orders" ON public.purchase_orders;
+DROP POLICY IF EXISTS "Authenticated users can view purchase order items" ON public.purchase_order_items;
+DROP POLICY IF EXISTS "Authenticated users can insert purchase order items" ON public.purchase_order_items;
+DROP POLICY IF EXISTS "Users can update purchase order items" ON public.purchase_order_items;
+DROP POLICY IF EXISTS "Users can delete purchase order items" ON public.purchase_order_items;
+
 -- 采购订单表 RLS 策略
 -- 允许认证用户查看所有采购订单
 CREATE POLICY "Authenticated users can view purchase orders" ON public.purchase_orders

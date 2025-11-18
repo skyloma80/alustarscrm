@@ -9,6 +9,12 @@ ALTER TABLE public.files ENABLE ROW LEVEL SECURITY;
 
 -- ==================== 创建 RLS 策略 ====================
 
+-- 先删除可能存在的旧策略
+DROP POLICY IF EXISTS "Users can view files they have access to" ON public.files;
+DROP POLICY IF EXISTS "Authenticated users can insert files" ON public.files;
+DROP POLICY IF EXISTS "Users can update their own files" ON public.files;
+DROP POLICY IF EXISTS "Users can delete their own files" ON public.files;
+
 -- 1. 允许认证用户查看文件（基于scope和ref_id的权限控制）
 CREATE POLICY "Users can view files they have access to" ON public.files
     FOR SELECT 

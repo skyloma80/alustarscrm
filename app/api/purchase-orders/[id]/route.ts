@@ -1,4 +1,4 @@
-import { createClient } from '@/lib/supabase/server';
+import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
 
 // GET /api/purchase-orders/[id] - 获取单个PO详情
@@ -9,7 +9,10 @@ export async function GET(
   const params = await context.params;
   const id = params.id;
   try {
-    const supabase = await createClient();
+    const supabase = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+    );
 
     const { data, error } = await supabase
       .from('purchase_orders')
@@ -62,7 +65,10 @@ export async function PATCH(
   const params = await context.params;
   const id = params.id;
   try {
-    const supabase = await createClient();
+    const supabase = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+    );
     const body = await request.json();
 
     // 获取当前用户
@@ -120,7 +126,10 @@ export async function DELETE(
   const params = await context.params;
   const id = params.id;
   try {
-    const supabase = await createClient();
+    const supabase = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+    );
 
     // 获取当前用户
     const { data: { user }, error: userError } = await supabase.auth.getUser();

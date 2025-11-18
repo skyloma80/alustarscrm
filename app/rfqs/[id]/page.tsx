@@ -36,6 +36,7 @@ import {
   Trash2,
   Upload,
   BarChart3,
+  DollarSign,
 } from 'lucide-react';
 import { RFQRecord, RFQSupplierRecord, SupplierQuotation } from '@/lib/types/rfq';
 
@@ -253,9 +254,10 @@ export default function RFQDetailPage() {
                 variant="default"
                 size="sm"
                 onClick={() => router.push(`/rfqs/${params?.id}/comparison`)}
+                className="bg-primary hover:bg-primary/90"
               >
                 <BarChart3 className="h-4 w-4 mr-2" />
-                比较报价
+                比价分析
               </Button>
             )}
             {/* 只有草稿状态才能编辑和删除 */}

@@ -41,9 +41,11 @@ ON CONFLICT (id) DO UPDATE SET
 
 -- ==================== 删除现有存储策略（如果存在）====================
 
--- 删除可能存在的旧策略
+-- 删除可能存在的旧策略（所有可能的策略名称变体）
 DROP POLICY IF EXISTS "Allow authenticated users to view documents" ON storage.objects;
 DROP POLICY IF EXISTS "Allow authenticated users to upload documents" ON storage.objects;
+DROP POLICY IF EXISTS "Allow authenticated users to update documents" ON storage.objects;
+DROP POLICY IF EXISTS "Allow authenticated users to delete documents" ON storage.objects;
 DROP POLICY IF EXISTS "Allow users to update their own documents" ON storage.objects;
 DROP POLICY IF EXISTS "Allow users to delete their own documents" ON storage.objects;
 

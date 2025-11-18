@@ -29,7 +29,7 @@ INSERT INTO ai_agents (
   8000,
   'active',
   '1.0.0',
-  (SELECT id FROM auth.users LIMIT 1), -- Use first system user as creator
+  'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11', -- 使用admin用户ID
   now(),
   now()
 ) ON CONFLICT (name) DO UPDATE SET

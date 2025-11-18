@@ -5,20 +5,20 @@
 
 -- 插入 AI Agent 配置
 INSERT INTO ai_agents (
-    agent_id,
+    id,
     name,
     display_name,
     category,
     description,
     status,
-    provider,
-    model,
-    temperature,
-    max_tokens,
-    is_system,
+    ai_provider,
+    ai_model,
+    ai_temperature,
+    ai_max_tokens,
+    created_by,
     created_at
 ) VALUES (
-    'agent-cost-budget-analyzer',
+    gen_random_uuid()::text,
     'cost_budget_analyzer',
     '费用预算智能分析助手',
     'analysis',
@@ -28,27 +28,31 @@ INSERT INTO ai_agents (
     'deepseek-chat',
     0.3,
     4000,
-    true,
+    'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11', -- 使用admin用户ID
     NOW()
-) ON CONFLICT (agent_id) DO UPDATE SET
+) ON CONFLICT (name) DO UPDATE SET
     display_name = EXCLUDED.display_name,
     description = EXCLUDED.description,
-    model = EXCLUDED.model,
-    temperature = EXCLUDED.temperature,
-    max_tokens = EXCLUDED.max_tokens,
+    ai_model = EXCLUDED.ai_model,
+    ai_temperature = EXCLUDED.ai_temperature,
+    ai_max_tokens = EXCLUDED.ai_max_tokens,
     updated_at = NOW();
 
--- 插入系统提示词
+-- 先删除可能存在的旧提示词配置
+DELETE FROM agent_prompts WHERE agent_id = (SELECT id FROM ai_agents WHERE name = 'cost_budget_analyzer');
+
+-- 插入提示词配置（合并系统提示词和用户提示词模板）
 INSERT INTO agent_prompts (
+    id,
     agent_id,
-    prompt_type,
-    prompt_content,
-    version,
+    system_prompt,
+    user_prompt_template,
+    prompt_variables,
     is_active,
     created_at
 ) VALUES (
-    (SELECT id FROM ai_agents WHERE agent_id = 'agent-cost-budget-analyzer'),
-    'system',
+    gen_random_uuid()::text,
+    (SELECT id FROM ai_agents WHERE name = 'cost_budget_analyzer'),
     '你是一个专业的外贸出口费用分析专家，精通国际贸易的各项费用计算和成本控制。
 
 你的职责：
@@ -113,25 +117,6 @@ INSERT INTO agent_prompts (
     "具体建议2"
   ]
 }',
-    1,
-    true,
-    NOW()
-) ON CONFLICT (agent_id, prompt_type, version) DO UPDATE SET
-    prompt_content = EXCLUDED.prompt_content,
-    is_active = EXCLUDED.is_active,
-    updated_at = NOW();
-
--- 插入用户提示词模板
-INSERT INTO agent_prompts (
-    agent_id,
-    prompt_type,
-    prompt_content,
-    version,
-    is_active,
-    created_at
-) VALUES (
-    (SELECT id FROM ai_agents WHERE agent_id = 'agent-cost-budget-analyzer'),
-    'user',
     '请分析以下外贸出口业务的费用预算：
 
 ## 基础信息
@@ -158,13 +143,10 @@ INSERT INTO agent_prompts (
 2. 为需要询价的费用项提供合理的预估区间
 3. 参考历史数据但考虑市场变化（如燃油价格波动、旺季因素等）
 4. 提供实用的成本优化建议',
-    1,
+    '["incoterm", "port_of_loading", "port_of_discharge", "shipping_method", "container_type", "total_weight", "total_volume", "currency", "total_value", "product_category", "historical_data", "exchange_rate"]'::jsonb,
     true,
     NOW()
-) ON CONFLICT (agent_id, prompt_type, version) DO UPDATE SET
-    prompt_content = EXCLUDED.prompt_content,
-    is_active = EXCLUDED.is_active,
-    updated_at = NOW();
+);
 
 -- 记录说明
 COMMENT ON TABLE ai_agents IS 'AI Agent配置表 - 包含费用预算分析Agent';
