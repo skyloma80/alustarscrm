@@ -33,7 +33,10 @@
     "fix:rls": "npx node scripts/run-sql.js supabase/migrations/13_fix_files_rls_policies.sql",
     "fix:storage": "npx node scripts/run-sql.js supabase/migrations/14_fix_storage_policies.sql",
     "fix:storage-limit": "npx node scripts/run-sql.js supabase/migrations/15_increase_storage_limit.sql",
-    "fix:all": "npm run fix:rls && npm run fix:storage && npm run fix:storage-limit"
+    "fix:all": "npm run fix:rls && npm run fix:storage && npm run fix:storage-limit",
+    "test:e2e": "node tests/e2e/quotation-system.test.js",
+    "test:e2e:headless": "set HEADLESS=true && node tests/e2e/quotation-system.test.js",
+    "seed:test": "scripts\\seed-test-data.bat"
   },
   "dependencies": {
     "@ai-sdk/openai": "latest",

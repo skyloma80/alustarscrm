@@ -15,53 +15,170 @@ export async function POST(
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    // 获取RFQ及其报价数据
+    // 获取RFQ基本信息（使用新表结构）
     const { data: rfq, error: rfqError } = await supabase
-      .from('rfq_records')
-      .select(`
-        *,
-        rfq_supplier_records (
-          *,
-          suppliers (
-            id,
-            name,
-            supplier_number,
-            email
-          )
-        )
-      `)
+      .from('rfqs')
+      .select('*')
       .eq('id', id)
       .single();
 
     if (rfqError || !rfq) {
+      console.error('Error fetching RFQ:', rfqError);
       return NextResponse.json({ error: 'RFQ not found' }, { status: 404 });
     }
 
-    // 过滤出有报价的供应商
-    const recordsWithQuotations = (rfq.rfq_supplier_records || []).filter(
-      (record: any) => record.quotation && record.reply_status === 'Replied'
-    );
+    // 获取RFQ产品项
+    const { data: rfqItems, error: itemsError } = await supabase
+      .from('rfq_items')
+      .select('*')
+      .eq('rfq_id', id)
+      .order('sort_order');
 
-    if (recordsWithQuotations.length === 0) {
+    if (itemsError || !rfqItems || rfqItems.length === 0) {
+      console.error('Error fetching RFQ items:', itemsError);
+      return NextResponse.json({ error: 'No items found in RFQ' }, { status: 400 });
+    }
+
+    // 获取供应商报价（使用新的rfq_new_id字段）
+    const { data: quotations, error: quotationsError } = await supabase
+      .from('rfq_quotations')
+      .select(`
+        *,
+        suppliers (
+          id,
+          name,
+          supplier_number,
+          email
+        )
+      `)
+      .eq('rfq_new_id', id);
+
+    if (quotationsError) {
+      console.error('Error fetching quotations:', quotationsError);
+      return NextResponse.json({ error: 'Failed to fetch quotations' }, { status: 500 });
+    }
+
+    if (!quotations || quotations.length === 0) {
       return NextResponse.json(
         { error: 'No quotations available for analysis' },
         { status: 400 }
       );
     }
 
+    // 获取所有报价明细
+    const quotationIds = quotations.map(q => q.id);
+    const { data: quotationItems, error: itemsDataError } = await supabase
+      .from('rfq_quotation_items')
+      .select('*')
+      .in('quotation_id', quotationIds);
+
+    if (itemsDataError) {
+      console.error('Error fetching quotation items:', itemsDataError);
+    }
+
+    // 将报价明细关联到报价
+    const quotationsWithItems = quotations.map((q: any) => ({
+      ...q,
+      items: quotationItems?.filter(item => item.quotation_id === q.id) || [],
+    }));
+
+    console.log('✅ 找到RFQ数据:', {
+      rfq_number: rfq.rfq_number,
+      items_count: rfqItems.length,
+      quotations_count: quotationsWithItems.length
+    });
+
     // 准备AI分析的数据
     const analysisData = {
       rfq_number: rfq.rfq_number,
-      rfq_items: rfq.items,
-      quotations: recordsWithQuotations.map((record: any) => ({
-        supplier_id: record.supplier_id,
-        supplier_name: record.suppliers?.name,
-        quotation: record.quotation,
+      rfq_items: rfqItems,
+      quotations: quotationsWithItems.map((q: any) => ({
+        supplier_id: q.supplier_id,
+        supplier_name: q.suppliers?.name,
+        quotation: {
+          id: q.id,
+          quotation_number: q.quotation_number,
+          total_price: q.total_amount,
+          currency: q.currency,
+          lead_time_days: q.lead_time_days,
+          payment_terms: q.payment_terms,
+          shipping_terms: q.incoterm,
+          incoterm: q.incoterm,
+          items: q.items,
+        },
       })),
     };
 
     // 调用DeepSeek AI进行分析
     const aiAnalysis = await analyzeQuotationsWithAI(supabase, analysisData);
+
+    // 增强 item_recommendations，添加缺失的字段
+    if (aiAnalysis.item_recommendations) {
+      console.log('📊 开始增强AI推荐数据...');
+      console.log('RFQ产品项数量:', rfqItems.length);
+      console.log('供应商报价数量:', quotationsWithItems.length);
+      
+      aiAnalysis.item_recommendations = aiAnalysis.item_recommendations.map((rec: any, index: number) => {
+        console.log(`\n处理推荐 ${index + 1}:`, rec.item_name);
+        
+        // 根据产品名称找到对应的RFQ产品项
+        const rfqItem = rfqItems.find((item: any) => {
+          const match = item.product_name === rec.item_name || 
+            item.product_name?.includes(rec.item_name) ||
+            rec.item_name?.includes(item.product_name);
+          if (match) {
+            console.log('  ✓ 找到匹配的RFQ产品项:', item.product_name, 'product_id:', item.product_id);
+          }
+          return match;
+        });
+
+        if (!rfqItem) {
+          console.log('  ⚠️ 未找到匹配的RFQ产品项');
+          console.log('  可用的RFQ产品项:', rfqItems.map((i: any) => i.product_name));
+        }
+
+        // 找到推荐的供应商报价
+        const supplierQuotation = quotationsWithItems.find((q: any) => 
+          q.supplier_id === rec.best_supplier_id
+        );
+
+        if (!supplierQuotation) {
+          console.log('  ⚠️ 未找到供应商报价, supplier_id:', rec.best_supplier_id);
+        }
+
+        // 找到该供应商报价中对应的产品项
+        let quotationItem = null;
+        if (supplierQuotation?.items) {
+          quotationItem = supplierQuotation.items.find((item: any) =>
+            item.product_name === rec.item_name ||
+            item.product_name?.includes(rec.item_name) ||
+            rec.item_name?.includes(item.product_name)
+          );
+          if (quotationItem) {
+            console.log('  ✓ 找到报价明细项:', quotationItem.product_name);
+          }
+        }
+
+        const enhanced = {
+          ...rec,
+          product_id: rfqItem?.product_id || null,
+          rfq_item_id: rfqItem?.id || null,
+          best_quotation_id: supplierQuotation?.id || null,
+          best_quotation_item_id: quotationItem?.id || null,
+          best_price: rec.unit_price || quotationItem?.unit_price || 0,
+        };
+
+        console.log('  增强后的数据:', {
+          product_id: enhanced.product_id,
+          rfq_item_id: enhanced.rfq_item_id,
+          best_quotation_id: enhanced.best_quotation_id,
+        });
+
+        return enhanced;
+      });
+      
+      console.log('\n✅ AI推荐数据增强完成');
+    }
 
     // 保存AI分析结果到数据库
     try {
@@ -71,12 +188,12 @@ export async function POST(
           model: process.env.AI_MODEL || 'deepseek-chat',
           analyzed_at: new Date().toISOString(),
           version: 'v1.0',
-          quotations_count: recordsWithQuotations.length,
+          quotations_count: quotationsWithItems.length,
         }
       };
 
       const { error: updateError } = await supabase
-        .from('rfq_records')
+        .from('rfqs')
         .update({
           ai_analysis: analysisWithMetadata,
           ai_analyzed_at: new Date().toISOString(),

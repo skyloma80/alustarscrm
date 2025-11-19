@@ -96,6 +96,12 @@ function NewQuotationContent() {
   const [notes, setNotes] = useState("")
   const [terms, setTerms] = useState("")
   
+  // Draft auto-save state
+  const [draftId, setDraftId] = useState<string | null>(null)
+  const [lastSaved, setLastSaved] = useState<Date | null>(null)
+  const [autoSaving, setAutoSaving] = useState(false)
+  const [draftLoaded, setDraftLoaded] = useState(false)
+  
   // Calculate amounts
   const subtotal = items.reduce((sum, item) => sum + item.total, 0)
   const taxAmount = (subtotal * taxRate) / 100
@@ -190,6 +196,105 @@ function NewQuotationContent() {
     }
     generateQuotationNumber()
   }, [supabase])
+
+  // Load draft when project is selected
+  useEffect(() => {
+    const loadDraft = async () => {
+      if (!selectedProjectId || draftLoaded) return
+
+      try {
+        const res = await fetch(`/api/quotations/drafts?project_id=${selectedProjectId}`)
+        if (res.ok) {
+          const data = await res.json()
+          if (data.draft && data.draft.quotation_data) {
+            const draftData = data.draft.quotation_data
+            
+            // 恢复草稿数据
+            if (draftData.items) setItems(draftData.items)
+            if (draftData.notes) setNotes(draftData.notes)
+            if (draftData.terms) setTerms(draftData.terms)
+            if (draftData.taxRate) setTaxRate(draftData.taxRate)
+            if (draftData.validUntil) setValidUntil(draftData.validUntil)
+            
+            setDraftId(data.draft.id)
+            setLastSaved(new Date(data.draft.updated_at))
+            
+            toast({
+              title: "草稿已加载",
+              description: `上次保存: ${new Date(data.draft.updated_at).toLocaleString('zh-CN')}`,
+            })
+          }
+        }
+      } catch (error) {
+        console.error('Error loading draft:', error)
+      } finally {
+        setDraftLoaded(true)
+      }
+    }
+    
+    loadDraft()
+  }, [selectedProjectId, draftLoaded, toast])
+
+  // Auto-save draft function
+  const saveDraftAuto = async () => {
+    if (!selectedProjectId || !user || items.length === 0) return
+
+    setAutoSaving(true)
+    try {
+      const quotationData = {
+        items,
+        notes,
+        terms,
+        taxRate,
+        issueDate,
+        validUntil,
+        quotationNumber,
+        subtotal,
+        grandTotal,
+      }
+
+      const res = await fetch('/api/quotations/drafts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          project_id: selectedProjectId,
+          customer_id: selectedCustomer?.id || null,
+          quotation_data: quotationData,
+          draft_name: `草稿 - ${new Date().toLocaleDateString('zh-CN')}`,
+        }),
+      })
+
+      if (res.ok) {
+        const data = await res.json()
+        setDraftId(data.draft.id)
+        setLastSaved(new Date())
+      }
+    } catch (error) {
+      console.error('Auto-save error:', error)
+    } finally {
+      setAutoSaving(false)
+    }
+  }
+
+  // Auto-save timer - every 30 seconds
+  useEffect(() => {
+    const timer = setInterval(() => {
+      saveDraftAuto()
+    }, 30000) // 30秒
+
+    return () => clearInterval(timer)
+  }, [selectedProjectId, user, items, notes, terms, selectedCustomer])
+
+  // Save on important changes
+  useEffect(() => {
+    if (draftLoaded && items.length > 0) {
+      const debounceTimer = setTimeout(() => {
+        saveDraftAuto()
+      }, 2000) // 2秒后保存
+
+      return () => clearTimeout(debounceTimer)
+    }
+  }, [items, notes, terms, draftLoaded])
 
   // Open product selection dialog
   const handleAddProduct = () => {
@@ -753,15 +858,35 @@ function NewQuotationContent() {
             </section>
 
             {/* Actions */}
-            <section className="flex justify-end space-x-3 pt-4 border-t">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => router.back()}
-                disabled={loading}
-              >
-                Cancel
-              </Button>
+            <section className="flex justify-between items-center pt-4 border-t">
+              {/* Auto-save indicator */}
+              <div className="flex items-center gap-2 text-sm text-slate-500">
+                {autoSaving ? (
+                  <>
+                    <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-primary"></div>
+                    <span>自动保存中...</span>
+                  </>
+                ) : lastSaved ? (
+                  <>
+                    <svg className="h-3 w-3 text-green-500" fill="currentColor" viewBox="0 0 20 20">
+                      <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                    </svg>
+                    <span>上次保存: {lastSaved.toLocaleTimeString('zh-CN')}</span>
+                  </>
+                ) : (
+                  <span>未保存</span>
+                )}
+              </div>
+
+              <div className="flex space-x-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => router.back()}
+                  disabled={loading}
+                >
+                  Cancel
+                </Button>
               <Button
                 type="button"
                 variant="outline"
@@ -777,6 +902,7 @@ function NewQuotationContent() {
               >
                 {loading ? "Sending..." : "Save & Send to Customer"}
               </Button>
+              </div>
             </section>
           </CardContent>
         </Card>
