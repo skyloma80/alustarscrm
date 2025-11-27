@@ -18,7 +18,7 @@ export async function GET(
     const supabase = await createClient();
 
     const { data, error } = await supabase
-      .from('rfq_records')
+      .from('rfqs')
       .select(`
         *,
         projects:project_id (
@@ -83,7 +83,7 @@ export async function PATCH(
     }
 
     const { data, error } = await supabase
-      .from('rfq_records')
+      .from('rfqs')
       .update(updateData)
       .eq('id', id)
       .select()
@@ -101,7 +101,7 @@ export async function PATCH(
          * 读取 RFQ 供应商、项目信息、附件列表
          */
         const { data: rfqDetail, error: rfqDetailError } = await supabase
-          .from('rfq_records')
+          .from('rfqs')
           .select(`*, projects:project_id (project_number, name), rfq_supplier_records (*, suppliers:supplier_id (email, name, name_cn))`)
           .eq('id', id)
           .single();
@@ -237,7 +237,7 @@ export async function DELETE(
     }
 
     const { error } = await supabase
-      .from('rfq_records')
+      .from('rfqs')
       .delete()
       .eq('id', params.id);
 

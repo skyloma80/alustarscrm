@@ -141,14 +141,33 @@ export function ProductForm({ supplierId, defaultSupplierId, defaultProjectId, c
     const files = e.target.files
     if (!files || files.length === 0) return
 
+    // 允许的文件扩展名白名单
+    const allowedExtensions = [
+      // 文档
+      'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'txt', 'csv',
+      // 图片
+      'jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'svg', 'tiff',
+      // CAD/3D
+      'dwg', 'stp', 'step',
+      // 压缩包
+      'zip', 'rar', '7z'
+    ]
+
     setUploadingDocs(true)
     try {
       const supabase = createClient()
       const uploadedUrls: string[] = []
+      const rejectedFiles: string[] = []
 
       for (const file of Array.from(files)) {
+        // 检查文件扩展名
+        const fileExt = file.name.split('.').pop()?.toLowerCase()
+        if (!fileExt || !allowedExtensions.includes(fileExt)) {
+          rejectedFiles.push(file.name)
+          continue
+        }
+
         // Upload to Supabase Storage
-        const fileExt = file.name.split('.').pop()
         const fileName = `${Math.random().toString(36).substring(2)}-${Date.now()}.${fileExt}`
         const filePath = `products/docs/${fileName}`
 
@@ -167,10 +186,23 @@ export function ProductForm({ supplierId, defaultSupplierId, defaultProjectId, c
       }
 
       setAttachments((prev) => [...prev, ...uploadedUrls])
-      toast({
-        title: "Success",
-        description: `${uploadedUrls.length} document(s) uploaded`,
-      })
+      
+      // 显示上传结果
+      if (uploadedUrls.length > 0) {
+        toast({
+          title: "Success",
+          description: `${uploadedUrls.length} document(s) uploaded`,
+        })
+      }
+      
+      // 如果有被拒绝的文件，显示警告
+      if (rejectedFiles.length > 0) {
+        toast({
+          title: "Some files were rejected",
+          description: `不支持的文件类型: ${rejectedFiles.join(', ')}`,
+          variant: "destructive",
+        })
+      }
     } catch (error: any) {
       console.error('Error uploading documents:', error)
       toast({

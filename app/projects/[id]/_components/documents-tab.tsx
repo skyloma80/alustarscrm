@@ -1,13 +1,14 @@
 "use client"
 
 import { useMemo, useState, useRef, type KeyboardEvent, useCallback, type ChangeEvent } from "react"
-import { UploadCloud, Download, FileText, Loader2 } from "lucide-react"
+import { UploadCloud, Download, FileText, Loader2, Trash2 } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
 import { createClient } from "@/lib/supabase/client"
 import { useToast } from "@/components/ui/use-toast"
+import { formatDate as formatDateUtil } from "@/lib/utils/date"
 
 export type ProjectDocument = {
   id: string
@@ -25,6 +26,7 @@ type DocumentsTabProps = {
 export default function DocumentsTab({ projectId, documents: initialDocuments = [] }: DocumentsTabProps) {
   const [documents, setDocuments] = useState(initialDocuments)
   const [uploading, setUploading] = useState(false)
+  const [deleting, setDeleting] = useState<string | null>(null)
   const [isDragging, setIsDragging] = useState(false)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const { toast } = useToast()
@@ -45,13 +47,7 @@ export default function DocumentsTab({ projectId, documents: initialDocuments = 
     }
   }
 
-  const formatDate = (value: string) => {
-    try {
-      return new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(value))
-    } catch {
-      return value
-    }
-  }
+  const formatDate = (value: string) => formatDateUtil(value)
 
   const handleOpenFileDialog = useCallback(() => {
     if (uploading) return
@@ -60,6 +56,29 @@ export default function DocumentsTab({ projectId, documents: initialDocuments = 
 
   const uploadFile = useCallback(
     async (file: File) => {
+      // 允许的文件扩展名白名单
+      const allowedExtensions = [
+        // 文档
+        'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'txt', 'csv',
+        // 图片
+        'jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'svg', 'tiff',
+        // CAD/3D
+        'dwg', 'stp', 'step',
+        // 压缩包
+        'zip', 'rar', '7z'
+      ];
+
+      // 检查文件扩展名
+      const fileExt = file.name.split('.').pop()?.toLowerCase();
+      if (!fileExt || !allowedExtensions.includes(fileExt)) {
+        toast({
+          title: "File rejected",
+          description: `Unsupported file type: ${file.name}`,
+          variant: "destructive",
+        });
+        return;
+      }
+
       setUploading(true)
 
       const supabase = createClient()
@@ -191,6 +210,67 @@ export default function DocumentsTab({ projectId, documents: initialDocuments = 
     [uploadFile, uploading],
   )
 
+  const handleDelete = useCallback(
+    async (documentId: string, documentName: string) => {
+      if (!confirm(`确定要删除文档 "${documentName}" 吗？此操作无法撤销。`)) {
+        return
+      }
+
+      setDeleting(documentId)
+      const supabase = createClient()
+
+      try {
+        // 获取文档信息
+        const { data: fileData, error: fetchError } = await supabase
+          .from("files")
+          .select("path")
+          .eq("id", documentId)
+          .single()
+
+        if (fetchError || !fileData) {
+          throw new Error("Failed to fetch file information")
+        }
+
+        // 从存储桶删除文件
+        const { error: storageError } = await supabase.storage
+          .from("documents")
+          .remove([fileData.path])
+
+        if (storageError) {
+          throw storageError
+        }
+
+        // 从数据库删除记录
+        const { error: dbError } = await supabase
+          .from("files")
+          .delete()
+          .eq("id", documentId)
+
+        if (dbError) {
+          throw dbError
+        }
+
+        // 更新本地状态
+        setDocuments((prev) => prev.filter((doc) => doc.id !== documentId))
+
+        toast({
+          title: "删除成功",
+          description: `文档 "${documentName}" 已删除`,
+        })
+      } catch (error) {
+        console.error("Failed to delete document:", error)
+        toast({
+          title: "删除失败",
+          description: error instanceof Error ? error.message : "请重试",
+          variant: "destructive",
+        })
+      } finally {
+        setDeleting(null)
+      }
+    },
+    [toast],
+  )
+
   return (
     <div className="space-y-6">
       <input
@@ -265,7 +345,7 @@ export default function DocumentsTab({ projectId, documents: initialDocuments = 
                   <TableHead className="w-1/2">File Name</TableHead>
                   <TableHead>File Size</TableHead>
                   <TableHead>Date Uploaded</TableHead>
-                  <TableHead className="w-20 text-right">Actions</TableHead>
+                  <TableHead className="w-32 text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -275,37 +355,54 @@ export default function DocumentsTab({ projectId, documents: initialDocuments = 
                     <TableCell className="text-muted-foreground">{doc.size}</TableCell>
                     <TableCell className="text-muted-foreground">{formatDate(doc.uploadedAt)}</TableCell>
                     <TableCell className="text-right">
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="ghost"
-                        onClick={async () => {
-                          if (!doc.downloadUrl) {
-                            // Generate a new signed URL if the old one expired
-                            const supabase = createClient()
-                            const { data: fileRow } = await supabase
-                              .from("files")
-                              .select("path")
-                              .eq("id", doc.id)
-                              .single()
-                            
-                            if (fileRow) {
-                              const { data: signedUrlData } = await supabase.storage
-                                .from("documents")
-                                .createSignedUrl(fileRow.path, 3600)
+                      <div className="flex items-center justify-end gap-1">
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          onClick={async () => {
+                            if (!doc.downloadUrl) {
+                              // Generate a new signed URL if the old one expired
+                              const supabase = createClient()
+                              const { data: fileRow } = await supabase
+                                .from("files")
+                                .select("path")
+                                .eq("id", doc.id)
+                                .single()
                               
-                              if (signedUrlData?.signedUrl) {
-                                window.open(signedUrlData.signedUrl, "_blank")
+                              if (fileRow) {
+                                const { data: signedUrlData } = await supabase.storage
+                                  .from("documents")
+                                  .createSignedUrl(fileRow.path, 3600)
+                                
+                                if (signedUrlData?.signedUrl) {
+                                  window.open(signedUrlData.signedUrl, "_blank")
+                                }
                               }
+                            } else {
+                              window.open(doc.downloadUrl, "_blank")
                             }
-                          } else {
-                            window.open(doc.downloadUrl, "_blank")
-                          }
-                        }}
-                        aria-label={`Download ${doc.name}`}
-                      >
-                        <Download className="h-4 w-4" />
-                      </Button>
+                          }}
+                          aria-label={`Download ${doc.name}`}
+                        >
+                          <Download className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          onClick={() => handleDelete(doc.id, doc.name)}
+                          disabled={deleting === doc.id}
+                          aria-label={`Delete ${doc.name}`}
+                          className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                        >
+                          {deleting === doc.id ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <Trash2 className="h-4 w-4" />
+                          )}
+                        </Button>
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}

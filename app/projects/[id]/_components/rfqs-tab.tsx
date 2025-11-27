@@ -5,7 +5,7 @@ import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Badge } from '@/components/ui/badge'
-import { format } from 'date-fns'
+import { formatDate } from '@/lib/utils/date'
 import Link from 'next/link'
 
 type RFQ = {
@@ -35,42 +35,66 @@ export default function RFQsTab({ projectId }: { projectId: string }) {
       try {
         setLoading(true)
         
-        const { data, error } = await supabase
-          .from('rfq_records')
-          .select(`
-            *,
-            rfq_supplier_records!inner(
-              supplier:supplier_id(id, name),
-              status:send_status
-            )
-          `)
+        // 先获取RFQ记录
+        const { data: rfqData, error: rfqError } = await supabase
+          .from('rfqs')
+          .select('*')
           .eq('project_id', projectId)
           .order('created_at', { ascending: false })
 
-        if (error) throw error
+        if (rfqError) throw rfqError
 
-        // Transform the data to group suppliers by RFQ
-        const transformedData = data.map(rfq => ({
-          ...rfq,
-          supplier_count: rfq.rfq_supplier_records.length,
-          suppliers: rfq.rfq_supplier_records.map((record: any) => ({
-            id: record.supplier.id,
-            name: record.supplier.name,
-            status: record.status
-          }))
-        }))
+        if (!rfqData || rfqData.length === 0) {
+          setRfqs([])
+          setLoading(false)
+          return
+        }
 
-        setRfqs(transformedData)
-      } catch (err) {
+        // 获取每个RFQ的供应商信息
+        const rfqsWithSuppliers = await Promise.all(
+          rfqData.map(async (rfq) => {
+            const { data: supplierRecords, error: supplierError } = await supabase
+              .from('rfq_supplier_records')
+              .select(`
+                send_status,
+                suppliers:supplier_id(id, name)
+              `)
+              .eq('rfq_id', rfq.id)
+
+            if (supplierError) {
+              console.error('Error fetching suppliers for RFQ:', rfq.id, supplierError)
+              return {
+                ...rfq,
+                supplier_count: 0,
+                suppliers: []
+              }
+            }
+
+            const suppliers = (supplierRecords || []).map((record: any) => ({
+              id: record.suppliers?.id || '',
+              name: record.suppliers?.name || 'Unknown',
+              status: record.send_status || 'pending'
+            }))
+
+            return {
+              ...rfq,
+              supplier_count: suppliers.length,
+              suppliers
+            }
+          })
+        )
+
+        setRfqs(rfqsWithSuppliers)
+      } catch (err: any) {
         console.error('Error fetching RFQs:', err)
-        setError('Failed to load RFQs. Please try again.')
+        setError(err?.message || 'Failed to load RFQs. Please try again.')
       } finally {
         setLoading(false)
       }
     }
 
     fetchRFQs()
-  }, [projectId])
+  }, [projectId, supabase])
 
   const getStatusBadge = (status: string) => {
     switch (status?.toLowerCase()) {
@@ -152,8 +176,8 @@ export default function RFQsTab({ projectId }: { projectId: string }) {
                       {rfq.rfq_number}
                     </Link>
                   </TableCell>
-                  <TableCell>{format(new Date(rfq.issue_date), 'MMM dd, yyyy')}</TableCell>
-                  <TableCell>{format(new Date(rfq.response_deadline), 'MMM dd, yyyy')}</TableCell>
+                  <TableCell>{formatDate(rfq.issue_date)}</TableCell>
+                  <TableCell>{formatDate(rfq.response_deadline)}</TableCell>
                   <TableCell>{getStatusBadge(rfq.status)}</TableCell>
                   <TableCell>
                     <div className="flex flex-wrap gap-1 max-w-xs">

@@ -15,7 +15,7 @@ export async function POST(
 
     // 获取RFQ信息
     const { data: rfq, error: rfqError } = await supabase
-      .from('rfq_records')
+      .from('rfqs')
       .select(`
         *,
         rfq_items(*)

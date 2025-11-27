@@ -34,7 +34,7 @@ export async function GET(request: Request) {
     const status = searchParams.get('status');
 
     let query = supabase
-      .from('rfq_records')
+      .from('rfqs')
       .select(`
         *,
         projects:project_id (
@@ -145,7 +145,7 @@ export async function POST(request: Request) {
 
     // 生成RFQ编号
     const { data: lastRfq } = await supabase
-      .from('rfq_records')
+      .from('rfqs')
       .select('rfq_number')
       .order('created_at', { ascending: false })
       .limit(1)
@@ -241,7 +241,7 @@ export async function POST(request: Request) {
     };
 
     const { data: rfq, error: rfqError } = await supabase
-      .from('rfq_records')
+      .from('rfqs')
       .insert(rfqData)
       .select()
       .single();
@@ -424,7 +424,7 @@ export async function POST(request: Request) {
         if (failedEmails.length === 0) {
           // All emails sent successfully
           await supabase
-            .from('rfq_records')
+            .from('rfqs')
             .update({ 
               status: 'Sent',
               sent_at: new Date().toISOString()
@@ -433,7 +433,7 @@ export async function POST(request: Request) {
         } else if (failedEmails.length === results.length) {
           // All emails failed
           await supabase
-            .from('rfq_records')
+            .from('rfqs')
             .update({ 
               status: 'Draft',
               sent_at: null
@@ -444,7 +444,7 @@ export async function POST(request: Request) {
         } else {
           // Some emails failed, some succeeded
           await supabase
-            .from('rfq_records')
+            .from('rfqs')
             .update({ 
               status: 'Partially Sent',
               sent_at: new Date().toISOString()

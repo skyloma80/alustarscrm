@@ -4,105 +4,44 @@
 
 -- ==================== 更新存储桶配置 ====================
 
--- 更新documents存储桶，增加文件大小限制到100MB
-UPDATE storage.buckets 
-SET 
-    file_size_limit = 104857600, -- 100MB (100 * 1024 * 1024)
-    allowed_mime_types = ARRAY[
-        'application/pdf',
-        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        'application/vnd.ms-excel',
-        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        'application/msword',
-        'text/csv',
-        'text/plain',
-        'image/jpeg',
-        'image/jpg',
-        'image/png',
-        'image/gif',
-        'image/webp',
-        'image/bmp',
-        'image/tiff',
-        'application/zip',
-        'application/x-zip-compressed'
-    ]
-WHERE id = 'documents';
-
--- 如果存储桶不存在，则创建它
+-- 使用 INSERT...ON CONFLICT 确保存储桶存在并更新配置
+-- 增加文件大小限制到100MB，移除MIME类型限制（采用应用层黑名单控制）
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 VALUES (
     'documents', 
     'documents', 
     false, 
     104857600, -- 100MB limit
-    ARRAY[
-        'application/pdf',
-        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        'application/vnd.ms-excel',
-        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        'application/msword',
-        'text/csv',
-        'text/plain',
-        'image/jpeg',
-        'image/jpg',
-        'image/png',
-        'image/gif',
-        'image/webp',
-        'image/bmp',
-        'image/tiff',
-        'application/zip',
-        'application/x-zip-compressed'
-    ]
+    NULL -- 允许所有类型，在应用层通过黑名单控制
 )
 ON CONFLICT (id) DO UPDATE SET
-    file_size_limit = 104857600,
-    allowed_mime_types = ARRAY[
-        'application/pdf',
-        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        'application/vnd.ms-excel',
-        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        'application/msword',
-        'text/csv',
-        'text/plain',
-        'image/jpeg',
-        'image/jpg',
-        'image/png',
-        'image/gif',
-        'image/webp',
-        'image/bmp',
-        'image/tiff',
-        'application/zip',
-        'application/x-zip-compressed'
-    ];
+    file_size_limit = EXCLUDED.file_size_limit,
+    allowed_mime_types = EXCLUDED.allowed_mime_types;
 
 -- ==================== 验证更新 ====================
 
 DO $$
 DECLARE
-    bucket_info RECORD;
+    bucket_count INTEGER;
+    bucket_size BIGINT;
 BEGIN
-    -- 获取存储桶信息
-    SELECT * INTO bucket_info FROM storage.buckets WHERE id = 'documents';
+    -- 检查存储桶是否存在
+    SELECT COUNT(*), MAX(file_size_limit) 
+    INTO bucket_count, bucket_size
+    FROM storage.buckets 
+    WHERE id = 'documents';
     
-    IF bucket_info IS NOT NULL THEN
+    IF bucket_count > 0 THEN
         RAISE NOTICE '=== 存储桶配置更新完成 ===';
-        RAISE NOTICE '存储桶ID: %', bucket_info.id;
-        RAISE NOTICE '存储桶名称: %', bucket_info.name;
-        RAISE NOTICE '是否公开: %', bucket_info.public;
-        RAISE NOTICE '文件大小限制: % MB', (bucket_info.file_size_limit / 1024 / 1024);
-        RAISE NOTICE '允许的文件类型数量: %', array_length(bucket_info.allowed_mime_types, 1);
+        RAISE NOTICE '✅ documents 存储桶已配置';
+        RAISE NOTICE '文件大小限制: % MB', (bucket_size / 1024 / 1024);
+        RAISE NOTICE 'MIME类型限制: 无（采用应用层黑名单控制）';
         RAISE NOTICE '';
-        RAISE NOTICE '✅ 现在可以上传最大100MB的文件！';
-        RAISE NOTICE '';
-        RAISE NOTICE '支持的文件类型包括:';
-        RAISE NOTICE '- PDF文档';
-        RAISE NOTICE '- Excel文件 (.xlsx, .xls)';
-        RAISE NOTICE '- Word文档 (.docx, .doc)';
-        RAISE NOTICE '- CSV文件';
-        RAISE NOTICE '- 文本文件';
-        RAISE NOTICE '- 图片文件 (JPG, PNG, GIF, WebP, BMP, TIFF)';
-        RAISE NOTICE '- 压缩文件 (ZIP)';
+        RAISE NOTICE '文件类型控制策略:';
+        RAISE NOTICE '- 采用排除法（黑名单）- 在前端验证';
+        RAISE NOTICE '- 禁止: 可执行文件和脚本';
+        RAISE NOTICE '- 允许: 所有业务文档格式';
     ELSE
-        RAISE NOTICE '❌ 存储桶创建失败！';
+        RAISE WARNING '⚠️ 存储桶未找到，请检查配置';
     END IF;
 END $$;

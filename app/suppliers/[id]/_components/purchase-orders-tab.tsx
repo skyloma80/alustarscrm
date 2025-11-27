@@ -187,11 +187,11 @@ export default function PurchaseOrdersTab({ supplierId }: PurchaseOrdersTabProps
                         </Link>
                       </TableCell>
                       <TableCell>
-                        {format(new Date(po.order_date), 'yyyy-MM-dd')}
+                        {format(new Date(po.order_date), 'yyyy/MM/dd')}
                       </TableCell>
                       <TableCell>
                         {po.expected_delivery_date
-                          ? format(new Date(po.expected_delivery_date), 'yyyy-MM-dd')
+                          ? format(new Date(po.expected_delivery_date), 'yyyy/MM/dd')
                           : '-'}
                       </TableCell>
                       <TableCell className="text-right">

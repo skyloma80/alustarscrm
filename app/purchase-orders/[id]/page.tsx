@@ -184,7 +184,7 @@ export default function PurchaseOrderDetailPage() {
 
   const formatDate = (date: string | null) => {
     if (!date) return "-"
-    return format(new Date(date), "yyyy年MM月dd日")
+    return format(new Date(date), "yyyy/MM/dd")
   }
 
   if (loading) {

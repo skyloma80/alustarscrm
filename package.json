@@ -4,12 +4,13 @@
   "private": true,
   "scripts": {
     "build": "next build",
-    "dev": "next dev",
+    "dev": "next dev -H 0.0.0.0",
+    "dev:show-ip": "powershell -Command \"Write-Host '本机IP: ' -NoNewline; (Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -match '^192\\.168\\.' }).IPAddress; Write-Host '访问地址: http://'(Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -match '^192\\.168\\.' }).IPAddress':3000'\" && npm run dev",
     "dev:safe": "scripts\\start-dev.bat",
     "dev:safe:ps1": "powershell -ExecutionPolicy Bypass -File ./scripts/start-dev.ps1",
     "dev:full": "scripts\\start-dev-with-supabase.bat",
     "lint": "next lint",
-    "start": "next start",
+    "start": "next start -H 0.0.0.0",
     "db:reset": "scripts\\reset-db.bat",
     "db:reset:ps1": "powershell -ExecutionPolicy Bypass -File ./scripts/reset-db.ps1",
     "db:types": "supabase gen types typescript --local > lib/supabase/types.ts",
@@ -36,7 +37,10 @@
     "fix:all": "npm run fix:rls && npm run fix:storage && npm run fix:storage-limit",
     "test:e2e": "node tests/e2e/quotation-system.test.js",
     "test:e2e:headless": "set HEADLESS=true && node tests/e2e/quotation-system.test.js",
-    "seed:test": "scripts\\seed-test-data.bat"
+    "seed:test": "scripts\\seed-test-data.bat",
+    "schema:export": "node scripts/export-complete-schema.js",
+    "schema:check": "node scripts/check-schema-freshness.js",
+    "schema:show": "node scripts/show-table-structure.js"
   },
   "dependencies": {
     "@ai-sdk/openai": "latest",

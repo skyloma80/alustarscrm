@@ -168,12 +168,31 @@ function NewRFQPageContent() {
     const files = event.target.files;
     if (!files || files.length === 0 || !selectedProjectId) return;
 
+    // 允许的文件扩展名白名单
+    const allowedExtensions = [
+      // 文档
+      'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'txt', 'csv',
+      // 图片
+      'jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'svg', 'tiff',
+      // CAD/3D
+      'dwg', 'stp', 'step',
+      // 压缩包
+      'zip', 'rar', '7z'
+    ];
+
     setUploading(true);
     const supabase = createClient();
 
     try {
+      const rejectedFiles: string[] = [];
       const uploadPromises = Array.from(files).map(async (file) => {
-        const fileExt = file.name.split('.').pop();
+        // 检查文件扩展名
+        const fileExt = file.name.split('.').pop()?.toLowerCase();
+        if (!fileExt || !allowedExtensions.includes(fileExt)) {
+          rejectedFiles.push(file.name);
+          return null;
+        }
+
         const fileName = `${Math.random().toString(36).substring(2)}-${Date.now()}.${fileExt}`;
         const filePath = `rfq_attachments/${selectedProjectId}/${fileName}`;
 
@@ -202,13 +221,26 @@ function NewRFQPageContent() {
         };
       });
 
-      const uploadedFiles = await Promise.all(uploadPromises);
+      const results = await Promise.all(uploadPromises);
+      const uploadedFiles = results.filter((file): file is NonNullable<typeof file> => file !== null);
       setUploadedFiles(prev => [...prev, ...uploadedFiles]);
       
-      toast({
-        title: '文件上传成功',
-        description: `已上传 ${uploadedFiles.length} 个文件`,
-      });
+      // 显示上传结果
+      if (uploadedFiles.length > 0) {
+        toast({
+          title: '文件上传成功',
+          description: `已上传 ${uploadedFiles.length} 个文件`,
+        });
+      }
+      
+      // 如果有被拒绝的文件，显示警告
+      if (rejectedFiles.length > 0) {
+        toast({
+          title: '部分文件被拒绝',
+          description: `不支持的文件类型: ${rejectedFiles.join(', ')}`,
+          variant: 'destructive',
+        });
+      }
     } catch (error) {
       console.error('上传文件时出错:', error);
       toast({

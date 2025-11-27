@@ -64,7 +64,7 @@ export async function POST(
 
     if (hasReplies) {
       await supabase
-        .from('rfq_records')
+        .from('rfqs')
         .update({ status: 'Responded' })
         .eq('id', rfqId)
         .eq('status', 'Sent'); // Only update if currently 'Sent'
@@ -91,7 +91,7 @@ export async function GET(
 
     // Get RFQ with supplier records and quotations
     const { data: rfq, error: rfqError } = await supabase
-      .from('rfq_records')
+      .from('rfqs')
       .select(`
         *,
         projects (
@@ -198,7 +198,7 @@ export async function DELETE(
     // Update RFQ status if no quotations remain
     if (!remainingQuotations || remainingQuotations.length === 0) {
       await supabase
-        .from('rfq_records')
+        .from('rfqs')
         .update({ status: 'Sent' })
         .eq('id', rfqId)
         .eq('status', 'Responded');
