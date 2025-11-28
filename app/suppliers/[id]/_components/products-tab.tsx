@@ -21,7 +21,8 @@ type Product = {
   sku: string
   name: string
   description: string | null
-  price: number | null
+  price_with_tax: number | null
+  price_without_tax: number | null
   currency: string | null
   status: string | null
 }
@@ -118,7 +119,7 @@ export default function ProductsTab({ supplierId, products: initialProducts }: P
                       {product.description || "—"}
                     </TableCell>
                     <TableCell className="px-6 py-4">
-                      {formatPrice(product.price, product.currency)}
+                      {formatPrice(product.price_with_tax, product.currency)}
                     </TableCell>
                     <TableCell className="px-6 py-4">
                       <span

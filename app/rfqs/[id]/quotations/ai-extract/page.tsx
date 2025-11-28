@@ -31,7 +31,7 @@ export default function AIExtractQuotationPage() {
       if (!res.ok) return;
       
       const data = await res.json();
-      const supplierRecord = (data as any).rfq_supplier_records?.find(
+      const supplierRecord = (data as any).rfq_suppliers?.find(
         (r: any) => r.supplier_id === supplierId
       );
       setSupplierName(supplierRecord?.suppliers?.name || '未知供应商');

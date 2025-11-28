@@ -27,7 +27,7 @@ export async function POST(
           name,
           customer_id
         ),
-        rfq_supplier_records (
+        rfq_suppliers (
           *,
           suppliers (
             id,
@@ -66,7 +66,7 @@ export async function POST(
         );
       }
 
-      const supplierRecord = rfq.rfq_supplier_records?.find(
+      const supplierRecord = rfq.rfq_suppliers?.find(
         (r: any) => r.supplier_id === singleSupplierId
       );
 
@@ -118,7 +118,7 @@ export async function POST(
     
     for (const [supplierId, products] of supplierProductsMap.entries()) {
       // 查找供应商信息
-      const supplierRecord = rfq.rfq_supplier_records?.find(
+      const supplierRecord = rfq.rfq_suppliers?.find(
         (r: any) => r.supplier_id === supplierId
       );
       

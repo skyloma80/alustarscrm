@@ -86,8 +86,8 @@ export default function RFQComparisonPage() {
         setSelectedRfq(data.rfq_number);
         
         // Filter suppliers with quotations
-        const recordsWithQuotations = (data.rfq_supplier_records || []).filter(
-          (record: RFQSupplierRecordWithDetails) => record.quotation && record.reply_status === 'Replied'
+        const recordsWithQuotations = (data.rfq_suppliers || []).filter(
+          (record: RFQSupplierRecordWithDetails) => record.quotation && record.reply_status === 'replied'
         );
         
         // 只允许多家供应商报价的情况访问比价页面

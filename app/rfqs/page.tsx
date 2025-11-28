@@ -172,7 +172,7 @@ export default function RFQsPage() {
                           </TableCell>
                           <TableCell>
                             <Badge variant="outline">
-                              {(rfq as any).rfq_supplier_records?.length || 0} suppliers
+                              {(rfq as any).rfq_suppliers?.length || 0} suppliers
                             </Badge>
                           </TableCell>
                           <TableCell>

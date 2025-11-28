@@ -18,7 +18,7 @@ export async function POST(
     if (!recordId && supplier_id) {
       // Find the supplier record by supplier_id
       const { data: record } = await supabase
-        .from('rfq_supplier_records')
+        .from('rfq_suppliers')
         .select('id')
         .eq('rfq_id', rfqId)
         .eq('supplier_id', supplier_id)
@@ -36,10 +36,10 @@ export async function POST(
 
     // Update the supplier record with the quotation
     const { data, error } = await supabase
-      .from('rfq_supplier_records')
+      .from('rfq_suppliers')
       .update({
         quotation,
-        reply_status: 'Replied',
+        reply_status: 'replied',
         replied_at: new Date().toISOString(),
       })
       .eq('id', recordId)
@@ -54,12 +54,12 @@ export async function POST(
 
     // Update RFQ status to 'Responded' if at least one supplier has replied
     const { data: rfqSuppliers } = await supabase
-      .from('rfq_supplier_records')
+      .from('rfq_suppliers')
       .select('reply_status')
       .eq('rfq_id', rfqId);
 
     const hasReplies = rfqSuppliers?.some(
-      (record) => record.reply_status === 'Replied'
+      (record) => record.reply_status === 'replied'
     );
 
     if (hasReplies) {
@@ -98,7 +98,7 @@ export async function GET(
           name,
           customer_name
         ),
-        rfq_supplier_records (
+        rfq_suppliers (
           *,
           suppliers (
             id,
@@ -123,8 +123,8 @@ export async function GET(
     }
 
     // Filter supplier records to only those with quotations
-    const suppliersWithQuotations = rfq.rfq_supplier_records?.filter(
-      (record: any) => record.quotation && record.reply_status === 'Replied'
+    const suppliersWithQuotations = rfq.rfq_suppliers?.filter(
+      (record: any) => record.quotation && record.reply_status === 'replied'
     ) || [];
 
     return NextResponse.json({
@@ -174,10 +174,10 @@ export async function DELETE(
 
     // Clear the quotation
     const { error } = await supabase
-      .from('rfq_supplier_records')
+      .from('rfq_suppliers')
       .update({
         quotation: null,
-        reply_status: 'NoReply',
+        reply_status: 'pending',
         replied_at: null,
       })
       .eq('id', supplier_record_id)
@@ -190,10 +190,10 @@ export async function DELETE(
 
     // Check if any quotations remain
     const { data: remainingQuotations } = await supabase
-      .from('rfq_supplier_records')
+      .from('rfq_suppliers')
       .select('reply_status')
       .eq('rfq_id', rfqId)
-      .eq('reply_status', 'Replied');
+      .eq('reply_status', 'replied');
 
     // Update RFQ status if no quotations remain
     if (!remainingQuotations || remainingQuotations.length === 0) {

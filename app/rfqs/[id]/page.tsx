@@ -69,15 +69,17 @@ const supplierStatusLabels: Record<string, string> = {
 };
 
 const replyStatusColors: Record<string, string> = {
-  'NoReply': 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200',
-  'Replied': 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200',
-  'Declined': 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200',
+  'pending': 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200',
+  'replied': 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200',
+  'declined': 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200',
+  'expired': 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200',
 };
 
 const replyStatusLabels: Record<string, string> = {
-  'NoReply': '无回复',
-  'Replied': '已回复',
-  'Declined': '已拒绝',
+  'pending': '等待回复',
+  'replied': '已回复',
+  'declined': '已拒绝',
+  'expired': '已过期',
 };
 
 export default function RFQDetailPage() {
@@ -223,13 +225,13 @@ export default function RFQDetailPage() {
     }
   };
 
-  const hasQuotations = (rfq as any)?.rfq_supplier_records?.some(
-    (record: RFQSupplierRecord) => record.quotation && record.reply_status === 'Replied'
+  const hasQuotations = (rfq as any)?.rfq_suppliers?.some(
+    (record: RFQSupplierRecord) => record.quotation && record.reply_status === 'replied'
   );
 
   // 计算已回复的供应商数量
-  const repliedSuppliersCount = (rfq as any)?.rfq_supplier_records?.filter(
-    (record: RFQSupplierRecord) => record.quotation && record.reply_status === 'Replied'
+  const repliedSuppliersCount = (rfq as any)?.rfq_suppliers?.filter(
+    (record: RFQSupplierRecord) => record.quotation && record.reply_status === 'replied'
   ).length || 0;
 
   if (loading) {
@@ -426,11 +428,11 @@ export default function RFQDetailPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Building2 className="h-5 w-5" />
-              Suppliers ({(rfq as any).rfq_supplier_records?.length || 0})
+              Suppliers ({(rfq as any).rfq_suppliers?.length || 0})
             </CardTitle>
           </CardHeader>
           <CardContent>
-            {(rfq as any).rfq_supplier_records && (rfq as any).rfq_supplier_records.length > 0 ? (
+            {(rfq as any).rfq_suppliers && (rfq as any).rfq_suppliers.length > 0 ? (
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -444,7 +446,7 @@ export default function RFQDetailPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {(rfq as any).rfq_supplier_records.map((record: RFQSupplierRecord & { suppliers: any }) => (
+                  {(rfq as any).rfq_suppliers.map((record: RFQSupplierRecord & { suppliers: any }) => (
                     <TableRow key={record.id}>
                       <TableCell>
                         <div className="flex flex-col">

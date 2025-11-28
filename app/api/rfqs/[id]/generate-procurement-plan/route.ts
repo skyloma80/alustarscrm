@@ -26,7 +26,7 @@ export async function POST(
           id,
           name
         ),
-        rfq_supplier_records (
+        rfq_suppliers (
           *,
           suppliers (
             id,
@@ -141,7 +141,7 @@ export async function POST(
         );
       }
 
-      const supplierRecord = rfq.rfq_supplier_records?.find(
+      const supplierRecord = rfq.rfq_suppliers?.find(
         (r: any) => r.supplier_id === singleSupplierId
       );
 
@@ -219,15 +219,15 @@ export async function POST(
         );
 
         const supplierId = recommendation.best_supplier_id;
-        const supplierRecord = rfq.rfq_supplier_records?.find(
+        const supplierRecord = rfq.rfq_suppliers?.find(
           (r: any) => r.supplier_id === supplierId
         );
 
         if (!supplierRecord) continue;
 
         // 收集所有供应商的报价（用于比价记录）
-        const allQuotations = rfq.rfq_supplier_records
-          .filter((r: any) => r.quotation && r.reply_status === 'Replied')
+        const allQuotations = rfq.rfq_suppliers
+          .filter((r: any) => r.quotation && r.reply_status === 'replied')
           .map((r: any) => {
             const quotedItem = r.quotation.items?.find(
               (item: any) => item.product_name === recommendation.item_name

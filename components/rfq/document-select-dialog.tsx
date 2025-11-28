@@ -16,6 +16,7 @@ import {
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 import { createClient } from '@/lib/supabase/client';
+import { sanitizeFileName } from '@/lib/supabase/storage';
 import { useToast } from '@/components/ui/use-toast';
 
 export interface ProjectDocument {
@@ -91,7 +92,8 @@ export function DocumentSelectDialog({
 
     try {
       const file = files[0];
-      const filePath = `projects/${projectId}/${Date.now()}-${file.name}`;
+      const sanitizedName = sanitizeFileName(file.name);
+      const filePath = `projects/${projectId}/${Date.now()}-${sanitizedName}`;
       
       // Upload file to storage
       const { error: uploadError } = await supabase.storage

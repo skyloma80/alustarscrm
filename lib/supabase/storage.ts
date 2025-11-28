@@ -1,6 +1,36 @@
 import { createClient } from "@/lib/supabase/client"
 
 /**
+ * 清理文件名，确保只包含 URL 安全字符
+ * - 移除或替换特殊字符、中文字符
+ * - 保留文件扩展名
+ * @param fileName 原始文件名
+ * @returns 清理后的文件名
+ */
+export function sanitizeFileName(fileName: string): string {
+  // 分离文件名和扩展名
+  const lastDotIndex = fileName.lastIndexOf('.')
+  const name = lastDotIndex !== -1 ? fileName.substring(0, lastDotIndex) : fileName
+  const ext = lastDotIndex !== -1 ? fileName.substring(lastDotIndex) : ''
+  
+  // 清理文件名：
+  // 1. 移除或替换非 ASCII 字符（包括中文）
+  // 2. 只保留字母、数字、下划线、连字符
+  // 3. 将空格替换为下划线
+  const sanitized = name
+    .normalize('NFD') // 分解组合字符
+    .replace(/[\u0300-\u036f]/g, '') // 移除音调符号
+    .replace(/[^a-zA-Z0-9_-]/g, '_') // 替换非法字符为下划线
+    .replace(/_+/g, '_') // 合并多个下划线
+    .replace(/^_+|_+$/g, '') // 移除首尾下划线
+  
+  // 如果清理后为空，使用时间戳
+  const finalName = sanitized || `file_${Date.now()}`
+  
+  return finalName + ext
+}
+
+/**
  * 上传文件到 Supabase Storage
  * @param bucket 存储桶名称
  * @param path 文件路径（包含文件名）
@@ -84,7 +114,8 @@ export async function uploadAvatar(
   userId: string,
   file: File
 ): Promise<{ url: string | null; error: Error | null }> {
-  const fileExt = file.name.split(".").pop()
+  const sanitizedName = sanitizeFileName(file.name)
+  const fileExt = sanitizedName.split(".").pop()
   const fileName = `${userId}-${Date.now()}.${fileExt}`
   const filePath = `avatars/${fileName}`
 
@@ -101,8 +132,8 @@ export async function uploadDocument(
   clientId: string | null,
   file: File
 ): Promise<{ url: string | null; error: Error | null }> {
-  const fileExt = file.name.split(".").pop()
-  const fileName = `${Date.now()}-${file.name}`
+  const sanitizedName = sanitizeFileName(file.name)
+  const fileName = `${Date.now()}-${sanitizedName}`
   const filePath = clientId ? `documents/${clientId}/${fileName}` : `documents/${fileName}`
 
   return await uploadFile("documents", filePath, file)
@@ -119,7 +150,8 @@ export async function uploadProductImage(
   file: File
 ): Promise<{ url: string | null; path: string | null; error: Error | null }> {
   const supabase = createClient()
-  const fileExt = file.name.split(".").pop()
+  const sanitizedName = sanitizeFileName(file.name)
+  const fileExt = sanitizedName.split(".").pop()
   const fileName = `${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`
   const filePath = `products/${productId}/${fileName}`
 
@@ -155,8 +187,8 @@ export async function uploadProductAttachment(
   file: File
 ): Promise<{ url: string | null; path: string | null; error: Error | null }> {
   const supabase = createClient()
-  const fileExt = file.name.split(".").pop()
-  const fileName = `${Date.now()}-${file.name}`
+  const sanitizedName = sanitizeFileName(file.name)
+  const fileName = `${Date.now()}-${sanitizedName}`
   const filePath = `products/${productId}/attachments/${fileName}`
 
   try {

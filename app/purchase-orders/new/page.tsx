@@ -127,16 +127,131 @@ function NewPurchaseOrderContent() {
   }
 
   // Handle product selection from dialog
-  const handleSelectProducts = (selectedProducts: ProductSelectItem[]) => {
-    const newItems: ProductItem[] = selectedProducts.map(product => ({
-      id: Date.now().toString() + Math.random().toString(36).substring(2, 9),
-      product_name: product.product_name,
-      sku: product.sku,
-      quantity: product.quantity || 1,
-      unit_cost: product.price || 0,
-      total: (product.quantity || 1) * (product.price || 0),
-    }))
-    setItems([...items, ...newItems])
+  const handleSelectProducts = async (selectedProducts: ProductSelectItem[]) => {
+    console.log('🔍 开始处理产品选择:', selectedProducts);
+    console.log('📦 已选供应商:', selectedSupplier);
+    
+    // 如果已选择供应商，尝试从RFQ报价中获取价格
+    let quotationPrices: Record<string, number> = {};
+    let findPriceFunc: ((sku: string, productName: string) => { price: number, source: string } | null) | null = null;
+    
+    if (selectedSupplier?.id) {
+      try {
+        console.log('🔎 查询供应商报价, supplier_id:', selectedSupplier.id);
+        
+        // 查询该供应商的最新报价
+        const { data: quotations, error } = await supabase
+          .from('rfq_suppliers')
+          .select('quotation, replied_at')
+          .eq('supplier_id', selectedSupplier.id)
+          .eq('reply_status', 'replied')
+          .not('quotation', 'is', null)
+          .order('replied_at', { ascending: false })
+          .limit(10);
+        
+        console.log('📋 查询结果:', { quotations, error });
+        
+        if (quotations && quotations.length > 0) {
+          console.log(`✅ 找到 ${quotations.length} 条报价记录`);
+          
+          // 从所有报价中提取产品价格（按SKU匹配）
+          const priceMap: Record<string, { price: number, source: string }> = {};
+          
+          for (const record of quotations) {
+            const quotation = record.quotation as any;
+            console.log('📄 处理报价记录:', quotation);
+            
+            if (quotation?.items && Array.isArray(quotation.items)) {
+              console.log(`  包含 ${quotation.items.length} 个产品`);
+              
+              for (const item of quotation.items) {
+                const sku = item.sku || item.product_sku;
+                const unitPrice = item.unit_price;
+                
+                console.log('  📦 产品:', { sku, product_name: item.product_name, unit_price: unitPrice });
+                
+                // 只保存有SKU和单价的产品
+                if (sku && unitPrice) {
+                  priceMap[sku] = { price: unitPrice, source: `SKU:${sku}` };
+                  console.log(`    ✅ 保存价格: SKU=${sku}, 单价=${unitPrice}`);
+                } else if (!sku) {
+                  console.log(`    ⚠️ 跳过：缺少SKU`);
+                }
+              }
+            }
+          }
+          
+          // 构建SKU精确匹配查询函数
+          findPriceFunc = (sku: string, productName: string) => {
+            if (sku && priceMap[sku]) {
+              console.log(`  🎯 SKU匹配成功: ${sku} = ${priceMap[sku].price}`);
+              return priceMap[sku];
+            }
+            console.log(`  ❌ 未找到SKU报价: ${sku}`);
+            return null;
+          };
+          
+          console.log('💰 汇总的报价数据:', Object.keys(priceMap).length, '条SKU');
+        } else {
+          console.log('⚠️ 未找到该供应商的报价记录');
+        }
+      } catch (error) {
+        console.error('❌ 查询报价出错:', error);
+      }
+    } else {
+      console.log('⚠️ 未选择供应商，跳过报价查询');
+    }
+    
+    let quotedCount = 0;
+    
+    const newItems: ProductItem[] = selectedProducts.map(product => {
+      // 优先使用RFQ报价，其次使用产品表价格
+      let quotationPrice = 0;
+      let priceSource = '';
+      let usedQuotation = false;
+      
+      if (findPriceFunc) {
+        const result = findPriceFunc(product.sku, product.product_name);
+        if (result) {
+          quotationPrice = result.price;
+          priceSource = result.source;
+          usedQuotation = true;
+          quotedCount++;
+        }
+      }
+      
+      const defaultPrice = (product as any).price_without_tax || (product as any).price_with_tax || 0;
+      const unit_cost = quotationPrice || defaultPrice;
+      
+      console.log(`💵 产品 ${product.product_name} (${product.sku}):`, {
+        quotationPrice,
+        priceSource,
+        defaultPrice,
+        unit_cost,
+        usedQuotation
+      });
+      
+      return {
+        id: Date.now().toString() + Math.random().toString(36).substring(2, 9),
+        product_name: product.product_name,
+        sku: product.sku,
+        quantity: product.quantity || 1,
+        unit_cost: unit_cost,
+        total: (product.quantity || 1) * unit_cost,
+      };
+    });
+    
+    console.log('📦 最终产品列表:', newItems);
+    setItems([...items, ...newItems]);
+    
+    // 如果有从报价获取的价格，显示提示
+    if (quotedCount > 0) {
+      console.log(`✅ 成功应用 ${quotedCount} 个产品的报价`);
+      toast({
+        title: "已应用供应商报价",
+        description: `${quotedCount} 个产品使用了该供应商在RFQ中的最新报价`,
+      });
+    }
   }
 
   // 删除产品
@@ -380,11 +495,11 @@ function NewPurchaseOrderContent() {
             <CardContent className="p-6 md:p-8 space-y-8">
               {/* PO Details */}
               <section>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                  {/* Project Selection */}
+                <div className="space-y-6">
+                  {/* Project Selection - 单独一行 */}
                   <div className="flex flex-col">
                     <Label className="text-sm font-medium pb-2 text-foreground">
-                      项目
+                      项目 {urlProjectId && <span className="text-xs text-blue-600 dark:text-blue-400">(已自动加载)</span>}
                     </Label>
                     <Button
                       type="button"
@@ -396,52 +511,49 @@ function NewPurchaseOrderContent() {
                       <FolderKanban className="mr-2 h-4 w-4" />
                       {selectedProject ? selectedProject.name : "选择项目（可选）"}
                     </Button>
-                    {urlProjectId && selectedProject && (
-                      <p className="text-xs text-blue-600 dark:text-blue-400 mt-2 flex items-center gap-1">
-                        <span className="inline-block w-1.5 h-1.5 bg-blue-600 dark:bg-blue-400 rounded-full"></span>
-                        项目信息已从链接自动加载
-                      </p>
-                    )}
                   </div>
 
-                  {/* PO Number */}
-                  <div className="flex flex-col">
-                    <Label className="text-sm font-medium pb-2 text-foreground">
-                      PO 编号
-                    </Label>
-                    <Input
-                      type="text"
-                      value={poNumber}
-                      readOnly
-                      className="bg-muted/50"
-                    />
-                  </div>
+                  {/* PO Number, Order Date, Expected Delivery Date - 同一行 */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    {/* PO Number */}
+                    <div className="flex flex-col">
+                      <Label className="text-sm font-medium pb-2 text-foreground">
+                        PO 编号
+                      </Label>
+                      <Input
+                        type="text"
+                        value={poNumber}
+                        readOnly
+                        className="bg-muted/50"
+                      />
+                    </div>
 
-                  {/* Order Date */}
-                  <div className="flex flex-col">
-                    <Label className="text-sm font-medium pb-2 text-foreground">
-                      订单日期
-                    </Label>
-                    <Input
-                      type="date"
-                      value={orderDate}
-                      onChange={(e) => setOrderDate(e.target.value)}
-                      disabled={loading}
-                    />
-                  </div>
+                    {/* Order Date */}
+                    <div className="flex flex-col">
+                      <Label className="text-sm font-medium pb-2 text-foreground">
+                        订单日期
+                      </Label>
+                      <Input
+                        type="date"
+                        value={orderDate}
+                        onChange={(e) => setOrderDate(e.target.value)}
+                        disabled={loading}
+                      />
+                    </div>
 
-                  {/* Expected Delivery Date */}
-                  <div className="flex flex-col">
-                    <Label className="text-sm font-medium pb-2 text-foreground">
-                      预计交货日期
-                    </Label>
-                    <Input
-                      type="date"
-                      value={expectedDeliveryDate}
-                      onChange={(e) => setExpectedDeliveryDate(e.target.value)}
-                      min={orderDate}
-                      disabled={loading}
-                    />
+                    {/* Expected Delivery Date */}
+                    <div className="flex flex-col">
+                      <Label className="text-sm font-medium pb-2 text-foreground">
+                        预计交货日期
+                      </Label>
+                      <Input
+                        type="date"
+                        value={expectedDeliveryDate}
+                        onChange={(e) => setExpectedDeliveryDate(e.target.value)}
+                        min={orderDate}
+                        disabled={loading}
+                      />
+                    </div>
                   </div>
                 </div>
               </section>

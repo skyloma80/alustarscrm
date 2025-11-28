@@ -35,8 +35,8 @@ interface Product {
   name_cn?: string;
   description?: string;
   unit: string;
-  price?: number;
-  cost?: number;
+  price_with_tax?: number;
+  price_without_tax?: number;
   moq?: number;
   currency?: string;
   status: string;
@@ -296,7 +296,7 @@ export default function ProductsTab({ projectId }: ProductsTabProps) {
                       </TableCell>
                       <TableCell>{product.unit}</TableCell>
                       <TableCell>{product.moq || '-'}</TableCell>
-                      <TableCell>{formatPrice(product.price, product.currency)}</TableCell>
+                      <TableCell>{formatPrice(product.price_with_tax, product.currency)}</TableCell>
                       <TableCell>
                         <Badge 
                           variant={product.status === 'Active' ? 'default' : 'secondary'}
@@ -358,7 +358,7 @@ export default function ProductsTab({ projectId }: ProductsTabProps) {
               <div>
                 <p className="text-sm text-slate-500">With Price</p>
                 <p className="text-2xl font-bold text-blue-600">
-                  {products.filter(p => p.price).length}
+                  {products.filter(p => p.price_with_tax || p.price_without_tax).length}
                 </p>
               </div>
               <div>

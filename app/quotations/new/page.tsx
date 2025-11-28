@@ -308,8 +308,9 @@ function NewQuotationContent() {
       product_name: product.product_name,
       sku: product.sku,
       quantity: product.quantity || 1,
-      unit_price: product.price || 0,
-      total: (product.quantity || 1) * (product.price || 0),
+      // 销售报价使用含税价格，如果没有则使用不含税价格
+      unit_price: (product as any).price_with_tax || (product as any).price_without_tax || 0,
+      total: (product.quantity || 1) * ((product as any).price_with_tax || (product as any).price_without_tax || 0),
     }))
     setItems([...items, ...newItems])
   }
@@ -950,7 +951,7 @@ function NewQuotationContent() {
           part_number: product.part_number || '',
           quantity: product.moq || 1,
           unit: product.unit || 'pcs',
-          price: product.price || 0,
+          price: (product as any).price_with_tax || (product as any).price_without_tax || 0,
         })}
       />
 

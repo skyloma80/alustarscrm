@@ -67,7 +67,7 @@ export interface RFQRecord {
   issue_date: string;
   response_deadline?: string;
   required_by_date?: string;
-  sent_by: string;
+  created_by: string;
   sent_at?: string;
   items: RFQItem[];
   documents?: any;
@@ -89,15 +89,15 @@ export interface RFQSupplierRecord {
   id: string;
   rfq_id: string;
   supplier_id: string;
-  supplier_name?: string;
-  send_status: 'Pending' | 'Sent' | 'Failed';
+  quotation?: SupplierQuotation | null;
+  send_status: 'pending' | 'sent' | 'failed' | 'bounced';
   send_error?: string;
   sent_at?: string;
-  reply_status: 'NoReply' | 'Replied' | 'Declined';
+  reply_status: 'pending' | 'replied' | 'declined' | 'expired';
   replied_at?: string;
   reply_content?: string;
   reply_attachments?: any;
-  quotation?: any;
+  quotation_source?: string;
   notes?: string;
   created_at: string;
   updated_at: string;

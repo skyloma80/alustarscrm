@@ -654,15 +654,22 @@ export default function EditProductPage() {
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <Label htmlFor="hs_code">HS Code</Label>
-                    <a
-                      href={`https://www.hsbianma.com/search?keyword=${encodeURIComponent(formData.name || '')}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-xs text-primary hover:text-primary/80 transition-colors flex items-center gap-1"
-                    >
-                      <ExternalLink className="h-3 w-3" />
-                      查询海关编码
-                    </a>
+                    {(formData.name_cn || formData.name) ? (
+                      <a
+                        href={`https://www.hsbianma.com/search?keywords=${encodeURIComponent(formData.name_cn || formData.name)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-xs text-primary hover:text-primary/80 transition-colors flex items-center gap-1"
+                        title={`查询: ${formData.name_cn || formData.name}`}
+                      >
+                        <ExternalLink className="h-3 w-3" />
+                        查询海关编码
+                      </a>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">
+                        请先填写产品名称
+                      </span>
+                    )}
                   </div>
                   <Input
                     id="hs_code"

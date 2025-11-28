@@ -114,8 +114,8 @@ export default function EditQuotationPage() {
       product_name: product.product_name,
       sku: product.sku,
       quantity: product.quantity || 1,
-      unit_price: product.price || 0,
-      total: (product.quantity || 1) * (product.price || 0),
+      unit_price: (product as any).price_with_tax || (product as any).price_without_tax || 0,
+      total: (product.quantity || 1) * ((product as any).price_with_tax || (product as any).price_without_tax || 0),
     }))
     setItems([...items, ...newItems])
   }
@@ -470,7 +470,7 @@ export default function EditQuotationPage() {
           sku: product.sku,
           quantity: product.moq || 1,
           unit: product.unit || 'pcs',
-          price: product.price || 0,
+          price: (product as any).price_with_tax || (product as any).price_without_tax || 0,
         })}
       />
 

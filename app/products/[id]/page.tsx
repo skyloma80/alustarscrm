@@ -274,11 +274,11 @@ export default async function ProductDetailPage({
                       {product.hs_code || "—"}
                     </span>
                     <a
-                      href={`https://www.hsbianma.com/search?keyword=${encodeURIComponent(product.name)}`}
+                      href={`https://www.hsbianma.com/search?keywords=${encodeURIComponent(product.name_cn || product.name)}`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-primary hover:text-primary/80 transition-colors"
-                      title="在海关编码网查询"
+                      title={`查询: ${product.name_cn || product.name}`}
                     >
                       <ExternalLink className="h-4 w-4" />
                     </a>

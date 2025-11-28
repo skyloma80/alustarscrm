@@ -5,7 +5,7 @@
 -- 执行顺序：最先执行（文件名以00开头）
 
 -- 删除可能存在的旧用户（避免ID冲突）
-DELETE FROM auth.users WHERE email IN ('admin@wedomarex.com', 'test@wedomarex.com');
+DELETE FROM auth.users WHERE email IN ('admin@alustars.com', 'test@alustars.com');
 
 -- 创建admin账号
 INSERT INTO auth.users (
@@ -29,7 +29,7 @@ INSERT INTO auth.users (
     'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
     'authenticated',
     'authenticated',
-    'admin@wedomarex.com',
+    'admin@alustars.com',
     crypt('admin123456', gen_salt('bf')),
     NOW(),
     '{"provider":"email","providers":["email"]}',
@@ -64,7 +64,7 @@ INSERT INTO auth.users (
     'b1ffcd99-9c0b-4ef8-bb6d-6bb9bd380a22',
     'authenticated',
     'authenticated',
-    'test@wedomarex.com',
+    'test@alustars.com',
     crypt('test123456', gen_salt('bf')),
     NOW(),
     '{"provider":"email","providers":["email"]}',
@@ -80,21 +80,20 @@ INSERT INTO auth.users (
 DO $$
 BEGIN
     RAISE NOTICE '✅ Admin账号已创建';
-    RAISE NOTICE '   邮箱: admin@wedomarex.com';
+    RAISE NOTICE '   邮箱: admin@alustars.com';
     RAISE NOTICE '   密码: admin123456';
     RAISE NOTICE '';
     RAISE NOTICE '✅ 测试用户已创建';
-    RAISE NOTICE '   邮箱: test@wedomarex.com';
+    RAISE NOTICE '   邮箱: test@alustars.com';
     RAISE NOTICE '   密码: test123456';
 END $$;
 
 -- 显示创建的用户
-SELECT 
+SELECT
     email,
     raw_user_meta_data->>'name' as name,
     raw_user_meta_data->>'role' as role,
     email_confirmed_at,
     created_at
 FROM auth.users
-WHERE email IN ('admin@wedomarex.com', 'test@wedomarex.com')
-ORDER BY created_at DESC;
+WHERE email IN ('admin@alustars.com', 'test@alustars.com');

@@ -36,6 +36,17 @@ import { DocumentSelectDialog } from '@/components/rfq/document-select-dialog';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 
+// 定义附件类型
+interface AttachmentFile {
+  id: string;
+  name: string;
+  path: string;
+  size: number;
+  type: string;
+  url?: string;
+  content?: ArrayBuffer;
+}
+
 function NewRFQPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -50,11 +61,14 @@ function NewRFQPageContent() {
   
   // Form state
   const [formData, setFormData] = useState({
+    description: '',
     issue_date: new Date().toISOString().split('T')[0],
     response_deadline: '',
     required_by_date: '',
+    expected_delivery_date: '',
     currency: 'USD',
     incoterm: 'FOB',
+    payment_terms: '',
     port_of_loading: '',
     port_of_destination: '',
     special_instructions: '',
@@ -325,18 +339,6 @@ function NewRFQPageContent() {
     loadProjectDocuments();
   }, [selectedProjectId]);
 
-
-  // 定义附件类型
-  interface AttachmentFile {
-    id: string;
-    name: string;
-    path: string;
-    size: number;
-    type: string;
-    url?: string;
-    content?: ArrayBuffer;
-  }
-
   // 将所有上传/选择的附件，统一整理为后端要求的附件格式 [{name, path, type, content}]
   async function getStandardAttachments(files: (AttachmentFile | {
     id: string;
@@ -413,7 +415,7 @@ function NewRFQPageContent() {
   }
 
   // Handle form submission
-  const handleSubmit = async (status: 'Draft' | 'Sent') => {
+  const handleSubmit = async (status: 'draft' | 'sent') => {
     if (!selectedProjectId) {
       alert('请选择一个项目');
       return;
@@ -424,7 +426,7 @@ function NewRFQPageContent() {
       return;
     }
 
-    if (status === 'Sent' && selectedSuppliers.length === 0) {
+    if (status === 'sent' && selectedSuppliers.length === 0) {
       alert('请至少选择一个供应商');
       return;
     }
@@ -436,16 +438,30 @@ function NewRFQPageContent() {
 
     setLoading(true);
     try {
+      // 自动生成 RFQ Title
+      const selectedProject = projects.find(p => p.id === selectedProjectId);
+      const autoTitle = selectedProject 
+        ? `RFQ for ${selectedProject.project_number} - ${selectedProject.name}`
+        : `RFQ-${new Date().getTime()}`;
+      
       // 准备 FormData
       const formDataObj = new FormData();
       
       // 添加基本表单数据
       formDataObj.append('project_id', selectedProjectId);
       formDataObj.append('status', status);
+      formDataObj.append('title', autoTitle);
+      if (formData.description) formDataObj.append('description', formData.description);
+      formDataObj.append('issue_date', formData.issue_date);
       formDataObj.append('response_deadline', formData.response_deadline);
-      if (formData.special_instructions) {
-        formDataObj.append('special_instructions', formData.special_instructions);
-      }
+      if (formData.required_by_date) formDataObj.append('required_by_date', formData.required_by_date);
+      if (formData.expected_delivery_date) formDataObj.append('expected_delivery_date', formData.expected_delivery_date);
+      formDataObj.append('currency', formData.currency);
+      if (formData.incoterm) formDataObj.append('incoterm', formData.incoterm);
+      if (formData.payment_terms) formDataObj.append('payment_terms', formData.payment_terms);
+      if (formData.port_of_loading) formDataObj.append('port_of_loading', formData.port_of_loading);
+      if (formData.port_of_destination) formDataObj.append('port_of_destination', formData.port_of_destination);
+      if (formData.special_instructions) formDataObj.append('special_instructions', formData.special_instructions);
       
       // 添加供应商
       selectedSuppliers.forEach(id => {
@@ -614,6 +630,24 @@ function NewRFQPageContent() {
                   />
                   <p className="text-xs text-slate-500 mt-1">When you need the products delivered</p>
                 </div>
+                <div>
+                  <Label>Expected Delivery Date <span className="text-slate-400">(Optional)</span></Label>
+                  <Input
+                    type="date"
+                    value={formData.expected_delivery_date}
+                    onChange={(e) => setFormData({ ...formData, expected_delivery_date: e.target.value })}
+                    placeholder="Expected delivery date"
+                  />
+                </div>
+                <div className="sm:col-span-3">
+                  <Label>Description <span className="text-slate-400">(Optional)</span></Label>
+                  <Textarea
+                    value={formData.description}
+                    onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                    placeholder="Additional description or notes about this RFQ..."
+                    rows={2}
+                  />
+                </div>
               </div>
             </CardContent>
           </Card>
@@ -771,6 +805,80 @@ function NewRFQPageContent() {
             </CardContent>
           </Card>
 
+          {/* Trade Terms */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Trade Terms & Conditions</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div>
+                  <Label>Currency</Label>
+                  <Select
+                    value={formData.currency}
+                    onValueChange={(value) => setFormData({ ...formData, currency: value })}
+                  >
+                    <SelectTrigger className="mt-2">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="USD">USD ($)</SelectItem>
+                      <SelectItem value="EUR">EUR (€)</SelectItem>
+                      <SelectItem value="CNY">CNY (¥)</SelectItem>
+                      <SelectItem value="GBP">GBP (£)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label>Incoterm</Label>
+                  <Select
+                    value={formData.incoterm}
+                    onValueChange={(value) => setFormData({ ...formData, incoterm: value })}
+                  >
+                    <SelectTrigger className="mt-2">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="EXW">EXW - Ex Works</SelectItem>
+                      <SelectItem value="FOB">FOB - Free on Board</SelectItem>
+                      <SelectItem value="CIF">CIF - Cost, Insurance, Freight</SelectItem>
+                      <SelectItem value="CFR">CFR - Cost and Freight</SelectItem>
+                      <SelectItem value="DDP">DDP - Delivered Duty Paid</SelectItem>
+                      <SelectItem value="DDU">DDU - Delivered Duty Unpaid</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label>Payment Terms</Label>
+                  <Input
+                    value={formData.payment_terms}
+                    onChange={(e) => setFormData({ ...formData, payment_terms: e.target.value })}
+                    placeholder="e.g., 30% deposit, 70% before shipment"
+                    className="mt-2"
+                  />
+                </div>
+                <div>
+                  <Label>Port of Loading</Label>
+                  <Input
+                    value={formData.port_of_loading}
+                    onChange={(e) => setFormData({ ...formData, port_of_loading: e.target.value })}
+                    placeholder="e.g., Shanghai Port"
+                    className="mt-2"
+                  />
+                </div>
+                <div>
+                  <Label>Port of Destination</Label>
+                  <Input
+                    value={formData.port_of_destination}
+                    onChange={(e) => setFormData({ ...formData, port_of_destination: e.target.value })}
+                    placeholder="e.g., Los Angeles Port"
+                    className="mt-2"
+                  />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
           {/* Special Instructions */}
           <Card>
             <CardContent className="pt-6">
@@ -778,7 +886,7 @@ function NewRFQPageContent() {
               <Textarea
                 value={formData.special_instructions}
                 onChange={(e) => setFormData({ ...formData, special_instructions: e.target.value })}
-                placeholder="Enter any payment terms, shipping preferences, or other instructions..."
+                placeholder="Enter any special requirements or other instructions..."
                 className="mt-2 h-28"
               />
             </CardContent>
@@ -878,32 +986,41 @@ function NewRFQPageContent() {
           </Card>
 
           {/* Action Buttons */}
-          <div className="flex flex-col-reverse sm:flex-row items-center justify-end gap-3 pt-4">
+          <div className="flex justify-end gap-4">
             <Button
+              type="button"
               variant="outline"
-              onClick={() => handleSubmit('Draft')}
-              disabled={loading}
+              onClick={() => handleSubmit('draft')}
+              disabled={loading || !selectedProjectId}
             >
               Save as Draft
             </Button>
             <Button
-              onClick={() => handleSubmit('Sent')}
-              disabled={loading}
+              type="button"
+              onClick={() => handleSubmit('sent')}
+              disabled={loading || !selectedProjectId || selectedSuppliers.length === 0}
             >
-              Send RFQ
+              {loading ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Sending...
+                </>
+              ) : (
+                'Send to Suppliers'
+              )}
             </Button>
           </div>
+
+          {/* Product Select Dialog */}
+          <ProductSelectDialog
+            open={productDialogOpen}
+            onOpenChange={setProductDialogOpen}
+            onSelectProducts={handleSelectProducts}
+            projectId={selectedProjectId}
+            excludeItems={items}
+          />
         </div>
       </div>
-
-      {/* Product Select Dialog */}
-      <ProductSelectDialog
-        open={productDialogOpen}
-        onOpenChange={setProductDialogOpen}
-        onSelectProducts={handleSelectProducts}
-        projectId={selectedProjectId}
-        excludeItems={items}
-      />
     </MainLayout>
   );
 }

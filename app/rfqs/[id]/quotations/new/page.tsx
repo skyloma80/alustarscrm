@@ -57,7 +57,7 @@ export default function NewQuotationPage() {
       setRfq(data);
       
       // Find supplier info and quotation
-      const supplierRecord = data.rfq_supplier_records?.find(
+      const supplierRecord = data.rfq_suppliers?.find(
         (r: any) => r.supplier_id === supplierId
       );
       setSupplierName(supplierRecord?.suppliers?.name || '未知供应商');

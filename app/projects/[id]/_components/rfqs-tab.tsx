@@ -15,7 +15,7 @@ type RFQ = {
   response_deadline: string
   status: string
   sent_at: string | null
-  sent_by: string
+  created_by: string
   supplier_count: number
   suppliers: Array<{
     id: string
@@ -54,7 +54,7 @@ export default function RFQsTab({ projectId }: { projectId: string }) {
         const rfqsWithSuppliers = await Promise.all(
           rfqData.map(async (rfq) => {
             const { data: supplierRecords, error: supplierError } = await supabase
-              .from('rfq_supplier_records')
+              .from('rfq_suppliers')
               .select(`
                 send_status,
                 suppliers:supplier_id(id, name)

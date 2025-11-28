@@ -218,25 +218,29 @@ export async function POST(request: Request) {
       }
     }
 
-    // Create RFQ record with initial status as 'Draft' or 'Pending' if status is 'Sent'
-    // We'll update it to 'Sent' only after emails are successfully sent
-    const initialStatus = body.status === 'Sent' ? 'Draft' : (body.status || 'Draft');
+    // Create RFQ record with initial status as 'draft' if status is 'sent'
+    // We'll update it to 'sent' only after emails are successfully sent
+    const initialStatus = body.status === 'sent' ? 'draft' : (body.status || 'draft');
     
     const rfqData = {
       project_id: body.project_id,
       rfq_number: rfqNumber,
+      title: body.title,
+      description: body.description,
       issue_date: body.issue_date || new Date().toISOString().split('T')[0],
       response_deadline: body.response_deadline,
       required_by_date: body.required_by_date,
+      expected_delivery_date: body.expected_delivery_date,
       items: body.items,
       currency: body.currency || 'USD',
       incoterm: body.incoterm,
+      payment_terms: body.payment_terms,
       port_of_loading: body.port_of_loading,
       port_of_destination: body.port_of_destination,
       special_instructions: body.special_instructions,
       attachments: [...attachmentUrls, ...(body.attachments || [])],
       status: initialStatus,
-      sent_by: user.id,
+      created_by: user.id,
       sent_at: null, // Will be set after successful email sending
     };
 
@@ -333,12 +337,12 @@ export async function POST(request: Request) {
       const supplierRecords = allSupplierIds.map((supplierId) => ({
         rfq_id: rfq.id,
         supplier_id: supplierId,
-        send_status: 'Pending',
+        send_status: 'pending',
         sent_at: null,
       }));
 
       const { error: supplierRecordError } = await supabase
-        .from('rfq_supplier_records')
+        .from('rfq_suppliers')
         .insert(supplierRecords);
 
       if (supplierRecordError) {
@@ -347,8 +351,8 @@ export async function POST(request: Request) {
       }
     }
 
-    // If status is 'Sent', send emails to all suppliers
-    if (body.status === 'Sent' && suppliers.length > 0) {
+    // If status is 'sent', send emails to all suppliers
+    if (body.status === 'sent' && suppliers.length > 0) {
       try {
         const emailService = await EmailService.getInstance();
         const { data: userSettings } = await supabase
@@ -384,7 +388,7 @@ export async function POST(request: Request) {
 
             // Update supplier record based on email sending result
             const updateData: any = {
-              send_status: result.success ? 'Sent' : 'Failed',
+              send_status: result.success ? 'sent' : 'failed',
               sent_at: result.success ? new Date().toISOString() : null,
             };
 
@@ -393,7 +397,7 @@ export async function POST(request: Request) {
             }
 
             await supabase
-              .from('rfq_supplier_records')
+              .from('rfq_suppliers')
               .update(updateData)
               .eq('rfq_id', rfq.id)
               .eq('supplier_id', supplier.id);
@@ -404,9 +408,9 @@ export async function POST(request: Request) {
             
             // Update supplier record with error
             await supabase
-              .from('rfq_supplier_records')
+              .from('rfq_suppliers')
               .update({
-                send_status: 'Failed',
+                send_status: 'failed',
                 notes: error.message || 'Error sending email',
               })
               .eq('rfq_id', rfq.id)
@@ -426,7 +430,7 @@ export async function POST(request: Request) {
           await supabase
             .from('rfqs')
             .update({ 
-              status: 'Sent',
+              status: 'sent',
               sent_at: new Date().toISOString()
             })
             .eq('id', rfq.id);
@@ -435,18 +439,18 @@ export async function POST(request: Request) {
           await supabase
             .from('rfqs')
             .update({ 
-              status: 'Draft',
+              status: 'draft',
               sent_at: null
             })
             .eq('id', rfq.id);
           
           throw new Error('Failed to send emails to all suppliers');
         } else {
-          // Some emails failed, some succeeded
+          // Some emails failed, some succeeded - keep as 'sent' since at least one succeeded
           await supabase
             .from('rfqs')
             .update({ 
-              status: 'Partially Sent',
+              status: 'sent',
               sent_at: new Date().toISOString()
             })
             .eq('id', rfq.id);

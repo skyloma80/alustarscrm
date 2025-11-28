@@ -5,10 +5,12 @@ import { UploadCloud, Download, FileText, Loader2, Trash2 } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { cn } from "@/lib/utils"
+import { FileIcon, Trash2Icon, UploadIcon, DownloadIcon } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
+import { sanitizeFileName } from "@/lib/supabase/storage"
 import { useToast } from "@/components/ui/use-toast"
 import { formatDate as formatDateUtil } from "@/lib/utils/date"
+import { cn } from "@/lib/utils"
 
 export type ProjectDocument = {
   id: string
@@ -26,6 +28,7 @@ type DocumentsTabProps = {
 export default function DocumentsTab({ projectId, documents: initialDocuments = [] }: DocumentsTabProps) {
   const [documents, setDocuments] = useState(initialDocuments)
   const [uploading, setUploading] = useState(false)
+  const [uploadProgress, setUploadProgress] = useState({ current: 0, total: 0 })
   const [deleting, setDeleting] = useState<string | null>(null)
   const [isDragging, setIsDragging] = useState(false)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
@@ -55,7 +58,7 @@ export default function DocumentsTab({ projectId, documents: initialDocuments = 
   }, [uploading])
 
   const uploadFile = useCallback(
-    async (file: File) => {
+    async (file: File): Promise<boolean> => {
       // 允许的文件扩展名白名单
       const allowedExtensions = [
         // 文档
@@ -72,14 +75,12 @@ export default function DocumentsTab({ projectId, documents: initialDocuments = 
       const fileExt = file.name.split('.').pop()?.toLowerCase();
       if (!fileExt || !allowedExtensions.includes(fileExt)) {
         toast({
-          title: "File rejected",
-          description: `Unsupported file type: ${file.name}`,
+          title: "文件被拒绝",
+          description: `不支持的文件类型: ${file.name}`,
           variant: "destructive",
         });
-        return;
+        return false;
       }
-
-      setUploading(true)
 
       const supabase = createClient()
 
@@ -92,7 +93,8 @@ export default function DocumentsTab({ projectId, documents: initialDocuments = 
           throw new Error("Unable to verify current user.")
         }
 
-        const filePath = `projects/${projectId}/${Date.now()}-${file.name}`
+        const sanitizedName = sanitizeFileName(file.name)
+        const filePath = `projects/${projectId}/${Date.now()}-${sanitizedName}`
         const { error: storageError } = await supabase.storage
           .from("documents")
           .upload(filePath, file, { cacheControl: "3600", upsert: false })
@@ -137,19 +139,15 @@ export default function DocumentsTab({ projectId, documents: initialDocuments = 
         }
 
         setDocuments((prev) => [newDocument, ...prev])
-        toast({
-          title: "Upload successful",
-          description: `${file.name} has been uploaded.`,
-        })
+        return true
       } catch (error) {
         console.error("Failed to upload project document:", error)
         toast({
-          title: "Upload failed",
-          description: error instanceof Error ? error.message : "Please try again.",
+          title: "上传失败",
+          description: `${file.name}: ${error instanceof Error ? error.message : "请重试"}`,
           variant: "destructive",
         })
-      } finally {
-        setUploading(false)
+        return false
       }
     },
     [projectId, toast],
@@ -158,12 +156,28 @@ export default function DocumentsTab({ projectId, documents: initialDocuments = 
   const handleFileSelected = useCallback(
     async (event: ChangeEvent<HTMLInputElement>) => {
       if (uploading) return
-      const file = event.target.files?.[0]
-      if (!file) return
-      await uploadFile(file)
+      const files = event.target.files
+      if (!files || files.length === 0) return
+      
+      setUploading(true)
+      setUploadProgress({ current: 0, total: files.length })
+      
+      // 上传所有选中的文件
+      for (let i = 0; i < files.length; i++) {
+        setUploadProgress({ current: i + 1, total: files.length })
+        await uploadFile(files[i])
+      }
+      
+      setUploading(false)
+      setUploadProgress({ current: 0, total: 0 })
       event.target.value = ""
+      
+      toast({
+        title: "上传完成",
+        description: `成功上传 ${files.length} 个文件`,
+      })
     },
-    [uploadFile, uploading],
+    [uploadFile, uploading, toast],
   )
 
   const handleDragEnter = useCallback((event: React.DragEvent<HTMLDivElement>) => {
@@ -203,11 +217,26 @@ export default function DocumentsTab({ projectId, documents: initialDocuments = 
       const files = Array.from(event.dataTransfer.files)
       if (files.length === 0) return
 
-      // 处理第一个文件（可以后续扩展为支持多文件）
-      const file = files[0]
-      await uploadFile(file)
+      setUploading(true)
+      setUploadProgress({ current: 0, total: files.length })
+      
+      // 上传所有拖拽的文件
+      let successCount = 0
+      for (let i = 0; i < files.length; i++) {
+        setUploadProgress({ current: i + 1, total: files.length })
+        const result = await uploadFile(files[i])
+        if (result) successCount++
+      }
+      
+      setUploading(false)
+      setUploadProgress({ current: 0, total: 0 })
+      
+      toast({
+        title: "上传完成",
+        description: `成功上传 ${successCount}/${files.length} 个文件`,
+      })
     },
-    [uploadFile, uploading],
+    [uploadFile, uploading, toast],
   )
 
   const handleDelete = useCallback(
@@ -276,6 +305,7 @@ export default function DocumentsTab({ projectId, documents: initialDocuments = 
       <input
         ref={fileInputRef}
         type="file"
+        multiple
         className="hidden"
         onChange={handleFileSelected}
         // Accept attribute is optional - server-side validation is the source of truth
@@ -306,24 +336,37 @@ export default function DocumentsTab({ projectId, documents: initialDocuments = 
             {uploading ? <Loader2 className="h-6 w-6 animate-spin" /> : <UploadCloud className="h-6 w-6" />}
           </div>
           <div className="space-y-1">
-            <p className="text-sm font-semibold text-foreground">
-              Drag &amp; drop files here or{" "}
-              <Button
-                type="button"
-                variant="link"
-                className="px-0 text-sm font-semibold"
-                onClick={(event) => {
-                  event.stopPropagation()
-                  handleOpenFileDialog()
-                }}
-                disabled={uploading}
-              >
-                click to upload
-              </Button>
-            </p>
-            <p className="text-sm text-muted-foreground">
-              Supported formats: Documents, Images, Archives, and more
-            </p>
+            {uploading && uploadProgress.total > 0 ? (
+              <>
+                <p className="text-sm font-semibold text-foreground">
+                  正在上传文件... ({uploadProgress.current}/{uploadProgress.total})
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  请稍候，正在处理您的文件
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="text-sm font-semibold text-foreground">
+                  拖拽文件到此处 或{" "}
+                  <Button
+                    type="button"
+                    variant="link"
+                    className="px-0 text-sm font-semibold"
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      handleOpenFileDialog()
+                    }}
+                    disabled={uploading}
+                  >
+                    点击上传
+                  </Button>
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  支持格式：文档、图片、压缩包等 | 支持多文件同时上传
+                </p>
+              </>
+            )}
           </div>
         </CardContent>
       </Card>

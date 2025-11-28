@@ -27,7 +27,7 @@ export async function GET(
           customer_id,
           customer_name
         ),
-        rfq_supplier_records (
+        rfq_suppliers (
           *,
           suppliers:supplier_id (
             supplier_number,
@@ -102,7 +102,7 @@ export async function PATCH(
          */
         const { data: rfqDetail, error: rfqDetailError } = await supabase
           .from('rfqs')
-          .select(`*, projects:project_id (project_number, name), rfq_supplier_records (*, suppliers:supplier_id (email, name, name_cn))`)
+          .select(`*, projects:project_id (project_number, name), rfq_suppliers (*, suppliers:supplier_id (email, name, name_cn))`)
           .eq('id', id)
           .single();
         if (rfqDetailError || !rfqDetail) throw new Error('RFQ not found or failed to load suppliers');
@@ -157,7 +157,7 @@ export async function PATCH(
         console.log('[RFQ邮件][预发送] 组装attachments（长度=%d）：', attachments.length, attachments.map((a: any) => (a ? (a.filename + ',type:' + a.contentType + ',size:' + (a.content?.length || 0)) : a)));
         // 邮件发送前打印全部参数
         const sendTasks: Promise<any>[] = [];
-        (rfqDetail.rfq_supplier_records || []).forEach((rec: any) => {
+        (rfqDetail.rfq_suppliers || []).forEach((rec: any) => {
           const supplier = rec.suppliers;
           if (!supplier?.email) return;
           const mailToSend = {
@@ -182,7 +182,7 @@ export async function PATCH(
     if (body.supplier_ids) {
       // 获取现有的供应商记录
       const { data: existingSuppliers } = await supabase
-        .from('rfq_supplier_records')
+        .from('rfq_suppliers')
         .select('supplier_id')
         .eq('rfq_id', id);
 
@@ -193,7 +193,7 @@ export async function PATCH(
       const toDelete = existingIds.filter((id: string) => !newIds.includes(id));
       if (toDelete.length > 0) {
         await supabase
-          .from('rfq_supplier_records')
+          .from('rfq_suppliers')
           .delete()
           .eq('rfq_id', id)
           .in('supplier_id', toDelete);
@@ -210,7 +210,7 @@ export async function PATCH(
         }));
 
         await supabase
-          .from('rfq_supplier_records')
+          .from('rfq_suppliers')
           .insert(newRecords);
       }
     }
