@@ -7,6 +7,16 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+import {
   Table,
   TableBody,
   TableCell,
@@ -23,6 +33,7 @@ import {
   Trash2,
   FileText,
   Mail,
+  Printer,
 } from "lucide-react"
 import { format } from "date-fns"
 import Link from "next/link"
@@ -31,6 +42,7 @@ import { useToast } from "@/hooks/use-toast"
 interface PurchaseOrder {
   id: string
   po_number: string
+  rfq_id: string | null
   project_id: string
   supplier_id: string
   order_date: string
@@ -49,6 +61,9 @@ interface PurchaseOrder {
     project_number: string
     name: string
     customer_name: string
+  }
+  rfqs?: {
+    rfq_number: string
   }
   purchase_order_items?: Array<{
     id: string
@@ -91,6 +106,8 @@ export default function PurchaseOrderDetailPage() {
   const [loading, setLoading] = useState(true)
   const [deleting, setDeleting] = useState(false)
   const [sendingEmail, setSendingEmail] = useState(false)
+  const [showSendEmailDialog, setShowSendEmailDialog] = useState(false)
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false)
 
   useEffect(() => {
     if (params?.id) {
@@ -105,19 +122,32 @@ export default function PurchaseOrderDetailPage() {
         const data = await res.json()
         setPo(data)
       } else {
-        router.push("/purchase-orders")
+        const error = await res.json()
+        console.error("❌ Failed to load purchase order:", {
+          status: res.status,
+          error: error
+        })
+        toast({
+          title: "加载失败",
+          description: error.error || error.details || "无法加载采购订单详情",
+          variant: "destructive",
+        })
+        // router.push("/purchase-orders")
       }
     } catch (error) {
-      console.error("加载采购订单失败:", error)
-      router.push("/purchase-orders")
+      console.error("❌ Error loading purchase order:", error)
+      toast({
+        title: "加载失败",
+        description: "网络错误，请稍后重试",
+        variant: "destructive",
+      })
+      // router.push("/purchase-orders")
     } finally {
       setLoading(false)
     }
   }
 
   const handleDelete = async () => {
-    if (!confirm("确定要删除这个采购订单吗？此操作无法撤销。")) return
-
     setDeleting(true)
     try {
       const res = await fetch(`/api/purchase-orders/${params?.id}`, {
@@ -125,22 +155,33 @@ export default function PurchaseOrderDetailPage() {
       })
 
       if (res.ok) {
+        toast({
+          title: "删除成功",
+          description: "采购订单已被删除",
+        })
         router.push("/purchase-orders")
       } else {
         const error = await res.json()
-        alert(`删除失败: ${error.error || "未知错误"}`)
+        toast({
+          title: "删除失败",
+          description: error.error || "未知错误",
+          variant: "destructive",
+        })
       }
     } catch (error) {
       console.error("删除失败:", error)
-      alert("删除失败，请稍后重试")
+      toast({
+        title: "删除失败",
+        description: "删除失败，请稍后重试",
+        variant: "destructive",
+      })
     } finally {
       setDeleting(false)
+      setShowDeleteDialog(false)
     }
   }
 
   const handleSendEmail = async () => {
-    if (!confirm("确定要发送采购订单邮件吗？系统将生成PDF并发送给供应商。")) return
-
     setSendingEmail(true)
     try {
       const res = await fetch(`/api/purchase-orders/${params?.id}/send-email`, {
@@ -172,7 +213,13 @@ export default function PurchaseOrderDetailPage() {
       })
     } finally {
       setSendingEmail(false)
+      setShowSendEmailDialog(false)
     }
+  }
+
+  const handlePrintPDF = () => {
+    // 在新窗口打开PDF页面
+    window.open(`/api/purchase-orders/${params?.id}/pdf`, "_blank")
   }
 
   const formatCurrency = (amount: number) => {
@@ -185,6 +232,20 @@ export default function PurchaseOrderDetailPage() {
   const formatDate = (date: string | null) => {
     if (!date) return "-"
     return format(new Date(date), "yyyy/MM/dd")
+  }
+
+  const filterNotes = (notes: string | null) => {
+    if (!notes) return ""
+    let filtered = notes
+    // 移除"由RFQ...自动生成"相关的行
+    filtered = filtered.replace(/由RFQ.*?自动生成\s*/g, '')
+    // 移除"采购方案："开头的行
+    filtered = filtered.replace(/采购方案：[^\n]*\n?/g, '')
+    // 移除产品比价分析信息（格式：产品名: 供应商对产品报价...）
+    filtered = filtered.replace(/^[A-Z\u4e00-\u9fa5]+:\s+.+?(报价|价格优势).*$/gm, '')
+    // 清理多余的空行
+    filtered = filtered.replace(/\n{3,}/g, '\n\n').trim()
+    return filtered
   }
 
   if (loading) {
@@ -245,11 +306,19 @@ export default function PurchaseOrderDetailPage() {
             </div>
           </div>
           <div className="flex gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handlePrintPDF}
+            >
+              <Printer className="h-4 w-4 mr-2" />
+              打印PDF
+            </Button>
             {po.status === "Draft" && (
               <Button
                 variant="default"
                 size="sm"
-                onClick={handleSendEmail}
+                onClick={() => setShowSendEmailDialog(true)}
                 disabled={sendingEmail}
               >
                 <Mail className="h-4 w-4 mr-2" />
@@ -269,7 +338,7 @@ export default function PurchaseOrderDetailPage() {
             <Button
               variant="outline"
               size="sm"
-              onClick={handleDelete}
+              onClick={() => setShowDeleteDialog(true)}
               disabled={deleting || po.status !== "Draft"}
               className="text-destructive hover:text-destructive"
               title={po.status !== "Draft" ? "已发送的采购订单不能删除" : ""}
@@ -311,18 +380,36 @@ export default function PurchaseOrderDetailPage() {
                   <p className="mt-1 font-medium">{po.projects?.customer_name || "-"}</p>
                 </div>
                 <div>
+                  <label className="text-sm font-medium text-muted-foreground">来源RFQ</label>
+                  {po.rfqs && po.rfq_id ? (
+                    <div className="mt-1 flex items-center gap-2">
+                      <Link
+                        href={`/rfqs/${po.rfq_id}`}
+                        className="text-primary hover:underline font-medium"
+                      >
+                        {po.rfqs.rfq_number}
+                      </Link>
+                      <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-200">
+                        混合采购
+                      </Badge>
+                    </div>
+                  ) : (
+                    <p className="mt-1 font-medium text-muted-foreground">-</p>
+                  )}
+                </div>
+                <div>
                   <label className="text-sm font-medium text-muted-foreground">订单日期</label>
-                  <p className="mt-1 flex items-center gap-2">
+                  <div className="mt-1 flex items-center gap-2">
                     <Calendar className="h-4 w-4 text-muted-foreground" />
                     {formatDate(po.order_date)}
-                  </p>
+                  </div>
                 </div>
                 <div>
                   <label className="text-sm font-medium text-muted-foreground">预计交货日期</label>
-                  <p className="mt-1 flex items-center gap-2">
+                  <div className="mt-1 flex items-center gap-2">
                     <Calendar className="h-4 w-4 text-muted-foreground" />
                     {formatDate(po.expected_delivery_date)}
-                  </p>
+                  </div>
                 </div>
                 <div>
                   <label className="text-sm font-medium text-muted-foreground">状态</label>
@@ -467,18 +554,81 @@ export default function PurchaseOrderDetailPage() {
           </Card>
 
           {/* 备注 */}
-          {po.notes && (
+          {filterNotes(po.notes) && (
             <Card>
               <CardHeader>
                 <CardTitle>备注</CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="whitespace-pre-wrap">{po.notes}</p>
+                <p className="whitespace-pre-wrap">{filterNotes(po.notes)}</p>
               </CardContent>
             </Card>
           )}
         </div>
       </div>
+
+      {/* 发送邮件确认对话框 */}
+      <AlertDialog open={showSendEmailDialog} onOpenChange={setShowSendEmailDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>确认发送采购订单邮件</AlertDialogTitle>
+            <AlertDialogDescription className="space-y-2">
+              <p>您确定要发送此采购订单邮件吗？</p>
+              <div className="bg-blue-50 dark:bg-blue-900/20 p-3 rounded-md border border-blue-200 dark:border-blue-800 mt-3">
+                <p className="text-sm text-blue-900 dark:text-blue-100">
+                  <strong>系统将执行以下操作：</strong>
+                </p>
+                <ul className="text-sm text-blue-800 dark:text-blue-200 mt-2 space-y-1 list-disc list-inside">
+                  <li>自动生成 PDF 格式的采购订单</li>
+                  <li>发送邮件至供应商邮箱</li>
+                  <li>订单状态将更新为"已发送"</li>
+                  <li>已发送的订单将无法编辑或删除</li>
+                </ul>
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={sendingEmail}>取消</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleSendEmail}
+              disabled={sendingEmail}
+              className="bg-primary hover:bg-primary/90"
+            >
+              {sendingEmail ? "发送中..." : "确认发送"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* 删除确认对话框 */}
+      <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>确认删除采购订单</AlertDialogTitle>
+            <AlertDialogDescription className="space-y-2">
+              <p>您确定要删除此采购订单吗？</p>
+              <div className="bg-red-50 dark:bg-red-900/20 p-3 rounded-md border border-red-200 dark:border-red-800 mt-3">
+                <p className="text-sm text-red-900 dark:text-red-100 font-medium">
+                  ⚠️ 警告：此操作无法撤销
+                </p>
+                <p className="text-sm text-red-800 dark:text-red-200 mt-1">
+                  删除后，所有相关的订单信息和产品明细将永久丢失。
+                </p>
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>取消</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDelete}
+              disabled={deleting}
+              className="bg-destructive hover:bg-destructive/90"
+            >
+              {deleting ? "删除中..." : "确认删除"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </MainLayout>
   )
 }

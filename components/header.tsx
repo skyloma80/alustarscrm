@@ -114,11 +114,7 @@ const menuItems = [
     href: "/purchase-orders",
     icon: ShoppingCart,
   },
-  {
-    title: "AI Agents",
-    href: "/ai-agents",
-    icon: Bot,
-  },
+   
   {
     title: "Config",
     href: "/config",

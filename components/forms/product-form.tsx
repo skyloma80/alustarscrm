@@ -60,7 +60,7 @@ export function ProductForm({ supplierId, defaultSupplierId, defaultProjectId, c
     price_with_tax: "",
     price_without_tax: "",
     tax_refund_rate: "",
-    currency: "USD",
+    currency: "CNY",
     hs_code: "",
     packaging_info: "",
     weight: "",
@@ -231,9 +231,33 @@ export function ProductForm({ supplierId, defaultSupplierId, defaultProjectId, c
     try {
       const supabase = createClient()
 
+      // 🔧 自动生成 SKU（如果为空）
+      let generatedSku = formData.sku;
+      if (!generatedSku || generatedSku.trim() === '') {
+        // 查询最新的产品编号
+        const { data: lastProducts } = await supabase
+          .from('products')
+          .select('sku')
+          .like('sku', 'PRD-%')
+          .order('created_at', { ascending: false })
+          .limit(1);
+
+        let nextNumber = 1000;
+        if (lastProducts && lastProducts.length > 0) {
+          const match = lastProducts[0].sku.match(/PRD-(\d+)/);
+          if (match) {
+            nextNumber = parseInt(match[1]) + 1;
+          }
+        }
+
+        const currentYear = new Date().getFullYear();
+        generatedSku = `PRD-${currentYear}-${nextNumber}`;
+        console.log(`🔢 自动生成产品 SKU: ${generatedSku} (产品: ${formData.name})`);
+      }
+
       // Prepare data for insertion
       const productData = {
-        sku: formData.sku,
+        sku: generatedSku,
         part_number: formData.part_number || null,
         name: formData.name,
         name_cn: formData.name_cn || null,
@@ -324,15 +348,14 @@ export function ProductForm({ supplierId, defaultSupplierId, defaultProjectId, c
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="sku">
-                  SKU <span className="text-destructive">*</span>
+                  SKU <span className="text-xs text-muted-foreground">(留空自动生成)</span>
                 </Label>
                 <Input
                   id="sku"
                   name="sku"
                   value={formData.sku}
                   onChange={handleChange}
-                  required
-                  placeholder="e.g., PROD-001"
+                  placeholder="留空自动生成 (如: PRD-2025-1000)"
                 />
               </div>
 
@@ -497,9 +520,9 @@ export function ProductForm({ supplierId, defaultSupplierId, defaultProjectId, c
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="USD">USD</SelectItem>
-                    <SelectItem value="CNY">CNY</SelectItem>
-                    <SelectItem value="EUR">EUR</SelectItem>
+                    <SelectItem value="CNY">CNY (人民币)</SelectItem>
+                    <SelectItem value="USD">USD (美元)</SelectItem>
+                    <SelectItem value="EUR">EUR (欧元)</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

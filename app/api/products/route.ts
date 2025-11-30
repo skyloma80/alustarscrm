@@ -1,6 +1,138 @@
 import { createClient } from '@/lib/supabase/server';
 import { NextResponse } from 'next/server';
 
+// POST /api/products - 创建新产品
+export async function POST(request: Request) {
+  try {
+    const supabase = await createClient();
+    const body = await request.json();
+
+    // 自动生成 SKU（如果未提供）
+    let sku = body.sku;
+    if (!sku || sku.trim() === '') {
+      const currentYear = new Date().getFullYear();
+      
+      // 查询当年最大的 SKU 编号
+      const { data: lastProducts, error: queryError } = await supabase
+        .from('products')
+        .select('sku')
+        .like('sku', `PRD-${currentYear}-%`)
+        .order('sku', { ascending: false })
+        .limit(1);
+
+      let startNum = 1;
+      
+      if (queryError) {
+        console.error('Error querying last product SKU:', queryError);
+        startNum = Math.floor(Math.random() * 90000) + 10000;
+      } else if (lastProducts && lastProducts.length > 0) {
+        const match = lastProducts[0].sku.match(/PRD-(\d{4})-(\d{5})/);
+        if (match) {
+          startNum = parseInt(match[2]) + 1;
+        }
+      }
+
+      // 尝试生成唯一 SKU，最多尝试 20 次
+      const maxAttempts = 20;
+      for (let attempts = 0; attempts < maxAttempts; attempts++) {
+        const currentNum = startNum + attempts;
+        const candidateSku = `PRD-${currentYear}-${String(currentNum).padStart(5, '0')}`;
+        
+        // 检查 SKU 是否已存在
+        const { data: existingProduct, error: checkError } = await supabase
+          .from('products')
+          .select('sku')
+          .eq('sku', candidateSku)
+          .maybeSingle();
+
+        if (checkError) {
+          console.error('Error checking product SKU:', checkError);
+          continue;
+        }
+
+        if (!existingProduct) {
+          sku = candidateSku;
+          console.log(`🔢 自动生成产品 SKU: ${sku} (尝试 ${attempts + 1} 次)`);
+          break;
+        } else {
+          if (attempts < 5) {
+            console.warn(`⚠️  产品 SKU ${candidateSku} 已存在，尝试下一个... (${attempts + 1}/${maxAttempts})`);
+          }
+        }
+      }
+
+      if (!sku) {
+        throw new Error(`无法生成唯一的产品 SKU（已尝试 ${maxAttempts} 次），请稍后重试`);
+      }
+    }
+
+    // 准备产品数据
+    const productData: any = {
+      sku,
+      name: body.name,
+      name_cn: body.name_cn || null,
+      part_number: body.part_number || null,
+      description: body.description || null,
+      description_cn: body.description_cn || null,
+      category_id: body.category_id || null,
+      supplier_id: body.supplier_id || null,
+      specs: body.specs || null,
+      unit: body.unit || 'pcs',
+      moq: body.moq || 1,
+      price_with_tax: body.price_with_tax || null,
+      price_without_tax: body.price_without_tax || null,
+      tax_refund_rate: body.tax_refund_rate || null,
+      currency: body.currency || 'USD',
+      packaging_info: body.packaging_info || null,
+      weight: body.weight || null,
+      volume: body.volume || null,
+      images: body.images || [],
+      attachments: body.attachments || [],
+      hs_code: body.hs_code || null,
+      tags: body.tags || [],
+      status: body.status || 'Active',
+      notes: body.notes || null,
+    };
+
+    // 创建产品
+    const { data: product, error: productError } = await supabase
+      .from('products')
+      .insert(productData)
+      .select()
+      .single();
+
+    if (productError) {
+      console.error('Error creating product:', productError);
+      throw productError;
+    }
+
+    console.log('✅ 产品创建成功:', product.sku, '-', product.name);
+
+    // 如果提供了项目ID，创建关联
+    if (body.project_id) {
+      const { error: linkError } = await supabase
+        .from('products_projects')
+        .insert({
+          product_id: product.id,
+          project_id: body.project_id,
+        });
+
+      if (linkError) {
+        console.error('Error linking product to project:', linkError);
+        // 不阻断产品创建，只记录错误
+      }
+    }
+
+    return NextResponse.json(product, { status: 201 });
+  } catch (error: any) {
+    console.error('Error in POST /api/products:', error);
+    return NextResponse.json(
+      { error: error.message || 'Internal server error' },
+      { status: 500 }
+    );
+  }
+}
+
 // GET /api/products - 获取产品列表
 export async function GET(request: Request) {
   try {

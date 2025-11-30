@@ -4,12 +4,17 @@ export interface RFQItem {
   id?: string;
   product_id?: string;
   product_name: string;
+  product_name_cn?: string;
   sku?: string;
   part_number?: string;
   description?: string;
   quantity: number;
   unit: string;
+  target_price?: number;
+  currency?: string;
+  required_specs?: Record<string, any>;
   specs?: Record<string, any>;
+  sort_order?: number;
   remarks?: string;
 }
 
@@ -77,7 +82,7 @@ export interface RFQRecord {
   port_of_loading?: string;
   port_of_destination?: string;
   special_instructions?: string;
-  status: 'Draft' | 'Sent' | 'Responded' | 'Closed' | 'Cancelled';
+  status: 'draft' | 'sent' | 'quoted' | 'closed';
   notes?: string;
   ai_analysis?: AIAnalysisResult; // AI分析结果
   ai_analyzed_at?: string; // AI分析时间
@@ -136,6 +141,7 @@ export interface QuotationItem {
   rfq_item_id?: string;
   product_name: string;
   sku?: string;
+  part_number?: string;
   quantity: number;
   unit: string;
   unit_price: number;
@@ -157,6 +163,7 @@ export interface SupplierQuotation {
   lead_time_days?: number;
   payment_terms?: string;
   shipping_terms?: string;
+  delivery_terms?: string;
   incoterm?: string;
   port_of_loading?: string;
   port_of_destination?: string;

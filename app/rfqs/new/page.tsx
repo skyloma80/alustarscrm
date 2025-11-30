@@ -66,7 +66,7 @@ function NewRFQPageContent() {
     response_deadline: '',
     required_by_date: '',
     expected_delivery_date: '',
-    currency: 'USD',
+    currency: 'CNY',
     incoterm: 'FOB',
     payment_terms: '',
     port_of_loading: '',
@@ -468,12 +468,17 @@ function NewRFQPageContent() {
         formDataObj.append('supplier_ids[]', id);
       });
       
-      // 添加项目
+      // 添加项目（包含完整的产品信息）
       items.forEach((item, index) => {
         formDataObj.append(`items[${index}][product_name]`, item.product_name);
+        formDataObj.append(`items[${index}][product_name_cn]`, item.product_name_cn || '');
         formDataObj.append(`items[${index}][description]`, item.description || '');
+        formDataObj.append(`items[${index}][sku]`, item.sku || '');
+        formDataObj.append(`items[${index}][part_number]`, item.part_number || '');
         formDataObj.append(`items[${index}][quantity]`, item.quantity.toString());
-        formDataObj.append(`items[${index}][unit]`, item.unit || '');
+        formDataObj.append(`items[${index}][unit]`, item.unit || 'PCS');
+        formDataObj.append(`items[${index}][target_price]`, item.target_price?.toString() || '');
+        formDataObj.append(`items[${index}][currency]`, item.currency || formData.currency || 'CNY');
         formDataObj.append(`items[${index}][remarks]`, item.remarks || '');
       });
       
@@ -515,7 +520,22 @@ function NewRFQPageContent() {
         formDataObj.append('supabaseFiles', blob, 'files.json');
       }
       
-      console.log('准备提交的表单数据:', Object.fromEntries(formDataObj.entries()));
+      // 🔍 LOG: 前端表单数据
+      console.log('\n========== 前端提交的表单数据 ==========');
+      console.log('基本信息:', {
+        title: formDataObj.get('title'),
+        project_id: formDataObj.get('project_id'),
+        status: formDataObj.get('status')
+      });
+      console.log('产品明细数量:', items.length);
+      console.log('产品明细内容:');
+      items.forEach((item, idx) => {
+        console.log(`  [${idx + 1}] ${item.product_name}`);
+        console.log(`      - SKU: ${item.sku || '(空)'}`);
+        console.log(`      - Part Number: ${item.part_number || '(空)'}`);
+        console.log(`      - 数量: ${item.quantity} ${item.unit}`);
+      });
+      console.log('==========================================\n');
       
       // 发送请求
       const res = await fetch('/api/rfqs', {
@@ -746,40 +766,59 @@ function NewRFQPageContent() {
                 <table className="w-full text-left text-sm">
                   <thead className="border-b text-xs uppercase bg-slate-50 dark:bg-slate-800/50">
                     <tr>
-                      <th className="px-6 py-3 font-medium w-2/5">Item Name/Description</th>
-                      <th className="px-6 py-3 font-medium">SKU/Part Number</th>
-                      <th className="px-6 py-3 font-medium">Quantity</th>
-                      <th className="px-6 py-3 font-medium">Actions</th>
+                      <th className="px-4 py-3 font-medium w-1/4">Item Name</th>
+                      <th className="px-4 py-3 font-medium">SKU</th>
+                      <th className="px-4 py-3 font-medium">Part Number</th>
+                      <th className="px-4 py-3 font-medium">Quantity</th>
+                      <th className="px-4 py-3 font-medium">Unit</th>
+                      <th className="px-4 py-3 font-medium">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
                     {items.length > 0 ? (
                       items.map((item, index) => (
                         <tr key={index} className="border-b">
-                          <td className="px-6 py-4">
+                          <td className="px-4 py-4">
                             <Input
                               value={item.product_name}
                               onChange={(e) => handleItemChange(index, 'product_name', e.target.value)}
-                              placeholder="Enter item name"
+                              placeholder="产品名称"
                             />
                           </td>
-                          <td className="px-6 py-4">
+                          <td className="px-4 py-4">
                             <Input
-                              value={item.sku || item.part_number || ''}
+                              value={item.sku || ''}
                               onChange={(e) => handleItemChange(index, 'sku', e.target.value)}
                               placeholder="SKU"
+                              className="w-32"
                             />
                           </td>
-                          <td className="px-6 py-4">
+                          <td className="px-4 py-4">
+                            <Input
+                              value={item.part_number || ''}
+                              onChange={(e) => handleItemChange(index, 'part_number', e.target.value)}
+                              placeholder="Part Number"
+                              className="w-32"
+                            />
+                          </td>
+                          <td className="px-4 py-4">
                             <Input
                               type="number"
                               min="1"
                               value={item.quantity}
                               onChange={(e) => handleItemChange(index, 'quantity', parseInt(e.target.value))}
-                              className="w-24"
+                              className="w-20"
                             />
                           </td>
-                          <td className="px-6 py-4">
+                          <td className="px-4 py-4">
+                            <Input
+                              value={item.unit || 'PCS'}
+                              onChange={(e) => handleItemChange(index, 'unit', e.target.value)}
+                              placeholder="单位"
+                              className="w-20"
+                            />
+                          </td>
+                          <td className="px-4 py-4">
                             <Button
                               variant="ghost"
                               size="sm"
@@ -822,9 +861,9 @@ function NewRFQPageContent() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
+                      <SelectItem value="CNY">CNY (￥)</SelectItem>
                       <SelectItem value="USD">USD ($)</SelectItem>
                       <SelectItem value="EUR">EUR (€)</SelectItem>
-                      <SelectItem value="CNY">CNY (¥)</SelectItem>
                       <SelectItem value="GBP">GBP (£)</SelectItem>
                     </SelectContent>
                   </Select>

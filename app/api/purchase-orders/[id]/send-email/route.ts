@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js';
+import { createClient } from '@/lib/supabase/server';
 import { NextResponse } from 'next/server';
 import { EmailService } from '@/lib/services/email-service';
 
@@ -11,10 +11,7 @@ export async function POST(
   const id = params.id;
   
   try {
-    const supabase = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-    );
+    const supabase = await createClient();
 
     // 获取当前用户
     const { data: { user }, error: userError } = await supabase.auth.getUser();
@@ -55,10 +52,15 @@ export async function POST(
         )
       `)
       .eq('id', id)
-      .single();
+      .maybeSingle();
 
-    if (poError || !po) {
-      return NextResponse.json({ error: 'Purchase order not found' }, { status: 404 });
+    if (poError) {
+      console.error('Error fetching PO:', poError);
+      throw poError;
+    }
+
+    if (!po) {
+      return NextResponse.json({ error: '采购订单不存在' }, { status: 404 });
     }
 
     // 对items按sort_order排序

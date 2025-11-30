@@ -30,7 +30,7 @@ export async function GET() {
         'Notes': 'Sample notes',
       },
       {
-        'SKU': 'SAMPLE-002',
+        'SKU': '',
         'Part Number': 'PN-002',
         'Product Name': 'Another Sample',
         'Product Name (CN)': '另一个示例',
@@ -85,7 +85,7 @@ export async function GET() {
 
     // 添加说明工作表
     const instructionsData = [
-      { '字段名': 'SKU', '是否必填': '是', '说明': '产品唯一标识，不能重复' },
+      { '字段名': 'SKU', '是否必填': '否（留空自动生成）', '说明': '产品唯一标识。留空时系统自动生成格式为 PRD-YYYY-XXXX' },
       { '字段名': 'Part Number', '是否必填': '否', '说明': '零件号/型号' },
       { '字段名': 'Product Name', '是否必填': '是', '说明': '产品英文名称' },
       { '字段名': 'Product Name (CN)', '是否必填': '否', '说明': '产品中文名称' },

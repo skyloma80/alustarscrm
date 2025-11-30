@@ -81,17 +81,40 @@ export async function POST(request: NextRequest) {
 
           // 注意：不再设置project_id字段，改用products_projects关联表
 
-          // 验证必需字段
-          if (!productData.sku || !productData.name) {
+          // 验证必需字段（只要求产品名称）
+          if (!productData.name) {
             results.failed++;
             results.errors.push({
               row,
-              error: 'Missing required fields: SKU and Product Name',
+              error: 'Missing required field: Product Name',
             });
             continue;
           }
 
-          // 检查产品是否已存在
+          // 🔧 自动生成 SKU（如果为空）
+          if (!productData.sku || productData.sku.trim() === '') {
+            // 查询最新的产品编号
+            const { data: lastProducts } = await supabase
+              .from('products')
+              .select('sku')
+              .like('sku', 'PRD-%')
+              .order('created_at', { ascending: false })
+              .limit(1);
+
+            let nextNumber = 1000;
+            if (lastProducts && lastProducts.length > 0) {
+              const match = lastProducts[0].sku.match(/PRD-(\d+)/);
+              if (match) {
+                nextNumber = parseInt(match[1]) + 1;
+              }
+            }
+
+            const currentYear = new Date().getFullYear();
+            productData.sku = `PRD-${currentYear}-${nextNumber}`;
+            console.log(`🔢 自动生成产品 SKU: ${productData.sku} (产品: ${productData.name})`);
+          }
+
+          // 检查产品是否已存在（通过SKU）
           const { data: existingProduct } = await supabase
             .from('products')
             .select('id')

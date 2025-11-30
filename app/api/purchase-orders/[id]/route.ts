@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js';
+import { createClient } from '@/lib/supabase/server';
 import { NextResponse } from 'next/server';
 
 // GET /api/purchase-orders/[id] - 获取单个PO详情
@@ -9,10 +9,7 @@ export async function GET(
   const params = await context.params;
   const id = params.id;
   try {
-    const supabase = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-    );
+    const supabase = await createClient();
 
     const { data, error } = await supabase
       .from('purchase_orders')
@@ -23,6 +20,9 @@ export async function GET(
           name,
           customer_id,
           customer_name
+        ),
+        rfqs:rfq_id (
+          rfq_number
         ),
         suppliers:supplier_id (
           id,
@@ -46,14 +46,41 @@ export async function GET(
         )
       `)
       .eq('id', id)
-      .single();
+      .maybeSingle();
 
-    if (error) throw error;
+    if (error) {
+      console.error('❌ Supabase查询错误:', error);
+      throw error;
+    }
+
+    // 检查记录是否存在
+    if (!data) {
+      return NextResponse.json(
+        { error: '采购订单不存在', details: 'Purchase order not found' },
+        { status: 404 }
+      );
+    }
+
+    console.log('✅ 查询成功，PO数据:', {
+      id: data.id,
+      po_number: data.po_number,
+      has_rfq: !!data.rfq_id,
+      rfq_data: data.rfqs
+    });
 
     return NextResponse.json(data);
   } catch (error: any) {
-    console.error('Error fetching purchase order:', error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error('❌ Error fetching purchase order:', {
+      error: error.message,
+      details: error.details,
+      hint: error.hint,
+      code: error.code
+    });
+    return NextResponse.json({ 
+      error: error.message || '获取采购订单失败',
+      details: error.details,
+      code: error.code
+    }, { status: 500 });
   }
 }
 
@@ -65,10 +92,7 @@ export async function PATCH(
   const params = await context.params;
   const id = params.id;
   try {
-    const supabase = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-    );
+    const supabase = await createClient();
     const body = await request.json();
 
     // 获取当前用户
@@ -82,12 +106,12 @@ export async function PATCH(
       .from('purchase_orders')
       .select('status')
       .eq('id', id)
-      .single();
+      .maybeSingle();
 
     if (fetchError) throw fetchError;
 
     if (!existingPo) {
-      return NextResponse.json({ error: 'Purchase order not found' }, { status: 404 });
+      return NextResponse.json({ error: '采购订单不存在' }, { status: 404 });
     }
 
     if (existingPo.status !== 'Draft') {
@@ -126,10 +150,7 @@ export async function DELETE(
   const params = await context.params;
   const id = params.id;
   try {
-    const supabase = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-    );
+    const supabase = await createClient();
 
     // 获取当前用户
     const { data: { user }, error: userError } = await supabase.auth.getUser();
@@ -142,12 +163,12 @@ export async function DELETE(
       .from('purchase_orders')
       .select('status')
       .eq('id', id)
-      .single();
+      .maybeSingle();
 
     if (fetchError) throw fetchError;
 
     if (!existingPo) {
-      return NextResponse.json({ error: 'Purchase order not found' }, { status: 404 });
+      return NextResponse.json({ error: '采购订单不存在' }, { status: 404 });
     }
 
     if (existingPo.status !== 'Draft') {

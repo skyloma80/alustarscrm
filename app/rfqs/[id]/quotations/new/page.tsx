@@ -56,43 +56,68 @@ export default function NewQuotationPage() {
       const data: any = await res.json();
       setRfq(data);
       
-      // Find supplier info and quotation
+      // Find supplier info
       const supplierRecord = data.rfq_suppliers?.find(
         (r: any) => r.supplier_id === supplierId
       );
       setSupplierName(supplierRecord?.suppliers?.name || '未知供应商');
       
-      // Check if there's an existing quotation
-      const existingQuotation = supplierRecord?.quotation;
-      
-      if (existingQuotation) {
-        // Load existing quotation data
-        setCurrency(existingQuotation.currency || 'CNY');
-        setLeadTimeDays(existingQuotation.lead_time_days || '');
-        setValidityDays(existingQuotation.validity_days || '');
-        setPaymentTerms(existingQuotation.payment_terms || '');
-        setShippingTerms(existingQuotation.shipping_terms || '');
-        setNotes(existingQuotation.notes || '');
-        
-        // Load existing items
-        if (existingQuotation.items && existingQuotation.items.length > 0) {
-          const existingItems: QuotationItem[] = existingQuotation.items.map((item: any) => ({
-            product_name: item.product_name || '',
-            sku: item.sku || '',
-            quantity: item.quantity || 0,
-            unit: item.unit || '',
-            unit_price: item.unit_price || 0,
-            total_price: item.total_price || 0,
-            lead_time_days: item.lead_time_days,
-            notes: item.notes || '',
-          }));
-          setItems(existingItems);
+      // 检查该供应商是否已有报价（从 rfq_quotations API 获取）
+      try {
+        const quotationsRes = await fetch(`/api/rfqs/${rfqId}/quotations`);
+        if (quotationsRes.ok) {
+          const quotationsData = await quotationsRes.json();
+          const supplierQuotation = quotationsData.suppliers?.find(
+            (s: any) => s.supplier?.id === supplierId
+          );
+          
+          const existingQuotation = supplierQuotation?.quotation;
+          
+          if (existingQuotation && existingQuotation.items && existingQuotation.items.length > 0) {
+            // 加载已有报价数据
+            setCurrency(existingQuotation.currency || 'CNY');
+            setLeadTimeDays(existingQuotation.lead_time_days || '');
+            setValidityDays(existingQuotation.validity_days ? 
+              Math.ceil((new Date(existingQuotation.valid_until).getTime() - Date.now()) / (1000 * 60 * 60 * 24)) : 
+              ''
+            );
+            setPaymentTerms(existingQuotation.payment_terms || '');
+            setShippingTerms(existingQuotation.delivery_terms || '');
+            setNotes(existingQuotation.notes || '');
+            
+            // 加载报价明细（从 RFQ 明细中获取 SKU 和 Part Number）
+            const rfqItems = data.rfq_items || [];
+            const existingItems: QuotationItem[] = existingQuotation.items.map((item: any) => {
+              // 通过产品名称匹配 RFQ 明细，获取 SKU 和 Part Number
+              const matchedRfqItem = rfqItems.find((rfqItem: any) => 
+                rfqItem.product_name === item.product_name
+              );
+              
+              return {
+                product_name: item.product_name || '',
+                sku: matchedRfqItem?.sku || '',
+                part_number: matchedRfqItem?.part_number || '',
+                quantity: item.quantity || 0,
+                unit: item.unit || '',
+                unit_price: item.unit_price || 0,
+                total_price: item.total_price || 0,
+                lead_time_days: item.lead_time_days,
+                notes: item.notes || '',
+              };
+            });
+            setItems(existingItems);
+            console.log('✅ 已加载现有报价数据:', existingItems);
+          } else {
+            // 没有报价，从 RFQ 初始化
+            initializeItemsFromRFQ(data);
+          }
         } else {
-          // Initialize items from RFQ
+          // API 调用失败，从 RFQ 初始化
           initializeItemsFromRFQ(data);
         }
-      } else {
-        // No existing quotation, initialize from RFQ
+      } catch (quotError) {
+        console.error('Error loading quotations:', quotError);
+        // 出错时从 RFQ 初始化
         initializeItemsFromRFQ(data);
       }
     } catch (error) {
@@ -108,9 +133,15 @@ export default function NewQuotationPage() {
   };
 
   const initializeItemsFromRFQ = (data: any) => {
-    const initialItems: QuotationItem[] = (data.items || []).map((item: any) => ({
+    // 优先使用 rfq_items 表数据（包含完整的 SKU 和 Part Number）
+    const sourceItems = (data.rfq_items && data.rfq_items.length > 0) 
+      ? data.rfq_items 
+      : (data.items || []);
+    
+    const initialItems: QuotationItem[] = sourceItems.map((item: any) => ({
       product_name: item.product_name || '',
       sku: item.sku || '',
+      part_number: item.part_number || '',
       quantity: item.quantity || 0,
       unit: item.unit || '',
       unit_price: 0,
@@ -364,6 +395,7 @@ export default function NewQuotationPage() {
                     <TableRow>
                       <TableHead>产品名称</TableHead>
                       <TableHead>SKU</TableHead>
+                      <TableHead>Part Number</TableHead>
                       <TableHead>数量</TableHead>
                       <TableHead>单位</TableHead>
                       <TableHead>单价 ({currency})</TableHead>
@@ -375,7 +407,12 @@ export default function NewQuotationPage() {
                     {items.map((item, index) => (
                       <TableRow key={index}>
                         <TableCell className="font-medium">{item.product_name}</TableCell>
-                        <TableCell>{item.sku}</TableCell>
+                        <TableCell>
+                          <span className="font-mono text-sm">{item.sku || '-'}</span>
+                        </TableCell>
+                        <TableCell>
+                          <span className="font-mono text-sm">{item.part_number || '-'}</span>
+                        </TableCell>
                         <TableCell>
                           <Input
                             type="number"

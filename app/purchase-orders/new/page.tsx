@@ -133,7 +133,7 @@ function NewPurchaseOrderContent() {
     
     // 如果已选择供应商，尝试从RFQ报价中获取价格
     let quotationPrices: Record<string, number> = {};
-    let findPriceFunc: ((sku: string, productName: string) => { price: number, source: string } | null) | null = null;
+    let findPriceFunc: ((sku: string, productName: string, partNumber?: string) => { price: number, source: string } | null) | null = null;
     
     if (selectedSupplier?.id) {
       try {
@@ -166,28 +166,46 @@ function NewPurchaseOrderContent() {
               
               for (const item of quotation.items) {
                 const sku = item.sku || item.product_sku;
+                const partNumber = item.part_number || item.partNumber;
                 const unitPrice = item.unit_price;
                 
-                console.log('  📦 产品:', { sku, product_name: item.product_name, unit_price: unitPrice });
+                console.log('  📦 产品:', { sku, part_number: partNumber, product_name: item.product_name, unit_price: unitPrice });
                 
-                // 只保存有SKU和单价的产品
-                if (sku && unitPrice) {
-                  priceMap[sku] = { price: unitPrice, source: `SKU:${sku}` };
-                  console.log(`    ✅ 保存价格: SKU=${sku}, 单价=${unitPrice}`);
-                } else if (!sku) {
-                  console.log(`    ⚠️ 跳过：缺少SKU`);
+                // 保存价格：支持SKU或Part Number
+                if (unitPrice) {
+                  if (sku) {
+                    priceMap[`sku:${sku}`] = { price: unitPrice, source: `SKU:${sku}` };
+                    console.log(`    ✅ 按SKU保存: ${sku} = ${unitPrice}`);
+                  }
+                  if (partNumber) {
+                    priceMap[`pn:${partNumber}`] = { price: unitPrice, source: `Part#:${partNumber}` };
+                    console.log(`    ✅ 按Part Number保存: ${partNumber} = ${unitPrice}`);
+                  }
+                  if (!sku && !partNumber) {
+                    console.log(`    ⚠️ 跳过：缺少SKU和Part Number`);
+                  }
+                } else {
+                  console.log(`    ⚠️ 跳过：缺少单价`);
                 }
               }
             }
           }
           
-          // 构建SKU精确匹配查询函数
-          findPriceFunc = (sku: string, productName: string) => {
-            if (sku && priceMap[sku]) {
-              console.log(`  🎯 SKU匹配成功: ${sku} = ${priceMap[sku].price}`);
-              return priceMap[sku];
+          // 构建智能匹配查询函数：支持SKU和Part Number
+          findPriceFunc = (sku: string, productName: string, partNumber?: string) => {
+            // 1. 优先按SKU匹配
+            if (sku && priceMap[`sku:${sku}`]) {
+              console.log(`  🎯 SKU匹配成功: ${sku} = ${priceMap[`sku:${sku}`].price}`);
+              return priceMap[`sku:${sku}`];
             }
-            console.log(`  ❌ 未找到SKU报价: ${sku}`);
+            
+            // 2. 其次按Part Number匹配
+            if (partNumber && priceMap[`pn:${partNumber}`]) {
+              console.log(`  🎯 Part Number匹配成功: ${partNumber} = ${priceMap[`pn:${partNumber}`].price}`);
+              return priceMap[`pn:${partNumber}`];
+            }
+            
+            console.log(`  ❌ 未找到报价: SKU=${sku}, Part#=${partNumber}`);
             return null;
           };
           
@@ -211,7 +229,8 @@ function NewPurchaseOrderContent() {
       let usedQuotation = false;
       
       if (findPriceFunc) {
-        const result = findPriceFunc(product.sku, product.product_name);
+        const partNumber = (product as any).part_number;
+        const result = findPriceFunc(product.sku, product.product_name, partNumber);
         if (result) {
           quotationPrice = result.price;
           priceSource = result.source;
@@ -223,7 +242,8 @@ function NewPurchaseOrderContent() {
       const defaultPrice = (product as any).price_without_tax || (product as any).price_with_tax || 0;
       const unit_cost = quotationPrice || defaultPrice;
       
-      console.log(`💵 产品 ${product.product_name} (${product.sku}):`, {
+      const partNumber = (product as any).part_number;
+      console.log(`💵 产品 ${product.product_name} (SKU:${product.sku}, Part#:${partNumber}):`, {
         quotationPrice,
         priceSource,
         defaultPrice,

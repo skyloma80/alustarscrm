@@ -31,7 +31,6 @@ import {
 } from '@/components/ui/select';
 import {
   ArrowLeft,
-  Star,
   TrendingDown,
   Clock,
   DollarSign,
@@ -41,6 +40,9 @@ import {
   Sparkles,
   AlertCircle,
   CheckCircle,
+  FileText,
+  Users,
+  User,
 } from 'lucide-react';
 import { RFQRecord, RFQSupplierRecordWithDetails, SupplierQuotation } from '@/lib/types/rfq';
 
@@ -51,11 +53,14 @@ export default function RFQComparisonPage() {
   const [supplierRecords, setSupplierRecords] = useState<RFQSupplierRecordWithDetails[]>([]);
   const [selectedRfq, setSelectedRfq] = useState<string>('');
   const [loading, setLoading] = useState(true);
-  const [preferredSuppliers, setPreferredSuppliers] = useState<Set<string>>(new Set());
   const [aiAnalysis, setAiAnalysis] = useState<any>(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [showAnalysis, setShowAnalysis] = useState(false);
-  const [applyingRecommendation, setApplyingRecommendation] = useState(false);
+  
+  // 采购计划相关状态
+  const [showPlanDialog, setShowPlanDialog] = useState(false);
+  const [planType, setPlanType] = useState<'single' | 'mixed'>('mixed');
+  const [generatingPlan, setGeneratingPlan] = useState(false);
   
   const [resultDialog, setResultDialog] = useState<{
     open: boolean;
@@ -85,17 +90,38 @@ export default function RFQComparisonPage() {
         setRfq(data);
         setSelectedRfq(data.rfq_number);
         
-        // Filter suppliers with quotations
-        const recordsWithQuotations = (data.rfq_suppliers || []).filter(
-          (record: RFQSupplierRecordWithDetails) => record.quotation && record.reply_status === 'replied'
-        );
+        // 从新的 quotations API 获取报价数据
+        const quotationsRes = await fetch(`/api/rfqs/${params?.id}/quotations`);
+        if (!quotationsRes.ok) {
+          console.error('Failed to load quotations');
+          router.push(`/rfqs/${params?.id}`);
+          return;
+        }
+        
+        const quotationsData = await quotationsRes.json();
+        const suppliersWithQuotations = quotationsData.suppliers || [];
+        
+        console.log('📊 获取到的报价数据:', suppliersWithQuotations);
         
         // 只允许多家供应商报价的情况访问比价页面
-        if (recordsWithQuotations.length <= 1) {
+        if (suppliersWithQuotations.length <= 1) {
           console.log('⚠️ 只有1家或更少供应商报价，跳转回RFQ详情页');
           router.push(`/rfqs/${params?.id}`);
           return;
         }
+        
+        // 转换数据格式以匹配原有的 RFQSupplierRecordWithDetails 类型
+        const recordsWithQuotations = suppliersWithQuotations.map((s: any) => ({
+          id: s.supplier.id,
+          rfq_id: params?.id,
+          supplier_id: s.supplier.id,
+          reply_status: 'replied',
+          suppliers: s.supplier,
+          quotation: s.quotation
+        }));
+        
+        console.log('✅ 转换后的报价记录:', recordsWithQuotations);
+        console.log('📦 第一个报价的明细:', recordsWithQuotations[0]?.quotation?.items);
         
         setSupplierRecords(recordsWithQuotations);
         
@@ -118,17 +144,6 @@ export default function RFQComparisonPage() {
     }
   };
 
-  const togglePreferred = (supplierId: string) => {
-    setPreferredSuppliers(prev => {
-      const newSet = new Set(prev);
-      if (newSet.has(supplierId)) {
-        newSet.delete(supplierId);
-      } else {
-        newSet.add(supplierId);
-      }
-      return newSet;
-    });
-  };
 
   const getBestValue = (field: keyof SupplierQuotation, type: 'min' | 'max' = 'min') => {
     const values = supplierRecords
@@ -148,11 +163,28 @@ export default function RFQComparisonPage() {
     return bestValue !== null && value === bestValue;
   };
 
-  const formatCurrency = (amount: number | undefined, currency: string = 'USD') => {
+  const formatCurrency = (amount: number | undefined, currency: string = 'CNY') => {
     if (amount === undefined) return '-';
-    return new Intl.NumberFormat('en-US', {
+    
+    // 货币代码映射
+    const currencyMap: { [key: string]: string } = {
+      'CNY': 'CNY',
+      'RMB': 'CNY',
+      '人民币': 'CNY',
+      'USD': 'USD',
+      '美元': 'USD',
+      'EUR': 'EUR',
+      '欧元': 'EUR',
+    };
+    
+    const normalizedCurrency = currencyMap[currency?.toUpperCase()] || currency || 'CNY';
+    
+    // 使用中文环境格式化人民币
+    const locale = normalizedCurrency === 'CNY' ? 'zh-CN' : 'en-US';
+    
+    return new Intl.NumberFormat(locale, {
       style: 'currency',
-      currency: currency,
+      currency: normalizedCurrency,
     }).format(amount);
   };
 
@@ -193,65 +225,98 @@ export default function RFQComparisonPage() {
     }
   };
 
-  const handleApplyAIRecommendation = async () => {
-    if (!aiAnalysis?.item_recommendations) {
-      setResultDialog({
-        open: true,
-        type: 'error',
-        title: '无法应用推荐',
-        message: '未找到AI推荐数据',
-      });
-      return;
-    }
 
-    setApplyingRecommendation(true);
+  // 打开采购计划对话框
+  const handleOpenPlanDialog = () => {
+    // AI 分析完成后，默认选择混合方案（AI 推荐）
+    setPlanType('mixed');
+    setShowPlanDialog(true);
+  };
+
+  // 生成采购计划
+  const handleGeneratePlan = async () => {
+    setGeneratingPlan(true);
     try {
-      // 转换AI推荐为selections格式
-      const selections = aiAnalysis.item_recommendations.map((item: any) => ({
-        rfq_item_id: item.rfq_item_id,
-        product_id: item.product_id,
-        quotation_id: item.best_quotation_id,
-        quotation_item_id: item.best_quotation_item_id,
-        supplier_id: item.best_supplier_id,
-        unit_price: item.best_price,
-        currency: rfq?.currency || 'USD',
-        selection_reason: 'ai_recommended',
-        selection_notes: item.reason || 'AI推荐最优方案',
-      }));
+      let requestBody: any;
 
-      const res = await fetch(`/api/rfqs/${params?.id}/save-selections`, {
+      // 验证 AI 分析数据
+      if (!aiAnalysis?.item_recommendations) {
+        setResultDialog({
+          open: true,
+          type: 'error',
+          title: '无法生成订单',
+          message: '请先进行 AI 智能分析',
+        });
+        setGeneratingPlan(false);
+        return;
+      }
+
+      if (planType === 'single') {
+        // 单一供应商方案：选择总价最低的供应商
+        const lowestPriceRecord = supplierRecords.reduce((prev, current) => {
+          const prevPrice = (prev.quotation as SupplierQuotation)?.total_price || Infinity;
+          const currentPrice = (current.quotation as SupplierQuotation)?.total_price || Infinity;
+          return currentPrice < prevPrice ? current : prev;
+        });
+
+        requestBody = {
+          planType: 'single',
+          singleSupplierId: lowestPriceRecord.supplier_id,
+          aiAnalysis: aiAnalysis, // ✅ 单一供应商方案也需要传递 AI 数据
+        };
+      } else {
+        // 混合方案：使用 AI 推荐
+        requestBody = {
+          planType: 'mixed',
+          aiAnalysis: aiAnalysis,
+        };
+      }
+
+      // 调用 API 生成采购订单 (Draft)
+      const res = await fetch(`/api/rfqs/${params?.id}/generate-purchase-orders`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ selections }),
+        body: JSON.stringify(requestBody),
       });
 
       if (res.ok) {
         const data = await res.json();
+        setShowPlanDialog(false);
+        
+        // 计算总金额
+        const totalAmount = data.orders.reduce((sum: number, order: any) => sum + order.grand_total, 0);
+        
         setResultDialog({
           open: true,
           type: 'success',
-          title: '应用成功',
-          message: data.message || '已保存AI推荐的混合采购方案',
+          title: '采购订单已生成',
+          message: `✅ 已生成 ${data.orders.length} 个采购订单草稿（Draft状态）`,
+          details: data.orders.map((order: any, index: number) => 
+            `${index + 1}. ${order.po_number} - ${order.supplier_name}\n` +
+            `   产品数: ${order.items_count}, 金额: ${order.grand_total.toFixed(2)} CNY`
+          ).join('\n\n') + `\n\n总金额: ${totalAmount.toFixed(2)} CNY\n\n订单状态: Draft (草稿)\n您可以在采购订单页面查看和编辑`,
         });
       } else {
         const error = await res.json();
+        console.error('❌ 生成采购订单失败:', error);
         setResultDialog({
           open: true,
           type: 'error',
-          title: '应用失败',
-          message: error.error || '保存失败',
+          title: '生成失败',
+          message: error.error || '生成采购订单失败',
+          details: error.details || JSON.stringify(error),
         });
       }
     } catch (error) {
-      console.error('Error applying recommendation:', error);
+      console.error('Error generating plan:', error);
       setResultDialog({
         open: true,
         type: 'error',
-        title: '应用失败',
+        title: '生成失败',
         message: '请稍后重试',
       });
     } finally {
-      setApplyingRecommendation(false);
+      setGeneratingPlan(false);
     }
   };
 
@@ -333,27 +398,9 @@ export default function RFQComparisonPage() {
                     <TableHead className="w-1/4 font-semibold">指标</TableHead>
                     {supplierRecords.map((record) => (
                       <TableHead key={record.id} className="w-1/4">
-                        <div className="flex justify-between items-center">
-                          <span className="font-semibold">
-                            {record.suppliers?.name || '未知供应商'}
-                          </span>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => togglePreferred(record.supplier_id)}
-                            className={preferredSuppliers.has(record.supplier_id) 
-                              ? 'text-yellow-500 hover:text-yellow-600' 
-                              : 'text-slate-400 hover:text-primary'}
-                          >
-                            <Star
-                              className="h-4 w-4 mr-1"
-                              fill={preferredSuppliers.has(record.supplier_id) ? 'currentColor' : 'none'}
-                            />
-                            <span className="text-sm font-medium">
-                              {preferredSuppliers.has(record.supplier_id) ? '优选' : '标记'}
-                            </span>
-                          </Button>
-                        </div>
+                        <span className="font-semibold">
+                          {record.suppliers?.name || '未知供应商'}
+                        </span>
                       </TableHead>
                     ))}
                   </TableRow>
@@ -439,7 +486,7 @@ export default function RFQComparisonPage() {
                       const quotation = record.quotation as SupplierQuotation;
                       return (
                         <TableCell key={record.id}>
-                          {quotation?.shipping_terms || quotation?.incoterm || '-'}
+                          {quotation?.delivery_terms || quotation?.incoterm || '-'}
                         </TableCell>
                       );
                     })}
@@ -455,12 +502,22 @@ export default function RFQComparisonPage() {
                     </TableCell>
                   </TableRow>
 
-                  {/* Item Rows */}
-                  {rfq.items.map((rfqItem, index) => (
-                    <TableRow key={index} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                  {/* Item Rows - 优先使用 rfq_items 表数据 */}
+                  {((rfq as any).rfq_items && (rfq as any).rfq_items.length > 0 
+                    ? (rfq as any).rfq_items 
+                    : rfq.items || []
+                  ).map((rfqItem: any, index: number) => (
+                    <TableRow key={rfqItem.id || index} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
                       <TableCell className="font-medium">
-                        <div className="flex flex-col">
+                        <div className="flex flex-col gap-1">
                           <span>产品 {index + 1}: {rfqItem.product_name}</span>
+                          {(rfqItem.sku || rfqItem.part_number) && (
+                            <span className="text-xs text-slate-500 font-mono">
+                              {rfqItem.sku && `SKU: ${rfqItem.sku}`}
+                              {rfqItem.sku && rfqItem.part_number && ' | '}
+                              {rfqItem.part_number && `P/N: ${rfqItem.part_number}`}
+                            </span>
+                          )}
                           <span className="text-xs text-slate-500">
                             需求数量: {rfqItem.quantity} {rfqItem.unit}
                           </span>
@@ -637,31 +694,6 @@ export default function RFQComparisonPage() {
                   </p>
                 </div>
               )}
-              
-              {/* 快捷操作：应用AI推荐 */}
-              <div className="border-t pt-6">
-                <Button
-                  size="lg"
-                  onClick={handleApplyAIRecommendation}
-                  disabled={applyingRecommendation}
-                  className="w-full bg-gradient-to-r from-primary to-primary/80 hover:from-primary/90 hover:to-primary/70"
-                >
-                  {applyingRecommendation ? (
-                    <>
-                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                      应用中...
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircle className="h-4 w-4 mr-2" />
-                      一键应用AI推荐方案（混合采购）
-                    </>
-                  )}
-                </Button>
-                <p className="text-xs text-center text-slate-500 mt-2">
-                  自动保存每个产品的最优供应商选择，成本将同步到报价页面
-                </p>
-              </div>
             </CardContent>
           </Card>
         )}
@@ -690,10 +722,142 @@ export default function RFQComparisonPage() {
               )}
             </Button>
           )}
+          
+          {/* 生成采购计划按钮：只在AI分析完成后显示 */}
+          {aiAnalysis && (
+            <Button
+              size="lg"
+              onClick={handleOpenPlanDialog}
+              disabled={generatingPlan}
+              className="bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700"
+            >
+              <FileText className="h-4 w-4 mr-2" />
+              生成采购订单
+            </Button>
+          )}
         </div>
 
 
       </div>
+
+      {/* 采购计划选择对话框 */}
+      <Dialog open={showPlanDialog} onOpenChange={setShowPlanDialog}>
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <FileText className="h-5 w-5 text-green-600" />
+              生成采购计划
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <p className="text-sm text-muted-foreground">
+              请选择采购计划类型：
+            </p>
+            
+            {/* 单一供应商选项 */}
+            <div
+              className={`p-4 border-2 rounded-lg cursor-pointer transition-all ${
+                planType === 'single'
+                  ? 'border-green-600 bg-green-50 dark:bg-green-900/20'
+                  : 'border-gray-200 hover:border-gray-300'
+              }`}
+              onClick={() => setPlanType('single')}
+            >
+              <div className="flex items-start gap-3">
+                <div className={`mt-0.5 ${planType === 'single' ? 'text-green-600' : 'text-gray-400'}`}>
+                  <User className="h-5 w-5" />
+                </div>
+                <div className="flex-1">
+                  <h3 className="font-semibold mb-1">单一供应商方案</h3>
+                  <p className="text-sm text-muted-foreground">
+                    忽略 AI 推荐，选择总价最低的单一供应商，管理简单
+                  </p>
+                  {(() => {
+                    const lowestPriceRecord = supplierRecords.reduce((prev, current) => {
+                      const prevPrice = (prev.quotation as SupplierQuotation)?.total_price || Infinity;
+                      const currentPrice = (current.quotation as SupplierQuotation)?.total_price || Infinity;
+                      return currentPrice < prevPrice ? current : prev;
+                    });
+                    const quotation = lowestPriceRecord.quotation as SupplierQuotation;
+                    return (
+                      <div className="mt-2 text-xs text-green-600">
+                        将选择：{lowestPriceRecord.suppliers?.name} - {formatCurrency(quotation?.total_price, quotation?.currency)}
+                      </div>
+                    );
+                  })()}
+                </div>
+              </div>
+            </div>
+
+            {/* 混合方案选项 */}
+            <div
+              className={`p-4 border-2 rounded-lg transition-all ${
+                aiAnalysis?.item_recommendations
+                  ? `cursor-pointer ${
+                      planType === 'mixed'
+                        ? 'border-green-600 bg-green-50 dark:bg-green-900/20'
+                        : 'border-gray-200 hover:border-gray-300'
+                    }`
+                  : 'border-gray-200 opacity-50 cursor-not-allowed'
+              }`}
+              onClick={() => aiAnalysis?.item_recommendations && setPlanType('mixed')}
+            >
+              <div className="flex items-start gap-3">
+                <div className={`mt-0.5 ${planType === 'mixed' && aiAnalysis?.item_recommendations ? 'text-green-600' : 'text-gray-400'}`}>
+                  <Users className="h-5 w-5" />
+                </div>
+                <div className="flex-1">
+                  <h3 className="font-semibold mb-1 flex items-center gap-2">
+                    混合采购方案（AI 推荐）
+                    {aiAnalysis?.item_recommendations && (
+                      <Badge variant="secondary" className="text-xs">
+                        <Sparkles className="h-3 w-3 mr-1" />
+                        智能推荐
+                      </Badge>
+                    )}
+                  </h3>
+                  <p className="text-sm text-muted-foreground">
+                    {aiAnalysis?.item_recommendations
+                      ? '为每个产品选择最优供应商，最大化性价比'
+                      : '需要先进行 AI 智能分析'}
+                  </p>
+                  {aiAnalysis?.cost_analysis && (
+                    <div className="mt-2 text-xs space-y-1">
+                      <div className="text-green-600">
+                        预计总价：{formatCurrency(aiAnalysis.cost_analysis.recommended_plan_total, rfq?.currency || 'CNY')}
+                      </div>
+                      {aiAnalysis.cost_analysis.savings > 0 && (
+                        <div className="text-orange-600">
+                          节省：{formatCurrency(aiAnalysis.cost_analysis.savings, rfq?.currency || 'CNY')} 
+                          ({aiAnalysis.cost_analysis.savings_percentage?.toFixed(1)}%)
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowPlanDialog(false)}>
+              取消
+            </Button>
+            <Button onClick={handleGeneratePlan} disabled={generatingPlan}>
+              {generatingPlan ? (
+                <>
+                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                  生成中...
+                </>
+              ) : (
+                <>
+                  <CheckCircle className="h-4 w-4 mr-2" />
+                  确认生成
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* 结果对话框 */}
       <Dialog open={resultDialog.open} onOpenChange={(open) => setResultDialog({ ...resultDialog, open })}>

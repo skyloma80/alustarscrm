@@ -135,6 +135,29 @@ const CONFIG = {
       },
     },
     {
+      key: "rfq_number",
+      label: "来源RFQ",
+      sortable: false,
+      render: (value: string, row: any) => {
+        if (!value) return <span className="text-muted-foreground">-</span>;
+        return (
+          <div className="flex items-center gap-2">
+            <Link
+              href={`/rfqs/${row.rfq_id}`}
+              className="text-primary hover:underline font-medium"
+            >
+              {value}
+            </Link>
+            {row.is_mixed_procurement && (
+              <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-200">
+                混合采购
+              </Badge>
+            )}
+          </div>
+        );
+      },
+    },
+    {
       key: "supplier_name",
       label: "供应商",
       sortable: true,
@@ -290,12 +313,13 @@ export default function PurchaseOrdersPage({ config = CONFIG }: ListPageTemplate
   const loadData = async () => {
     setLoading(true)
     try {
-      // 构建查询，包含关联的项目信息
+      // 构建查询，包含关联的项目和RFQ信息
       let query = supabase
         .from(config.table)
         .select(`
           *,
-          projects(id, name)
+          projects(id, name),
+          rfqs:rfq_id(id, rfq_number)
         `, { count: "exact" })
 
       // 搜索
@@ -336,10 +360,20 @@ export default function PurchaseOrdersPage({ config = CONFIG }: ListPageTemplate
 
       if (error) throw error
 
-      // 转换数据，添加项目名称
+      // 统计每个RFQ关联的订单数量（用于标识混合采购）
+      const rfqOrderCounts = new Map<string, number>();
+      (results || []).forEach((row: any) => {
+        if (row.rfq_id) {
+          rfqOrderCounts.set(row.rfq_id, (rfqOrderCounts.get(row.rfq_id) || 0) + 1);
+        }
+      });
+
+      // 转换数据，添加项目名称和RFQ信息
       const transformedData = (results || []).map((row: any) => ({
         ...row,
         project_name: row.projects?.name || null,
+        rfq_number: row.rfqs?.rfq_number || null,
+        is_mixed_procurement: row.rfq_id && (rfqOrderCounts.get(row.rfq_id) || 0) > 1,
       }))
 
       setData(transformedData)

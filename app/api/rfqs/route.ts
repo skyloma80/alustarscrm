@@ -89,15 +89,21 @@ export async function POST(request: Request) {
         body.supplier_ids = formData.getAll('supplier_ids[]');
       }
       
-      // 处理项目
+      // 处理项目（完整字段）
       const items = [];
       let index = 0;
       while (formData.has(`items[${index}][product_name]`)) {
+        const targetPrice = formData.get(`items[${index}][target_price]`);
         items.push({
           product_name: formData.get(`items[${index}][product_name]`),
+          product_name_cn: formData.get(`items[${index}][product_name_cn]`) || '',
           description: formData.get(`items[${index}][description]`) || '',
+          sku: formData.get(`items[${index}][sku]`) || '',
+          part_number: formData.get(`items[${index}][part_number]`) || '',
           quantity: parseInt(formData.get(`items[${index}][quantity]`) as string) || 0,
-          unit: formData.get(`items[${index}][unit]`) || '',
+          unit: formData.get(`items[${index}][unit]`) || 'PCS',
+          target_price: targetPrice ? parseFloat(targetPrice as string) : null,
+          currency: formData.get(`items[${index}][currency]`) || 'USD',
           remarks: formData.get(`items[${index}][remarks]`) || ''
         });
         index++;
@@ -105,6 +111,12 @@ export async function POST(request: Request) {
       if (items.length > 0) {
         body.items = items;
       }
+
+      // 🔍 LOG: FormData 中解析的产品明细
+      console.log('\n========== RFQ 创建 - FormData 解析结果 ==========');
+      console.log('产品明细数量:', items.length);
+      console.log('产品明细内容:', JSON.stringify(items, null, 2));
+      console.log('==================================================\n');
       
       // 处理文件
       const files = formData.getAll('files') as File[];
@@ -143,28 +155,65 @@ export async function POST(request: Request) {
       body = await request.json();
     }
 
-    // 生成RFQ编号
-    const { data: lastRfq } = await supabase
+    // 生成RFQ编号 (格式: RFQ-YYYY-NNNNN) - 带重复检查和重试
+    const currentYear = new Date().getFullYear();
+    let rfqNumber: string = '';
+    
+    // 首先查询当年最大的 RFQ 编号
+    const { data: lastRfqs, error: queryError } = await supabase
       .from('rfqs')
       .select('rfq_number')
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .single();
+      .like('rfq_number', `RFQ-${currentYear}-%`)
+      .order('rfq_number', { ascending: false })
+      .limit(1);
 
-    let rfqNumber = 'RFQ-' + new Date().getFullYear() + '-' + String(new Date().getMonth() + 1).padStart(2, '0') + '-001';
+    let startNum = 1;
     
-    if (lastRfq?.rfq_number) {
-      const match = lastRfq.rfq_number.match(/RFQ-(\d{4})-(\d{2})-(\d{3})/);
+    if (queryError) {
+      console.error('Error querying last RFQ:', queryError);
+      // 如果查询失败，使用随机起始数
+      startNum = Math.floor(Math.random() * 90000) + 10000;
+    } else if (lastRfqs && lastRfqs.length > 0) {
+      // 从最后一个编号中提取序号
+      const match = lastRfqs[0].rfq_number.match(/RFQ-(\d{4})-(\d{5})/);
       if (match) {
-        const [, year, month, num] = match;
-        const currentYear = new Date().getFullYear();
-        const currentMonth = new Date().getMonth() + 1;
-        
-        if (parseInt(year) === currentYear && parseInt(month) === currentMonth) {
-          const nextNum = String(parseInt(num) + 1).padStart(3, '0');
-          rfqNumber = `RFQ-${year}-${month}-${nextNum}`;
+        startNum = parseInt(match[2]) + 1;
+      }
+    }
+
+    // 尝试生成唯一编号，最多尝试 20 次
+    const maxAttempts = 20;
+    for (let attempts = 0; attempts < maxAttempts; attempts++) {
+      const currentNum = startNum + attempts;
+      const candidateNumber = `RFQ-${currentYear}-${String(currentNum).padStart(5, '0')}`;
+      
+      // 检查编号是否已存在
+      const { data: existingRfq, error: checkError } = await supabase
+        .from('rfqs')
+        .select('rfq_number')
+        .eq('rfq_number', candidateNumber)
+        .maybeSingle();
+
+      if (checkError) {
+        console.error('Error checking RFQ number:', checkError);
+        continue; // 跳过这次，尝试下一个编号
+      }
+
+      if (!existingRfq) {
+        // 编号不存在，可以使用
+        rfqNumber = candidateNumber;
+        console.log(`🔢 生成 RFQ 编号: ${rfqNumber} (尝试 ${attempts + 1} 次)`);
+        break;
+      } else {
+        // 编号已存在，继续尝试下一个编号
+        if (attempts < 5) {
+          console.warn(`⚠️  RFQ 编号 ${candidateNumber} 已存在，尝试下一个... (${attempts + 1}/${maxAttempts})`);
         }
       }
+    }
+
+    if (!rfqNumber) {
+      throw new Error(`无法生成唯一的 RFQ 编号（已尝试 ${maxAttempts} 次），请稍后重试`);
     }
 
     // 处理附件 - 上传本地文件到 Supabase 存储
@@ -231,7 +280,7 @@ export async function POST(request: Request) {
       response_deadline: body.response_deadline,
       required_by_date: body.required_by_date,
       expected_delivery_date: body.expected_delivery_date,
-      items: body.items,
+      // items 字段已移除，产品明细存储在 rfq_items 表中
       currency: body.currency || 'USD',
       incoterm: body.incoterm,
       payment_terms: body.payment_terms,
@@ -244,6 +293,13 @@ export async function POST(request: Request) {
       sent_at: null, // Will be set after successful email sending
     };
 
+    // 🔍 LOG: 准备保存 RFQ 主记录
+    console.log('\n========== 保存 RFQ 主记录 ==========');
+    console.log('RFQ 编号:', rfqNumber);
+    console.log('标题:', body.title);
+    console.log('产品明细数量:', body.items?.length || 0);
+    console.log('=====================================\n');
+
     const { data: rfq, error: rfqError } = await supabase
       .from('rfqs')
       .insert(rfqData)
@@ -251,8 +307,63 @@ export async function POST(request: Request) {
       .single();
 
     if (rfqError) {
-      console.error('Error creating RFQ record:', rfqError);
+      console.error('\n❌ Error creating RFQ record:', rfqError);
       throw rfqError;
+    }
+
+    console.log('✅ RFQ 主记录保存成功, ID:', rfq.id, '\n');
+
+    // 创建 rfq_items 表记录（关系型数据，包含完整的 SKU 和 Part Number）
+    if (body.items && body.items.length > 0) {
+      const rfqItems = body.items.map((item: any, index: number) => ({
+        rfq_id: rfq.id,
+        product_id: item.product_id || null,
+        product_name: item.product_name,
+        product_name_cn: item.product_name_cn || null,
+        description: item.description || null,
+        sku: item.sku || null,
+        part_number: item.part_number || null,
+        quantity: item.quantity,
+        unit: item.unit || 'PCS',
+        target_price: item.target_price || null,
+        currency: item.currency || body.currency || 'USD',
+        required_specs: item.required_specs || null,
+        sort_order: index,
+        remarks: item.remarks || null,
+      }));
+
+      // 🔍 LOG: 准备插入 rfq_items 表
+      console.log('\n========== 保存产品明细到 rfq_items 表 ==========');
+      console.log('RFQ ID:', rfq.id);
+      console.log('产品记录数量:', rfqItems.length);
+      console.log('产品记录详情:');
+      rfqItems.forEach((item: any, idx: number) => {
+        console.log(`  [${idx + 1}] ${item.product_name}`);
+        console.log(`      - SKU: ${item.sku || '(空)'}`);
+        console.log(`      - Part Number: ${item.part_number || '(空)'}`);
+        console.log(`      - 数量: ${item.quantity} ${item.unit}`);
+      });
+      console.log('================================================\n');
+
+      const { error: itemsError } = await supabase
+        .from('rfq_items')
+        .insert(rfqItems);
+
+      if (itemsError) {
+        console.error('\n❌ Error creating RFQ items:', itemsError);
+        // 如果产品明细创建失败，删除已创建的 RFQ 记录以保持数据一致性
+        await supabase.from('rfqs').delete().eq('id', rfq.id);
+        throw new Error('Failed to create RFQ items: ' + itemsError.message);
+      }
+
+      // 🔍 LOG: 产品明细保存成功
+      console.log('\n✅ 产品明细保存成功');
+      console.log(`   已保存 ${rfqItems.length} 条产品记录到 rfq_items 表\n`);
+    } else {
+      // 🔍 LOG: 没有产品明细
+      console.log('\n⚠️  警告: 没有产品明细数据');
+      console.log('   body.items:', body.items);
+      console.log('');
     }
 
     // 获取供应商信息（包含邮箱）- 无论状态如何都应该创建供应商关联记录
@@ -361,6 +472,13 @@ export async function POST(request: Request) {
           .eq('user_id', user.id)
           .single();
 
+        // 获取 RFQ 产品明细
+        const { data: rfqItems } = await supabase
+          .from('rfq_items')
+          .select('*')
+          .eq('rfq_id', rfq.id)
+          .order('sort_order');
+
         // Send emails to each supplier
         const emailPromises = suppliers.map(async (supplier) => {
           try {
@@ -371,7 +489,7 @@ export async function POST(request: Request) {
                 rfqNumber: rfq.rfq_number,
                 issueDate: rfq.issue_date,
                 responseDeadline: rfq.response_deadline,
-                items: rfq.items,
+                items: rfqItems || [],
                 specialInstructions: rfq.special_instructions,
                 attachments: emailAttachments,
               },

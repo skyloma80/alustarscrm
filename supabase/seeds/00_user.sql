@@ -4,6 +4,9 @@
 -- 创建admin账号和测试用户
 -- 执行顺序：最先执行（文件名以00开头）
 
+-- pgcrypto 扩展已在 migrations 中创建（extensions schema）
+-- 使用 extensions.gen_salt() 和 extensions.crypt() 调用函数
+
 -- 删除可能存在的旧用户（避免ID冲突）
 DELETE FROM auth.users WHERE email IN ('admin@alustars.com', 'test@alustars.com');
 
@@ -30,7 +33,7 @@ INSERT INTO auth.users (
     'authenticated',
     'authenticated',
     'admin@alustars.com',
-    crypt('admin123456', gen_salt('bf')),
+    extensions.crypt('admin123456', extensions.gen_salt('bf')),
     NOW(),
     '{"provider":"email","providers":["email"]}',
     '{"name":"Admin User","role":"admin"}',
@@ -65,7 +68,7 @@ INSERT INTO auth.users (
     'authenticated',
     'authenticated',
     'test@alustars.com',
-    crypt('test123456', gen_salt('bf')),
+    extensions.crypt('test123456', extensions.gen_salt('bf')),
     NOW(),
     '{"provider":"email","providers":["email"]}',
     '{"name":"Test User","role":"user"}',

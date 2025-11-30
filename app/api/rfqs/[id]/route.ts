@@ -36,6 +36,22 @@ export async function GET(
             email,
             phone
           )
+        ),
+        rfq_items (
+          id,
+          product_id,
+          product_name,
+          product_name_cn,
+          description,
+          sku,
+          part_number,
+          quantity,
+          unit,
+          target_price,
+          currency,
+          required_specs,
+          sort_order,
+          remarks
         )
       `)
       .eq('id', id)

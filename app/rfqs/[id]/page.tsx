@@ -37,23 +37,23 @@ import {
   Upload,
   BarChart3,
   DollarSign,
+  Bot,
+  Settings,
 } from 'lucide-react';
 import { RFQRecord, RFQSupplierRecord, SupplierQuotation } from '@/lib/types/rfq';
 
 const statusColors: Record<string, string> = {
-  'Draft': 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200',
-  'Sent': 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200',
-  'Responded': 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200',
-  'Closed': 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200',
-  'Cancelled': 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200',
+  'draft': 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200',
+  'sent': 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200',
+  'quoted': 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200',
+  'closed': 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200',
 };
 
 const statusLabels: Record<string, string> = {
-  'Draft': '草稿',
-  'Sent': '已发送',
-  'Responded': '已回复',
-  'Closed': '已关闭',
-  'Cancelled': '已取消',
+  'draft': '草稿',
+  'sent': '已发送',
+  'quoted': '已报价',
+  'closed': '已关闭',
 };
 
 const supplierStatusColors: Record<string, string> = {
@@ -89,10 +89,12 @@ export default function RFQDetailPage() {
   const [loading, setLoading] = useState(true);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [errorDialog, setErrorDialog] = useState<{ open: boolean; message: string }>({ open: false, message: '' });
+  const [quotationsCount, setQuotationsCount] = useState(0);
 
   useEffect(() => {
     if (params?.id) {
       loadRFQ();
+      loadQuotations();
     }
   }, [params?.id]);
 
@@ -103,13 +105,25 @@ export default function RFQDetailPage() {
         const data = await res.json();
         setRfq(data);
       } else {
-        router.push('/rfqs');
+        console.error('Failed to load RFQ');
       }
     } catch (error) {
       console.error('Error loading RFQ:', error);
-      router.push('/rfqs');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadQuotations = async () => {
+    try {
+      const res = await fetch(`/api/rfqs/${params?.id}/quotations`);
+      if (res.ok) {
+        const data = await res.json();
+        const count = data.suppliers?.length || 0;
+        setQuotationsCount(count);
+      }
+    } catch (error) {
+      console.error('Error loading quotations:', error);
     }
   };
 
@@ -225,14 +239,9 @@ export default function RFQDetailPage() {
     }
   };
 
-  const hasQuotations = (rfq as any)?.rfq_suppliers?.some(
-    (record: RFQSupplierRecord) => record.quotation && record.reply_status === 'replied'
-  );
-
-  // 计算已回复的供应商数量
-  const repliedSuppliersCount = (rfq as any)?.rfq_suppliers?.filter(
-    (record: RFQSupplierRecord) => record.quotation && record.reply_status === 'replied'
-  ).length || 0;
+  // 使用从 quotations API 获取的数量
+  const hasQuotations = quotationsCount > 0;
+  const repliedSuppliersCount = quotationsCount;
 
   if (loading) {
     return (
@@ -279,7 +288,7 @@ export default function RFQDetailPage() {
             </div>
           </div>
           <div className="flex gap-2">
-            {rfq.status === 'Draft' && (
+            {rfq.status === 'draft' && (
               <Button
                 variant="default"
                 size="sm"
@@ -312,8 +321,17 @@ export default function RFQDetailPage() {
                 比价分析
               </Button>
             )}
+            {/* AI 配置按钮 */}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => router.push(`/rfqs/${params?.id}/ai-config`)}
+            >
+              <Bot className="h-4 w-4 mr-2" />
+              AI 配置
+            </Button>
             {/* 只有草稿状态才能编辑和删除 */}
-            {rfq.status === 'Draft' && (
+            {rfq.status === 'draft' && (
               <>
                 <Button variant="outline" size="sm" onClick={() => router.push(`/rfqs/${params?.id}/edit`)}>
                   <Edit className="h-4 w-4 mr-2" />
@@ -397,14 +415,16 @@ export default function RFQDetailPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Item Name / Description</TableHead>
-                  <TableHead>SKU / Part Number</TableHead>
+                  <TableHead>SKU</TableHead>
+                  <TableHead>Part Number</TableHead>
                   <TableHead className="text-right">Quantity</TableHead>
                   <TableHead>Unit</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {rfq.items.map((item, index) => (
-                  <TableRow key={index}>
+                {/* 使用 rfq_items 表数据 */}
+                {((rfq as any).rfq_items || []).map((item: any, index: number) => (
+                  <TableRow key={item.id || index}>
                     <TableCell>
                       <div className="flex flex-col">
                         <span className="font-medium">{item.product_name}</span>
@@ -413,7 +433,12 @@ export default function RFQDetailPage() {
                         )}
                       </div>
                     </TableCell>
-                    <TableCell>{item.sku || item.part_number || '-'}</TableCell>
+                    <TableCell>
+                      <span className="font-mono text-sm">{item.sku || '-'}</span>
+                    </TableCell>
+                    <TableCell>
+                      <span className="font-mono text-sm">{item.part_number || '-'}</span>
+                    </TableCell>
                     <TableCell className="text-right">{item.quantity}</TableCell>
                     <TableCell>{item.unit}</TableCell>
                   </TableRow>
