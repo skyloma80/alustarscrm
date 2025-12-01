@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -29,11 +29,12 @@ interface AgentConfig {
 }
 
 interface RFQAgentConfigProps {
-  rfqId: string;
+  rfqId?: string;  // 可选，全局模式不需要
   rfqNumber?: string;
   rfqTitle?: string;
   initialConfig?: AgentConfig;
   onSave?: (config: AgentConfig) => Promise<void>;
+  mode?: 'rfq' | 'global';  // 新增：支持两种模式
 }
 
 const DEFAULT_CONFIG: AgentConfig = {
@@ -99,18 +100,33 @@ export function RFQAgentConfig({
   rfqNumber, 
   rfqTitle, 
   initialConfig, 
-  onSave 
+  onSave,
+  mode = 'rfq'  // 默认为 RFQ 模式
 }: RFQAgentConfigProps) {
   const [config, setConfig] = useState<AgentConfig>(initialConfig || DEFAULT_CONFIG);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [saving, setSaving] = useState(false);
 
+  // 当 initialConfig 变化时更新 config
+  useEffect(() => {
+    if (initialConfig) {
+      setConfig({
+        ...DEFAULT_CONFIG,
+        ...initialConfig,
+        // 如果 prompt 为空，使用默认值
+        prompt: initialConfig.prompt || DEFAULT_CONFIG.prompt,
+      });
+    }
+  }, [initialConfig]);
+
   const handleSave = async () => {
     setSaving(true);
     try {
       if (onSave) {
+        // 使用自定义保存回调
         await onSave(config);
-      } else {
+      } else if (mode === 'rfq' && rfqId) {
+        // RFQ 模式：保存到 rfqs 表
         const supabase = createClient();
         const { error } = await supabase
           .from('rfqs')
@@ -121,9 +137,8 @@ export function RFQAgentConfig({
           .eq('id', rfqId);
 
         if (error) throw error;
+        alert('RFQ Agent 配置已保存');
       }
-
-      alert('RFQ Agent 配置已保存');
     } catch (error) {
       console.error('保存配置失败:', error);
       alert('保存失败，请重试');
@@ -132,19 +147,35 @@ export function RFQAgentConfig({
     }
   };
 
+  // 根据模式显示不同的标题
+  const getTitle = () => {
+    if (mode === 'global') {
+      return {
+        title: 'RFQ 报价分析 Agent',
+        description: '配置全局默认提示词，所有 RFQ 将使用此配置（可在每个 RFQ 中单独覆盖）'
+      };
+    }
+    return {
+      title: 'AI Agent 配置',
+      description: `为 ${rfqTitle || 'RFQ'} (${rfqNumber || rfqId}) 配置专属AI分析`
+    };
+  };
+
+  const titleInfo = getTitle();
+
   return (
     <div className="space-y-6">
       {/* 页面标题 */}
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-2xl font-bold">AI Agent 配置</h2>
+          <h2 className="text-2xl font-bold">{titleInfo.title}</h2>
           <p className="text-muted-foreground">
-            为 {rfqTitle || 'RFQ'} ({rfqNumber || rfqId}) 配置专属AI分析
+            {titleInfo.description}
           </p>
         </div>
         <Badge variant="secondary" className="flex items-center gap-1">
           <Bot className="h-3 w-3" />
-          智能助手
+          {mode === 'global' ? '全局默认' : '智能助手'}
         </Badge>
       </div>
 

@@ -37,6 +37,7 @@ export default function NewCustomerPage() {
 
   const [formData, setFormData] = useState({
     name: "",
+    short_name: "",
     name_cn: "",
     type: "Prospect",
     industry: "",
@@ -253,21 +254,35 @@ export default function NewCustomerPage() {
               <CardDescription>Essential customer details</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="name">
+                  Company Name (Full Name) <span className="text-destructive">*</span>
+                </Label>
+                <Input
+                  id="name"
+                  value={formData.name}
+                  onChange={(e) => handleChange("name", e.target.value)}
+                  onBlur={() => handleBlurCheck('name')}
+                  placeholder="e.g., American Import Solutions LLC"
+                  required
+                />
+                {checkingDuplicate && (
+                  <p className="text-xs text-muted-foreground">Checking for duplicates...</p>
+                )}
+              </div>
+
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="name">
-                    Company Name <span className="text-destructive">*</span>
-                  </Label>
+                  <Label htmlFor="short_name">Company Short Name</Label>
                   <Input
-                    id="name"
-                    value={formData.name}
-                    onChange={(e) => handleChange("name", e.target.value)}
-                    onBlur={() => handleBlurCheck('name')}
-                    required
+                    id="short_name"
+                    value={formData.short_name}
+                    onChange={(e) => handleChange("short_name", e.target.value)}
+                    placeholder="e.g., AIS"
                   />
-                  {checkingDuplicate && (
-                    <p className="text-xs text-muted-foreground">Checking for duplicates...</p>
-                  )}
+                  <p className="text-xs text-muted-foreground">
+                    Used for daily communication
+                  </p>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="name_cn">Company Name (Chinese)</Label>
@@ -347,7 +362,7 @@ export default function NewCustomerPage() {
           <Card className="mb-6">
             <CardHeader>
               <CardTitle>Contact Information</CardTitle>
-              <CardDescription>How to reach this customer</CardDescription>
+              <CardDescription>Location and contact details</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
@@ -405,10 +420,10 @@ export default function NewCustomerPage() {
                 <Label htmlFor="website">Website</Label>
                 <Input
                   id="website"
-                  type="url"
+                  type="text"
                   value={formData.website}
                   onChange={(e) => handleChange("website", e.target.value)}
-                  placeholder="https://"
+                  placeholder="https://example.com"
                 />
               </div>
             </CardContent>

@@ -3,8 +3,10 @@
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Badge } from '@/components/ui/badge'
+import { Plus, FileText, Eye } from 'lucide-react'
 import { formatDate } from '@/lib/utils/date'
 import Link from 'next/link'
 
@@ -127,86 +129,107 @@ export default function RFQsTab({ projectId }: { projectId: string }) {
   if (loading) {
     return (
       <div className="flex items-center justify-center p-8">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-400"></div>
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
       </div>
     )
   }
 
   if (error) {
     return (
-      <div className="p-8 text-center text-red-600">
-        {error}
-      </div>
+      <Card>
+        <CardContent className="p-8 text-center text-destructive">
+          {error}
+        </CardContent>
+      </Card>
     )
   }
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-end mb-4">
-        <Link href={`/rfqs/new?project_id=${projectId}`}>
-          <Button>Create RFQ</Button>
-        </Link>
-      </div>
-
-      {rfqs.length === 0 ? (
-        <div className="text-center py-12 border rounded-lg">
-          <p className="text-muted-foreground">No RFQs found for this project.</p>
-          <Link href={`/rfqs/new?project_id=${projectId}`} className="mt-4 inline-block">
-            <Button variant="outline">Create Your First RFQ</Button>
-          </Link>
-        </div>
-      ) : (
-        <div className="border rounded-lg overflow-hidden">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>RFQ Number</TableHead>
-                <TableHead>Issue Date</TableHead>
-                <TableHead>Deadline</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Suppliers</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rfqs.map((rfq) => (
-                <TableRow key={rfq.id}>
-                  <TableCell className="font-medium">
-                    <Link href={`/rfqs/${rfq.id}`} className="hover:underline">
-                      {rfq.rfq_number}
-                    </Link>
-                  </TableCell>
-                  <TableCell>{formatDate(rfq.issue_date)}</TableCell>
-                  <TableCell>{formatDate(rfq.response_deadline)}</TableCell>
-                  <TableCell>{getStatusBadge(rfq.status)}</TableCell>
-                  <TableCell>
-                    <div className="flex flex-wrap gap-1 max-w-xs">
-                      {rfq.suppliers.slice(0, 3).map((supplier) => (
-                        <div key={supplier.id} className="flex items-center gap-1">
-                          <span className="text-sm truncate max-w-[100px]">{supplier.name}</span>
-                          {getSupplierStatusBadge(supplier.status)}
+      {/* Header */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <FileText className="h-5 w-5" />
+              <CardTitle>Request for Quotation (RFQ)</CardTitle>
+              <Badge variant="secondary">{rfqs.length}</Badge>
+            </div>
+            <Link href={`/rfqs/new?project_id=${projectId}`}>
+              <Button>
+                <Plus className="h-4 w-4 mr-2" />
+                New RFQ
+              </Button>
+            </Link>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {rfqs.length === 0 ? (
+            <div className="text-center py-12">
+              <FileText className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
+              <h3 className="text-lg font-medium mb-2">No Request for Quotation</h3>
+              <p className="text-sm text-muted-foreground mb-4">
+                Create the first RFQ for this project
+              </p>
+              <Link href={`/rfqs/new?project_id=${projectId}`}>
+                <Button>
+                  <Plus className="h-4 w-4 mr-2" />
+                  Create RFQ
+                </Button>
+              </Link>
+            </div>
+          ) : (
+            <div className="border rounded-lg overflow-hidden">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>RFQ Number</TableHead>
+                    <TableHead>Issue Date</TableHead>
+                    <TableHead>Deadline</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Suppliers</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {rfqs.map((rfq) => (
+                    <TableRow key={rfq.id}>
+                      <TableCell className="font-medium">
+                        {rfq.rfq_number}
+                      </TableCell>
+                      <TableCell>{formatDate(rfq.issue_date)}</TableCell>
+                      <TableCell>{formatDate(rfq.response_deadline)}</TableCell>
+                      <TableCell>{getStatusBadge(rfq.status)}</TableCell>
+                      <TableCell>
+                        <div className="flex flex-wrap gap-1 max-w-xs">
+                          {rfq.suppliers.slice(0, 3).map((supplier) => (
+                            <div key={supplier.id} className="flex items-center gap-1">
+                              <span className="text-sm truncate max-w-[100px]">{supplier.name}</span>
+                              {getSupplierStatusBadge(supplier.status)}
+                            </div>
+                          ))}
+                          {rfq.supplier_count > 3 && (
+                            <div className="text-xs text-muted-foreground">
+                              +{rfq.supplier_count - 3} more
+                            </div>
+                          )}
                         </div>
-                      ))}
-                      {rfq.supplier_count > 3 && (
-                        <div className="text-xs text-muted-foreground">
-                          +{rfq.supplier_count - 3} more
-                        </div>
-                      )}
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Link href={`/rfqs/${rfq.id}`}>
-                      <Button variant="ghost" size="sm">
-                        View
-                      </Button>
-                    </Link>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      )}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Link href={`/rfqs/${rfq.id}`}>
+                          <Button variant="ghost" size="sm" title="查看详情">
+                            <Eye className="h-4 w-4" />
+                          </Button>
+                        </Link>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </div>
   )
 }

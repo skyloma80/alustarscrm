@@ -95,7 +95,7 @@ export default function QuotationsTab({ projectId }: QuotationsTabProps) {
   }
 
   const handleDelete = async (quotationId: string) => {
-    if (!confirm('Are you sure you want to delete this QTN?')) return
+    if (!confirm('Are you sure you want to delete this Quotation?')) return
 
     try {
       const { error: deleteError } = await supabase
@@ -109,7 +109,7 @@ export default function QuotationsTab({ projectId }: QuotationsTabProps) {
       fetchQuotations()
     } catch (err: any) {
       console.error('Error deleting quotation:', err)
-      alert(`Failed to delete QTN: ${err.message}`)
+      alert(`Failed to delete Quotation: ${err.message}`)
     }
   }
 
@@ -139,13 +139,13 @@ export default function QuotationsTab({ projectId }: QuotationsTabProps) {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <FileText className="h-5 w-5" />
-              <CardTitle>QTN</CardTitle>
+              <CardTitle>Quotation</CardTitle>
               <Badge variant="secondary">{quotations.length}</Badge>
             </div>
             <Link href={`/quotations/new?project_id=${projectId}`}>
               <Button>
                 <Plus className="h-4 w-4 mr-2" />
-                New QTN
+                New Quotation
               </Button>
             </Link>
           </div>
@@ -154,14 +154,14 @@ export default function QuotationsTab({ projectId }: QuotationsTabProps) {
           {quotations.length === 0 ? (
             <div className="text-center py-12">
               <FileText className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
-              <h3 className="text-lg font-medium mb-2">No QTN</h3>
+              <h3 className="text-lg font-medium mb-2">No Quotation</h3>
               <p className="text-sm text-muted-foreground mb-4">
                 Create the first quotation for this project
               </p>
               <Link href={`/quotations/new?project_id=${projectId}`}>
                 <Button>
                   <Plus className="h-4 w-4 mr-2" />
-                  Create QTN
+                  Create Quotation
                 </Button>
               </Link>
             </div>
@@ -170,7 +170,7 @@ export default function QuotationsTab({ projectId }: QuotationsTabProps) {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>QTN No.</TableHead>
+                    <TableHead>Quotation No.</TableHead>
                     <TableHead>Customer</TableHead>
                     <TableHead>Version</TableHead>
                     <TableHead>Status</TableHead>

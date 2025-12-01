@@ -143,7 +143,7 @@ export default function ConfigPage() {
 
           {/* Main Content Area */}
           <div className="w-full md:w-3/4 lg:w-4/5">
-            <div className="max-w-4xl">{renderContent()}</div>
+            {renderContent()}
           </div>
         </div>
       </div>

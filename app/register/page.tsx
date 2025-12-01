@@ -70,7 +70,7 @@ export default function RegisterPage() {
       firstName: "Admin",
       lastName: "User",
       email: "admin@alustars.com",
-      company: "WedoCRM",
+      company: "AluStartsCRM",
       password: "admin123",
       confirmPassword: "admin123",
     })
@@ -83,7 +83,7 @@ export default function RegisterPage() {
           <div className="flex items-center justify-center mb-4">
             <Building2 className="h-12 w-12 text-primary" />
           </div>
-          <CardTitle className="text-2xl font-bold">WedoCRM</CardTitle>
+          <CardTitle className="text-2xl font-bold">AluStartsCRM</CardTitle>
           <CardDescription>Get started with your account</CardDescription>
         </CardHeader>
         <CardContent>

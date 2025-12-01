@@ -34,6 +34,7 @@ export default function EditSupplierPage() {
 
   const [formData, setFormData] = useState({
     name: "",
+    short_name: "",
     name_cn: "",
     type: "Manufacturer",
     country: "",
@@ -69,6 +70,7 @@ export default function EditSupplierPage() {
 
       setFormData({
         name: data.name || "",
+        short_name: data.short_name || "",
         name_cn: data.name_cn || "",
         type: data.type || "Manufacturer",
         country: data.country || "",
@@ -255,17 +257,31 @@ export default function EditSupplierPage() {
               <CardDescription>Company details and classification</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="name">
+                  Company Name (Full Name) <span className="text-destructive">*</span>
+                </Label>
+                <Input
+                  id="name"
+                  value={formData.name}
+                  onChange={(e) => handleChange("name", e.target.value)}
+                  placeholder="e.g., Shenzhen Electronics Manufacturing Co., Ltd."
+                  required
+                />
+              </div>
+
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="name">
-                    Company Name <span className="text-destructive">*</span>
-                  </Label>
+                  <Label htmlFor="short_name">Company Short Name</Label>
                   <Input
-                    id="name"
-                    value={formData.name}
-                    onChange={(e) => handleChange("name", e.target.value)}
-                    required
+                    id="short_name"
+                    value={formData.short_name}
+                    onChange={(e) => handleChange("short_name", e.target.value)}
+                    placeholder="e.g., SZ Electronics"
                   />
+                  <p className="text-xs text-muted-foreground">
+                    Used for daily communication
+                  </p>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="name_cn">Company Name (Chinese)</Label>

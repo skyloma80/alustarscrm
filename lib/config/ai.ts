@@ -33,7 +33,9 @@ export async function getAIConfig(): Promise<AIConfig> {
       model: config.default_model || 'deepseek-chat',
       temperature: config.default_temperature ?? 0.3,
       max_tokens: config.default_max_tokens || 4000,
-    };
+      // 全局 Agent 提示词通过单独的逻辑读取
+      rfq_analysis_prompt: config.rfq_analysis_prompt,
+    } as any;
   } catch (error) {
     console.error('获取 AI 配置失败:', error);
     throw error;
@@ -54,44 +56,27 @@ export async function isAIServiceAvailable(): Promise<boolean> {
 
 /**
  * 获取 RFQ 的 Agent 配置
- * 优先使用 RFQ 自己的配置，如果没有则使用全局配置
+ * 直接使用全局配置（已简化，不再支持 RFQ 实例级别配置）
  */
 export async function getRFQAgentConfig(rfqId: string): Promise<AIConfig & { 
   prompt?: string;
 }> {
-  const supabase = await createClient();
+  const globalConfig = await getAIConfig();
   
-  // 1. 尝试获取 RFQ 特定的配置
-  const { data: rfq } = await supabase
-    .from('rfqs')
-    .select('agent_config')
-    .eq('id', rfqId)
-    .single();
+  // 尝试从全局配置中读取提示词
+  const globalPrompt = (globalConfig as any).rfq_analysis_prompt;
   
-  const rfqConfig = rfq?.agent_config;
-  
-  // 如果 RFQ 有启用的配置，使用 RFQ 配置
-  if (rfqConfig?.enabled && rfqConfig?.prompt) {
-    console.log('✅ 使用 RFQ 特定配置');
-    
-    // 合并全局配置和 RFQ 配置
-    const globalConfig = await getAIConfig();
+  if (globalPrompt) {
+    console.log('✅ 使用全局 Agent 配置');
     return {
-      api_key: globalConfig.api_key,  // API Key 始终使用全局配置
-      base_url: globalConfig.base_url,  // Base URL 始终使用全局配置
-      model: rfqConfig.model || globalConfig.model,
-      temperature: rfqConfig.temperature ?? globalConfig.temperature,
-      max_tokens: rfqConfig.max_tokens || globalConfig.max_tokens,
-      prompt: rfqConfig.prompt,  // 使用 RFQ 自定义提示词
+      ...globalConfig,
+      prompt: globalPrompt,
     };
   }
   
-  // 2. 使用全局配置
-  console.log('✅ 使用全局 AI 配置（无自定义提示词）');
-  const globalConfig = await getAIConfig();
-  
+  console.log('✅ 使用全局 AI 配置（将使用 API 内置默认提示词）');
   return {
     ...globalConfig,
-    prompt: undefined,  // 全局配置不包含提示词
+    prompt: undefined,
   };
 }

@@ -35,6 +35,7 @@ export default function EditCustomerPage() {
 
   const [formData, setFormData] = useState({
     name: "",
+    short_name: "",
     name_cn: "",
     type: "Prospect",
     industry: "",
@@ -73,6 +74,7 @@ export default function EditCustomerPage() {
 
       setFormData({
         name: data.name || "",
+        short_name: data.short_name || "",
         name_cn: data.name_cn || "",
         type: data.type || "Prospect",
         industry: data.industry || "",
@@ -262,17 +264,31 @@ export default function EditCustomerPage() {
               <CardDescription>Company details and classification</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="name">
+                  Company Name (Full Name) <span className="text-destructive">*</span>
+                </Label>
+                <Input
+                  id="name"
+                  value={formData.name}
+                  onChange={(e) => handleChange("name", e.target.value)}
+                  placeholder="e.g., American Import Solutions LLC"
+                  required
+                />
+              </div>
+
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="name">
-                    Company Name <span className="text-destructive">*</span>
-                  </Label>
+                  <Label htmlFor="short_name">Company Short Name</Label>
                   <Input
-                    id="name"
-                    value={formData.name}
-                    onChange={(e) => handleChange("name", e.target.value)}
-                    required
+                    id="short_name"
+                    value={formData.short_name}
+                    onChange={(e) => handleChange("short_name", e.target.value)}
+                    placeholder="e.g., AIS"
                   />
+                  <p className="text-xs text-muted-foreground">
+                    Used for daily communication
+                  </p>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="name_cn">Company Name (Chinese)</Label>
@@ -388,10 +404,10 @@ export default function EditCustomerPage() {
                 <Label htmlFor="website">Website</Label>
                 <Input
                   id="website"
-                  type="url"
+                  type="text"
                   value={formData.website}
                   onChange={(e) => handleChange("website", e.target.value)}
-                  placeholder="https://"
+                  placeholder="https://example.com"
                 />
               </div>
             </CardContent>

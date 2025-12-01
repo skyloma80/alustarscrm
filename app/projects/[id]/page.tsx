@@ -3,16 +3,10 @@ import { createClient } from "@/lib/supabase/server"
 import { MainLayout } from "@/components/layout/main-layout"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import Link from "next/link"
-import OverviewTab from "./_components/overview-tab"
-import TasksTab from "./_components/tasks-tab"
-import DocumentsTab, { type ProjectDocument } from "./_components/documents-tab"
-import FinancialsTab from "./_components/financials-tab"
-import ProductsTab from "./_components/products-tab"
-import RFQsTab from "./_components/rfqs-tab"
-import PurchaseOrdersTab from "./_components/purchase-orders-tab"
-import QuotationsTab from "./_components/quotations-tab"
+import { Suspense } from "react"
+import { ProjectTabs } from "./_components/project-tabs"
+import { type ProjectDocument } from "./_components/documents-tab"
 
 type Project = {
   id: string
@@ -120,43 +114,14 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
         </div>
 
         {/* Tabs */}
-        <Tabs defaultValue="overview" className="w-full">
-          <TabsList>
-            <TabsTrigger value="overview">Overview</TabsTrigger>
-            <TabsTrigger value="rfqs">RFQs</TabsTrigger>
-            <TabsTrigger value="quotations">QTN</TabsTrigger>
-            <TabsTrigger value="products">Products</TabsTrigger>
-            <TabsTrigger value="purchase-orders">PO</TabsTrigger>
-            <TabsTrigger value="tasks">Tasks</TabsTrigger>
-            <TabsTrigger value="documents">Documents</TabsTrigger>
-            <TabsTrigger value="financials">Financials</TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="overview" className="mt-6">
-            <OverviewTab project={project} customer={customer} />
-          </TabsContent>
-          <TabsContent value="rfqs" className="mt-6">
-            <RFQsTab projectId={project.id} />
-          </TabsContent>
-          <TabsContent value="quotations" className="mt-6">
-            <QuotationsTab projectId={project.id} />
-          </TabsContent>
-          <TabsContent value="products" className="mt-6">
-            <ProductsTab projectId={project.id} />
-          </TabsContent>
-          <TabsContent value="purchase-orders" className="mt-6">
-            <PurchaseOrdersTab projectId={project.id} />
-          </TabsContent>
-          <TabsContent value="tasks" className="mt-6">
-            <TasksTab />
-          </TabsContent>
-          <TabsContent value="documents" className="mt-6">
-            <DocumentsTab projectId={project.id} documents={documents} />
-          </TabsContent>
-          <TabsContent value="financials" className="mt-6">
-            <FinancialsTab />
-          </TabsContent>
-        </Tabs>
+        <Suspense fallback={<div>Loading...</div>}>
+          <ProjectTabs 
+            projectId={project.id}
+            project={project}
+            customer={customer}
+            documents={documents}
+          />
+        </Suspense>
       </div>
     </MainLayout>
   )

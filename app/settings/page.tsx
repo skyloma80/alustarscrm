@@ -12,6 +12,7 @@ import { Save, Building2, Bot, Settings as SettingsIcon } from "lucide-react"
 import { MainLayout } from "@/components/layout/main-layout"
 import { Textarea } from "@/components/ui/textarea"
 import { Switch } from "@/components/ui/switch"
+import { GlobalRFQAgent } from "@/components/settings/global-rfq-agent"
 
 interface CompanySettings {
   company_name?: string
@@ -35,6 +36,7 @@ interface AIServiceConfig {
   default_model?: string
   default_temperature?: number
   default_max_tokens?: number
+  rfq_analysis_prompt?: string  // 全局 RFQ 分析提示词
 }
 
 interface AppBasicInfo {
@@ -215,7 +217,7 @@ export default function SettingsPage() {
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-3">
+          <TabsList className="grid w-full grid-cols-4">
             <TabsTrigger value="company" className="flex items-center gap-2">
               <Building2 className="h-4 w-4" />
               公司信息
@@ -223,6 +225,10 @@ export default function SettingsPage() {
             <TabsTrigger value="ai" className="flex items-center gap-2">
               <Bot className="h-4 w-4" />
               AI 服务
+            </TabsTrigger>
+            <TabsTrigger value="agents" className="flex items-center gap-2">
+              <Bot className="h-4 w-4" />
+              AI Agents
             </TabsTrigger>
             <TabsTrigger value="app" className="flex items-center gap-2">
               <SettingsIcon className="h-4 w-4" />
@@ -453,6 +459,19 @@ export default function SettingsPage() {
             </div>
           </TabsContent>
 
+          {/* AI Agents 配置 Tab */}
+          <TabsContent value="agents">
+            <GlobalRFQAgent 
+              onSave={() => {
+                loadSettings();
+                toast({
+                  title: "保存成功",
+                  description: "全局 Agent 配置已更新",
+                });
+              }}
+            />
+          </TabsContent>
+
           {/* 应用基础设置 Tab */}
           <TabsContent value="app">
             <Card>
@@ -466,7 +485,7 @@ export default function SettingsPage() {
                     <Label htmlFor="app_name">应用名称</Label>
                     <Input
                       id="app_name"
-                      placeholder="WedoCRM"
+                      placeholder="AluStartsCRM"
                       value={appBasicInfo.app_name || ''}
                       onChange={(e) => handleAppBasicChange('app_name', e.target.value)}
                     />

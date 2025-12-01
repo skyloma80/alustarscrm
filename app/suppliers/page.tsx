@@ -13,11 +13,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { Search, Plus, Eye, Edit, ArrowUpDown, Building2, Mail, Phone, MapPin } from "lucide-react"
+import { Search, Plus, Eye, Edit, ArrowUpDown, Building2, Mail, Phone, MapPin, Upload, FileSpreadsheet } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { MainLayout } from "@/components/layout/main-layout"
 import { StarRating } from "@/components/ui/star-rating"
+import { ExcelImportDialog } from "@/components/suppliers/excel-import-dialog"
 
 type SupplierRow = {
   id: string
@@ -44,6 +45,8 @@ export default function SuppliersPage() {
   const [searchTerm, setSearchTerm] = useState("")
   const [currentPage, setCurrentPage] = useState(1)
   const [totalCount, setTotalCount] = useState(0)
+  const [importDialogOpen, setImportDialogOpen] = useState(false)
+  const [exporting, setExporting] = useState(false)
 
   useEffect(() => {
     loadData()
@@ -83,6 +86,35 @@ export default function SuppliersPage() {
     }
   }
 
+  const handleExport = async () => {
+    setExporting(true)
+    try {
+      const response = await fetch('/api/suppliers/export')
+      if (response.ok) {
+        const blob = await response.blob()
+        const downloadUrl = window.URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = downloadUrl
+        a.download = `suppliers_${new Date().toISOString().split('T')[0]}.xlsx`
+        document.body.appendChild(a)
+        a.click()
+        window.URL.revokeObjectURL(downloadUrl)
+        document.body.removeChild(a)
+      } else {
+        alert('导出失败')
+      }
+    } catch (error) {
+      console.error('Export error:', error)
+      alert('导出过程中出现错误')
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  const handleImportComplete = () => {
+    loadData()
+  }
+
   const totalPages = Math.ceil(totalCount / PAGE_SIZE)
   const startItem = (currentPage - 1) * PAGE_SIZE + 1
   const endItem = Math.min(currentPage * PAGE_SIZE, totalCount)
@@ -99,10 +131,38 @@ export default function SuppliersPage() {
                 Manage your supplier relationships and vendors
               </p>
             </div>
-            <Button onClick={() => router.push("/suppliers/new")} size="lg">
-              <Plus className="mr-2 h-4 w-4" />
-              Add New Supplier
-            </Button>
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                size="lg"
+                onClick={() => setImportDialogOpen(true)}
+              >
+                <Upload className="mr-2 h-4 w-4" />
+                从Excel导入
+              </Button>
+              <Button
+                variant="outline"
+                size="lg"
+                onClick={handleExport}
+                disabled={exporting || data.length === 0}
+              >
+                {exporting ? (
+                  <>
+                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-current mr-2" />
+                    导出中...
+                  </>
+                ) : (
+                  <>
+                    <FileSpreadsheet className="mr-2 h-4 w-4" />
+                    导出到Excel
+                  </>
+                )}
+              </Button>
+              <Button onClick={() => router.push("/suppliers/new")} size="lg">
+                <Plus className="mr-2 h-4 w-4" />
+                Add New Supplier
+              </Button>
+            </div>
           </div>
         </div>
 
@@ -332,6 +392,12 @@ export default function SuppliersPage() {
             </div>
           </CardContent>
         </Card>
+        {/* Import Dialog */}
+        <ExcelImportDialog
+          open={importDialogOpen}
+          onOpenChange={setImportDialogOpen}
+          onImportComplete={handleImportComplete}
+        />
       </div>
     </MainLayout>
   )

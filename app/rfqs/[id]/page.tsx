@@ -239,6 +239,52 @@ export default function RFQDetailPage() {
     }
   };
 
+  const handleConvertToQuotation = async () => {
+    if (!rfq) return;
+
+    // 检查是否关联了客户（直接关联或通过项目关联）
+    const hasCustomer = rfq.customer_id || (rfq as any).projects?.customer_id;
+    
+    if (!hasCustomer) {
+      setErrorDialog({
+        open: true,
+        message: '⚠️ 此RFQ未关联客户，无法创建报价单。\n\n请先在编辑页面选择客户或项目，或者直接前往报价单页面手动创建。',
+      });
+      return;
+    }
+
+    try {
+      const res = await fetch(`/api/rfqs/${params?.id}/convert-to-quotation`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        setErrorDialog({
+          open: true,
+          message: `✅ ${data.message}`,
+        });
+        
+        // 1秒后跳转到报价单编辑页面
+        setTimeout(() => {
+          router.push(`/quotations/${data.quotation_id}/edit`);
+        }, 1000);
+      } else {
+        const error = await res.json();
+        setErrorDialog({
+          open: true,
+          message: `转换失败: ${error.error || '未知错误'}`,
+        });
+      }
+    } catch (error: any) {
+      setErrorDialog({
+        open: true,
+        message: `转换失败: ${error.message}`,
+      });
+    }
+  };
+
   // 使用从 quotations API 获取的数量
   const hasQuotations = quotationsCount > 0;
   const repliedSuppliersCount = quotationsCount;
@@ -321,14 +367,15 @@ export default function RFQDetailPage() {
                 比价分析
               </Button>
             )}
-            {/* AI 配置按钮 */}
+            {/* 转换为报价单按钮 - 总是显示 */}
             <Button
-              variant="outline"
+              variant="default"
               size="sm"
-              onClick={() => router.push(`/rfqs/${params?.id}/ai-config`)}
+              onClick={handleConvertToQuotation}
+              className="bg-purple-600 hover:bg-purple-700"
             >
-              <Bot className="h-4 w-4 mr-2" />
-              AI 配置
+              <FileText className="h-4 w-4 mr-2" />
+              转换为报价单
             </Button>
             {/* 只有草稿状态才能编辑和删除 */}
             {rfq.status === 'draft' && (

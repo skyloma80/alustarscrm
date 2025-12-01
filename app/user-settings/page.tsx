@@ -8,7 +8,6 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Switch } from "@/components/ui/switch"
 import { useToast } from "@/hooks/use-toast"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Save, Mail, Globe, Bell, Palette } from "lucide-react"
@@ -32,10 +31,45 @@ interface UserSettings {
   rfq_email_closing?: string
   rfq_email_signature?: string
   rfq_email_footer?: string
+  // Inquiry Email Template
+  inquiry_email_company_name?: string
+  inquiry_email_greeting?: string
+  inquiry_email_closing?: string
+  inquiry_email_signature?: string
+  inquiry_email_footer?: string
+  // Quotation Email Template
+  quotation_email_subject?: string
+  quotation_email_greeting?: string
+  quotation_email_intro?: string
+  quotation_email_payment_terms?: string
+  quotation_email_validity?: string
+  quotation_email_closing?: string
+  quotation_email_signature?: string
+  quotation_email_footer?: string
+  // Order Confirmation Email Template
+  order_email_subject?: string
+  order_email_greeting?: string
+  order_email_confirmation?: string
+  order_email_delivery_note?: string
+  order_email_notes?: string
+  order_email_signature?: string
+  // Shipment Email Template
+  shipment_email_subject?: string
+  shipment_email_greeting?: string
+  shipment_email_tracking_info?: string
+  shipment_email_signature?: string
+  // Payment Reminder Email Template
+  payment_email_subject?: string
+  payment_email_greeting?: string
+  payment_email_reminder?: string
+  payment_email_bank_info?: string
+  payment_email_signature?: string
   // Preferences
   language?: string
   timezone?: string
   currency?: string
+  created_at?: string
+  updated_at?: string
   theme?: string
   email_notifications?: boolean
   push_notifications?: boolean
@@ -46,6 +80,7 @@ export default function UserSettingsPage() {
   const { toast } = useToast()
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [activeTab, setActiveTab] = useState<string>("smtp")
   const [settings, setSettings] = useState<UserSettings>({
     smtp_port: 587,
     smtp_secure: false,
@@ -167,7 +202,85 @@ export default function UserSettingsPage() {
     }))
     toast({
       title: "成功",
-      description: "已填充默认中文模版",
+      description: "已填充默认RFQ模版",
+    })
+  }
+
+  const fillDefaultInquiryTemplate = () => {
+    setSettings(prev => ({
+      ...prev,
+      inquiry_email_company_name: '贵公司',
+      inquiry_email_greeting: '您好！我司现有一批货物需要询价，详情如下：',
+      inquiry_email_closing: '请您根据以上信息提供详细报价。',
+      inquiry_email_signature: '期待您的回复，谢谢！\n\n此致\n敬礼',
+      inquiry_email_footer: '如有任何疑问，欢迎随时联系我们。'
+    }))
+    toast({
+      title: "成功",
+      description: "已填充默认询价模版",
+    })
+  }
+
+  const fillDefaultQuotationTemplate = () => {
+    setSettings(prev => ({
+      ...prev,
+      quotation_email_subject: 'Quotation {quotation_number} - {company_name}',
+      quotation_email_greeting: 'Dear {customer_name},',
+      quotation_email_intro: 'Thank you for your inquiry. We are pleased to provide you with the following quotation based on your requirements:',
+      quotation_email_payment_terms: 'Payment Terms: 30% deposit, 70% balance before shipment',
+      quotation_email_validity: 'This quotation is valid for 30 days',
+      quotation_email_closing: 'Should you have any questions or require further clarification, please do not hesitate to contact us. We look forward to working with you!',
+      quotation_email_signature: 'Best regards',
+      quotation_email_footer: '{company_name} | Tel: XXX | Email: XXX'
+    }))
+    toast({
+      title: "成功",
+      description: "已填充默认报价邮件模版（英文版）",
+    })
+  }
+
+  const fillDefaultOrderTemplate = () => {
+    setSettings(prev => ({
+      ...prev,
+      order_email_subject: '订单确认 {order_number}',
+      order_email_greeting: '尊敬的{customer_name}，您好！',
+      order_email_confirmation: '感谢您的订购！我们已收到您的订单，详情如下：',
+      order_email_delivery_note: '预计交货时间：{delivery_date}',
+      order_email_notes: '如有任何变更或疑问，请及时与我们联系。',
+      order_email_signature: '谢谢您的信任与支持！\n\n此致\n敬礼'
+    }))
+    toast({
+      title: "成功",
+      description: "已填充默认订单确认模版",
+    })
+  }
+
+  const fillDefaultShipmentTemplate = () => {
+    setSettings(prev => ({
+      ...prev,
+      shipment_email_subject: 'Shipment Notification - Order {order_number}',
+      shipment_email_greeting: 'Dear {customer_name},',
+      shipment_email_tracking_info: 'Your order has been shipped!\n\nTracking Number: {tracking_number}\nCarrier: {carrier}\nEstimated Delivery: {estimated_delivery}\n\nYou can track your shipment at: {tracking_url}',
+      shipment_email_signature: 'Thank you for your business!\n\nBest regards'
+    }))
+    toast({
+      title: "成功",
+      description: "已填充默认发货通知模版（英文版）",
+    })
+  }
+
+  const fillDefaultPaymentTemplate = () => {
+    setSettings(prev => ({
+      ...prev,
+      payment_email_subject: '付款提醒 - 发票 {invoice_number}',
+      payment_email_greeting: '尊敬的{customer_name}，您好！',
+      payment_email_reminder: '根据我们的记录，以下发票即将/已到期，请您安排付款：\n\n发票号：{invoice_number}\n金额：{amount} {currency}\n到期日：{due_date}',
+      payment_email_bank_info: '银行账户信息：\n户名：XXX\n账号：XXX\n开户行：XXX',
+      payment_email_signature: '如已付款，请忽略此邮件。谢谢！\n\n此致\n敬礼'
+    }))
+    toast({
+      title: "成功",
+      description: "已填充默认付款提醒模版",
     })
   }
 
@@ -183,34 +296,150 @@ export default function UserSettingsPage() {
 
   return (
     <MainLayout>
-      <div className="container mx-auto p-6 max-w-4xl">
-      <div className="mb-6">
-        <h1 className="text-3xl font-bold text-foreground">User Settings</h1>
-        <p className="text-muted-foreground mt-2">Manage your personal preferences and configurations</p>
-      </div>
+      <div className="p-8">
+        {/* Page Header */}
+        <div className="mb-8">
+          <h1 className="text-3xl font-extrabold tracking-tight text-foreground">用户设置</h1>
+          <p className="mt-1 text-muted-foreground">管理您的个人偏好和配置</p>
+        </div>
 
-      <Tabs defaultValue="smtp" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-4">
-          <TabsTrigger value="smtp">
-            <Mail className="h-4 w-4 mr-2" />
-            SMTP
-          </TabsTrigger>
-          <TabsTrigger value="rfq">
-            <Mail className="h-4 w-4 mr-2" />
-            RFQ Email
-          </TabsTrigger>
-          <TabsTrigger value="preferences">
-            <Globe className="h-4 w-4 mr-2" />
-            Preferences
-          </TabsTrigger>
-          <TabsTrigger value="notifications">
-            <Bell className="h-4 w-4 mr-2" />
-            Notifications
-          </TabsTrigger>
-        </TabsList>
+        {/* Layout with Sidebar and Content */}
+        <div className="flex flex-col gap-8 md:flex-row">
+          {/* Sidebar Navigation */}
+          <aside className="w-full md:w-1/4 lg:w-1/5">
+            <nav className="flex flex-col space-y-1">
+              <Button
+                variant={activeTab === "smtp" ? "secondary" : "ghost"}
+                className={`justify-start gap-3 ${
+                  activeTab === "smtp"
+                    ? "bg-primary/10 text-primary font-semibold"
+                    : "text-muted-foreground hover:bg-muted"
+                }`}
+                onClick={() => setActiveTab("smtp")}
+              >
+                <Mail className="h-4 w-4" />
+                SMTP配置
+              </Button>
+              
+              <div className="pt-2 pb-1 px-3 text-xs font-semibold text-muted-foreground">
+                邮件模板
+              </div>
+              
+              <Button
+                variant={activeTab === "quotation" ? "secondary" : "ghost"}
+                className={`justify-start gap-3 ${
+                  activeTab === "quotation"
+                    ? "bg-primary/10 text-primary font-semibold"
+                    : "text-muted-foreground hover:bg-muted"
+                }`}
+                onClick={() => setActiveTab("quotation")}
+              >
+                <Mail className="h-4 w-4" />
+                报价邮件
+              </Button>
+              
+              <Button
+                variant={activeTab === "order" ? "secondary" : "ghost"}
+                className={`justify-start gap-3 ${
+                  activeTab === "order"
+                    ? "bg-primary/10 text-primary font-semibold"
+                    : "text-muted-foreground hover:bg-muted"
+                }`}
+                onClick={() => setActiveTab("order")}
+              >
+                <Mail className="h-4 w-4" />
+                订单邮件
+              </Button>
+              
+              <Button
+                variant={activeTab === "rfq" ? "secondary" : "ghost"}
+                className={`justify-start gap-3 ${
+                  activeTab === "rfq"
+                    ? "bg-primary/10 text-primary font-semibold"
+                    : "text-muted-foreground hover:bg-muted"
+                }`}
+                onClick={() => setActiveTab("rfq")}
+              >
+                <Mail className="h-4 w-4" />
+                RFQ邮件
+              </Button>
+              
+              <Button
+                variant={activeTab === "inquiry" ? "secondary" : "ghost"}
+                className={`justify-start gap-3 ${
+                  activeTab === "inquiry"
+                    ? "bg-primary/10 text-primary font-semibold"
+                    : "text-muted-foreground hover:bg-muted"
+                }`}
+                onClick={() => setActiveTab("inquiry")}
+              >
+                <Mail className="h-4 w-4" />
+                询价邮件
+              </Button>
+              
+              <Button
+                variant={activeTab === "shipment" ? "secondary" : "ghost"}
+                className={`justify-start gap-3 ${
+                  activeTab === "shipment"
+                    ? "bg-primary/10 text-primary font-semibold"
+                    : "text-muted-foreground hover:bg-muted"
+                }`}
+                onClick={() => setActiveTab("shipment")}
+              >
+                <Mail className="h-4 w-4" />
+                发货邮件
+              </Button>
+              
+              <Button
+                variant={activeTab === "payment" ? "secondary" : "ghost"}
+                className={`justify-start gap-3 ${
+                  activeTab === "payment"
+                    ? "bg-primary/10 text-primary font-semibold"
+                    : "text-muted-foreground hover:bg-muted"
+                }`}
+                onClick={() => setActiveTab("payment")}
+              >
+                <Mail className="h-4 w-4" />
+                付款邮件
+              </Button>
+              
+              <div className="pt-2 pb-1 px-3 text-xs font-semibold text-muted-foreground">
+                系统设置
+              </div>
+              
+              <Button
+                variant={activeTab === "preferences" ? "secondary" : "ghost"}
+                className={`justify-start gap-3 ${
+                  activeTab === "preferences"
+                    ? "bg-primary/10 text-primary font-semibold"
+                    : "text-muted-foreground hover:bg-muted"
+                }`}
+                onClick={() => setActiveTab("preferences")}
+              >
+                <Globe className="h-4 w-4" />
+                偏好设置
+              </Button>
+              
+              <Button
+                variant={activeTab === "notifications" ? "secondary" : "ghost"}
+                className={`justify-start gap-3 ${
+                  activeTab === "notifications"
+                    ? "bg-primary/10 text-primary font-semibold"
+                    : "text-muted-foreground hover:bg-muted"
+                }`}
+                onClick={() => setActiveTab("notifications")}
+              >
+                <Bell className="h-4 w-4" />
+                通知设置
+              </Button>
+            </nav>
+          </aside>
+
+          {/* Main Content Area */}
+          <div className="w-full md:w-3/4 lg:w-4/5">
 
         {/* SMTP Settings */}
-        <TabsContent value="smtp">
+        {activeTab === "smtp" && (
           <Card>
             <CardHeader>
               <CardTitle>SMTP Configuration</CardTitle>
@@ -281,10 +510,10 @@ export default function UserSettingsPage() {
               </div>
             </CardContent>
           </Card>
-        </TabsContent>
+        )}
 
         {/* RFQ Email Template */}
-        <TabsContent value="rfq">
+        {activeTab === "rfq" && (
           <Card>
             <CardHeader>
               <div className="flex justify-between items-start">
@@ -379,10 +608,437 @@ export default function UserSettingsPage() {
               </div>
             </CardContent>
           </Card>
-        </TabsContent>
+        )}
+
+        {/* Quotation Email Template */}
+        {activeTab === "quotation" && (
+          <Card>
+            <CardHeader>
+              <div className="flex justify-between items-start">
+                <div>
+                  <CardTitle>报价邮件模板</CardTitle>
+                  <CardDescription>自定义向客户发送的报价邮件模板</CardDescription>
+                </div>
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  onClick={fillDefaultQuotationTemplate}
+                  className="shrink-0"
+                >
+                  使用默认模板
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="quotation_email_subject">Email Subject</Label>
+                <Input
+                  id="quotation_email_subject"
+                  placeholder="Quotation {quotation_number} - {company_name}"
+                  value={settings.quotation_email_subject || ''}
+                  onChange={(e) => handleChange('quotation_email_subject', e.target.value)}
+                />
+                <p className="text-sm text-muted-foreground">Available placeholders: {"{quotation_number}"}, {"{company_name}"}, {"{customer_name}"}</p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="quotation_email_greeting">Greeting</Label>
+                <Input
+                  id="quotation_email_greeting"
+                  placeholder="Dear {customer_name},"
+                  value={settings.quotation_email_greeting || ''}
+                  onChange={(e) => handleChange('quotation_email_greeting', e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="quotation_email_intro">Introduction</Label>
+                <Textarea
+                  id="quotation_email_intro"
+                  placeholder="Thank you for your inquiry. We are pleased to provide you with the following quotation based on your requirements:"
+                  rows={2}
+                  value={settings.quotation_email_intro || ''}
+                  onChange={(e) => handleChange('quotation_email_intro', e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="quotation_email_payment_terms">Payment Terms</Label>
+                <Textarea
+                  id="quotation_email_payment_terms"
+                  placeholder="Payment Terms: 30% deposit, 70% balance before shipment"
+                  rows={2}
+                  value={settings.quotation_email_payment_terms || ''}
+                  onChange={(e) => handleChange('quotation_email_payment_terms', e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="quotation_email_validity">Validity Period</Label>
+                <Input
+                  id="quotation_email_validity"
+                  placeholder="This quotation is valid for 30 days"
+                  value={settings.quotation_email_validity || ''}
+                  onChange={(e) => handleChange('quotation_email_validity', e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="quotation_email_closing">Closing Statement</Label>
+                <Textarea
+                  id="quotation_email_closing"
+                  placeholder="Should you have any questions or require further clarification, please do not hesitate to contact us. We look forward to working with you!"
+                  rows={2}
+                  value={settings.quotation_email_closing || ''}
+                  onChange={(e) => handleChange('quotation_email_closing', e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="quotation_email_signature">Signature</Label>
+                <Textarea
+                  id="quotation_email_signature"
+                  placeholder="Best regards"
+                  rows={3}
+                  value={settings.quotation_email_signature || ''}
+                  onChange={(e) => handleChange('quotation_email_signature', e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="quotation_email_footer">Footer Information</Label>
+                <Input
+                  id="quotation_email_footer"
+                  placeholder="{company_name} | Tel: XXX | Email: XXX"
+                  value={settings.quotation_email_footer || ''}
+                  onChange={(e) => handleChange('quotation_email_footer', e.target.value)}
+                />
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Order Email Template */}
+        {activeTab === "order" && (
+          <Card>
+            <CardHeader>
+              <div className="flex justify-between items-start">
+                <div>
+                  <CardTitle>订单确认邮件模板</CardTitle>
+                  <CardDescription>自定义订单创建时发送的确认邮件模板</CardDescription>
+                </div>
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  onClick={fillDefaultOrderTemplate}
+                  className="shrink-0"
+                >
+                  使用默认模板
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="order_email_subject">邮件主题</Label>
+                <Input
+                  id="order_email_subject"
+                  placeholder="订单确认 {order_number}"
+                  value={settings.order_email_subject || ''}
+                  onChange={(e) => handleChange('order_email_subject', e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="order_email_greeting">问候语</Label>
+                <Input
+                  id="order_email_greeting"
+                  placeholder="尊敬的{customer_name}，您好！"
+                  value={settings.order_email_greeting || ''}
+                  onChange={(e) => handleChange('order_email_greeting', e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="order_email_confirmation">确认信息</Label>
+                <Textarea
+                  id="order_email_confirmation"
+                  placeholder="感谢您的订购！我们已收到您的订单，详情如下："
+                  rows={2}
+                  value={settings.order_email_confirmation || ''}
+                  onChange={(e) => handleChange('order_email_confirmation', e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="order_email_delivery_note">交期说明</Label>
+                <Input
+                  id="order_email_delivery_note"
+                  placeholder="预计交货时间：{delivery_date}"
+                  value={settings.order_email_delivery_note || ''}
+                  onChange={(e) => handleChange('order_email_delivery_note', e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="order_email_notes">注意事项</Label>
+                <Textarea
+                  id="order_email_notes"
+                  placeholder="如有任何变更或疑问，请及时与我们联系。"
+                  rows={2}
+                  value={settings.order_email_notes || ''}
+                  onChange={(e) => handleChange('order_email_notes', e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="order_email_signature">签名</Label>
+                <Textarea
+                  id="order_email_signature"
+                  placeholder="谢谢您的信任与支持！&#10;&#10;此致&#10;敬礼"
+                  rows={4}
+                  value={settings.order_email_signature || ''}
+                  onChange={(e) => handleChange('order_email_signature', e.target.value)}
+                />
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Shipment Email Template */}
+        {activeTab === "shipment" && (
+          <Card>
+            <CardHeader>
+              <div className="flex justify-between items-start">
+                <div>
+                  <CardTitle>发货通知邮件模板 (Shipment Notification)</CardTitle>
+                  <CardDescription>自定义货物发出时发送的通知邮件模板</CardDescription>
+                </div>
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  onClick={fillDefaultShipmentTemplate}
+                  className="shrink-0"
+                >
+                  使用默认模板
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="shipment_email_subject">Email Subject</Label>
+                <Input
+                  id="shipment_email_subject"
+                  placeholder="Shipment Notification - Order {order_number}"
+                  value={settings.shipment_email_subject || ''}
+                  onChange={(e) => handleChange('shipment_email_subject', e.target.value)}
+                />
+                <p className="text-sm text-muted-foreground">Available placeholders: {"{order_number}"}, {"{customer_name}"}</p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="shipment_email_greeting">Greeting</Label>
+                <Input
+                  id="shipment_email_greeting"
+                  placeholder="Dear {customer_name},"
+                  value={settings.shipment_email_greeting || ''}
+                  onChange={(e) => handleChange('shipment_email_greeting', e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="shipment_email_tracking_info">Tracking Information</Label>
+                <Textarea
+                  id="shipment_email_tracking_info"
+                  placeholder="Your order has been shipped!&#10;&#10;Tracking Number: {tracking_number}&#10;Carrier: {carrier}&#10;Estimated Delivery: {estimated_delivery}&#10;&#10;You can track your shipment at: {tracking_url}"
+                  rows={6}
+                  value={settings.shipment_email_tracking_info || ''}
+                  onChange={(e) => handleChange('shipment_email_tracking_info', e.target.value)}
+                />
+                <p className="text-sm text-muted-foreground">Available placeholders: {"{tracking_number}"}, {"{carrier}"}, {"{estimated_delivery}"}, {"{tracking_url}"}</p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="shipment_email_signature">Signature</Label>
+                <Textarea
+                  id="shipment_email_signature"
+                  placeholder="Thank you for your business!&#10;&#10;Best regards"
+                  rows={4}
+                  value={settings.shipment_email_signature || ''}
+                  onChange={(e) => handleChange('shipment_email_signature', e.target.value)}
+                />
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Payment Reminder Email Template */}
+        {activeTab === "payment" && (
+          <Card>
+            <CardHeader>
+              <div className="flex justify-between items-start">
+                <div>
+                  <CardTitle>付款提醒邮件模板</CardTitle>
+                  <CardDescription>自定义应收账款到期提醒邮件模板</CardDescription>
+                </div>
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  onClick={fillDefaultPaymentTemplate}
+                  className="shrink-0"
+                >
+                  使用默认模板
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="payment_email_subject">邮件主题</Label>
+                <Input
+                  id="payment_email_subject"
+                  placeholder="付款提醒 - 发票 {invoice_number}"
+                  value={settings.payment_email_subject || ''}
+                  onChange={(e) => handleChange('payment_email_subject', e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="payment_email_greeting">问候语</Label>
+                <Input
+                  id="payment_email_greeting"
+                  placeholder="尊敬的{customer_name}，您好！"
+                  value={settings.payment_email_greeting || ''}
+                  onChange={(e) => handleChange('payment_email_greeting', e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="payment_email_reminder">提醒内容</Label>
+                <Textarea
+                  id="payment_email_reminder"
+                  placeholder="根据我们的记录，以下发票即将/已到期，请您安排付款：&#10;&#10;发票号：{invoice_number}&#10;金额：{amount} {currency}&#10;到期日：{due_date}"
+                  rows={5}
+                  value={settings.payment_email_reminder || ''}
+                  onChange={(e) => handleChange('payment_email_reminder', e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="payment_email_bank_info">银行账户信息</Label>
+                <Textarea
+                  id="payment_email_bank_info"
+                  placeholder="银行账户信息：&#10;户名：XXX&#10;账号：XXX&#10;开户行：XXX"
+                  rows={4}
+                  value={settings.payment_email_bank_info || ''}
+                  onChange={(e) => handleChange('payment_email_bank_info', e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="payment_email_signature">签名</Label>
+                <Textarea
+                  id="payment_email_signature"
+                  placeholder="如已付款，请忽略此邮件。谢谢！&#10;&#10;此致&#10;敬礼"
+                  rows={4}
+                  value={settings.payment_email_signature || ''}
+                  onChange={(e) => handleChange('payment_email_signature', e.target.value)}
+                />
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Inquiry Email Template */}
+        {activeTab === "inquiry" && (
+          <Card>
+            <CardHeader>
+              <div className="flex justify-between items-start">
+                <div>
+                  <CardTitle>询价邮件模板</CardTitle>
+                  <CardDescription>自定义物流/报关/保险询价邮件模板</CardDescription>
+                </div>
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  onClick={fillDefaultInquiryTemplate}
+                  className="shrink-0"
+                >
+                  使用默认模板
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="inquiry_email_company_name">公司名称</Label>
+                <Input
+                  id="inquiry_email_company_name"
+                  placeholder="贵公司"
+                  value={settings.inquiry_email_company_name || ''}
+                  onChange={(e) => handleChange('inquiry_email_company_name', e.target.value)}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="inquiry_email_greeting">问候语</Label>
+                <Textarea
+                  id="inquiry_email_greeting"
+                  placeholder="您好！我司现有一批货物需要询价，详情如下："
+                  rows={2}
+                  value={settings.inquiry_email_greeting || ''}
+                  onChange={(e) => handleChange('inquiry_email_greeting', e.target.value)}
+                />
+                <p className="text-sm text-muted-foreground">邮件开头的问候语</p>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="inquiry_email_closing">结束语</Label>
+                <Textarea
+                  id="inquiry_email_closing"
+                  placeholder="请您根据以上信息提供详细报价。"
+                  rows={2}
+                  value={settings.inquiry_email_closing || ''}
+                  onChange={(e) => handleChange('inquiry_email_closing', e.target.value)}
+                />
+                <p className="text-sm text-muted-foreground">货物信息后的结束语</p>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="inquiry_email_signature">签名</Label>
+                <Textarea
+                  id="inquiry_email_signature"
+                  placeholder="期待您的回复，谢谢！&#10;&#10;此致&#10;敬礼"
+                  rows={4}
+                  value={settings.inquiry_email_signature || ''}
+                  onChange={(e) => handleChange('inquiry_email_signature', e.target.value)}
+                />
+                <p className="text-sm text-muted-foreground">发件人签名</p>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="inquiry_email_footer">页脚信息</Label>
+                <Textarea
+                  id="inquiry_email_footer"
+                  placeholder="如有任何疑问，欢迎随时联系我们。"
+                  rows={2}
+                  value={settings.inquiry_email_footer || ''}
+                  onChange={(e) => handleChange('inquiry_email_footer', e.target.value)}
+                />
+                <p className="text-sm text-muted-foreground">邮件底部的额外信息</p>
+              </div>
+
+              <div className="bg-muted/50 p-4 rounded-md">
+                <h4 className="font-medium mb-2">邮件预览格式：</h4>
+                <pre className="text-sm text-muted-foreground whitespace-pre-wrap">
+{settings.inquiry_email_greeting || '[问候语]'}
+
+【服务类型】
+物流服务：海运费、报关费
+
+【货物信息】
+起运港：CNSHA (上海港)
+目的港：USLAX (洛杉矶港)
+货物重量：400 kg
+货物体积：300 m³
+
+【报价币种】
+USD
+
+【特殊要求】
+[用户填写的特殊要求]
+
+{settings.inquiry_email_closing || '[结束语]'}
+
+{settings.inquiry_email_signature || '[签名]'}
+
+{settings.inquiry_email_footer || '[页脚信息]'}
+                </pre>
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         {/* Preferences */}
-        <TabsContent value="preferences">
+        {activeTab === "preferences" && (
           <Card>
             <CardHeader>
               <CardTitle>Preferences</CardTitle>
@@ -462,10 +1118,10 @@ export default function UserSettingsPage() {
               </div>
             </CardContent>
           </Card>
-        </TabsContent>
+        )}
 
         {/* Notifications */}
-        <TabsContent value="notifications">
+        {activeTab === "notifications" && (
           <Card>
             <CardHeader>
               <CardTitle>Notification Settings</CardTitle>
@@ -501,8 +1157,7 @@ export default function UserSettingsPage() {
               </div>
             </CardContent>
           </Card>
-        </TabsContent>
-      </Tabs>
+        )}
 
       {/* Save Button */}
       <div className="flex justify-end mt-6">
@@ -511,6 +1166,8 @@ export default function UserSettingsPage() {
           {saving ? 'Saving...' : 'Save Settings'}
         </Button>
       </div>
+          </div>
+        </div>
       </div>
     </MainLayout>
   )

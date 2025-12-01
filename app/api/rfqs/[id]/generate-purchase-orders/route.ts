@@ -90,6 +90,7 @@ export async function POST(
             item.product_name === rec.item_name
           );
           return {
+            product_id: rfqItem?.product_id || null,
             product_name: rec.item_name,
             unit_price: rec.unit_price,
             quantity: rfqItem?.quantity || 1,
@@ -121,6 +122,7 @@ export async function POST(
         );
         
         supplierProductsMap.get(supplierId)!.push({
+          product_id: rfqItem?.product_id || null,
           product_name: recommendation.item_name,
           unit_price: recommendation.unit_price,
           quantity: rfqItem?.quantity || 1,
@@ -209,6 +211,7 @@ export async function POST(
       // 创建采购订单明细
       const orderItems = products.map((product, index) => ({
         purchase_order_id: purchaseOrder.id,
+        product_id: product.product_id || null,
         product_name: product.product_name,
         sku: product.sku,
         quantity: product.quantity,
@@ -218,9 +221,10 @@ export async function POST(
         sort_order: index,
       }));
 
-      const { error: itemsError } = await supabase
+      const { data: createdItems, error: itemsError } = await supabase
         .from('purchase_order_items')
-        .insert(orderItems);
+        .insert(orderItems)
+        .select();
 
       if (itemsError) {
         console.error('Error creating purchase order items:', itemsError);
@@ -231,6 +235,16 @@ export async function POST(
           .eq('id', purchaseOrder.id);
         continue;
       }
+
+      // 🆕 记录产品成本历史
+      await recordProductCostHistory(
+        supabase,
+        createdItems,
+        purchaseOrder.id,
+        supplierId,
+        purchaseOrder.order_date,
+        user.id
+      );
 
       createdOrders.push({
         id: purchaseOrder.id,
@@ -290,4 +304,82 @@ async function generatePONumber(supabase: any): Promise<string> {
   }
 
   return `${prefix}${String(nextNumber).padStart(5, '0')}`;
+}
+
+// 记录产品成本历史
+async function recordProductCostHistory(
+  supabase: any,
+  purchaseOrderItems: any[],
+  purchaseOrderId: string,
+  supplierId: string,
+  orderDate: string,
+  userId: string
+) {
+  try {
+    console.log(`📊 开始记录成本历史，共 ${purchaseOrderItems.length} 个明细`);
+    let recordedCount = 0;
+    let skippedCount = 0;
+
+    for (const item of purchaseOrderItems) {
+      // 使用 SKU 作为关联键，如果没有 SKU 则跳过
+      if (!item.sku) {
+        console.warn(`⚠️ 跳过无SKU的明细: ${item.product_name} (原因: 该产品没有SKU)`);
+        skippedCount++;
+        continue;
+      }
+
+      console.log(`📝 记录产品成本: ${item.product_name} (SKU: ${item.sku})`);
+
+      // 1. 将该产品（基于SKU）的旧成本记录设为非活跃
+      const { error: updateError } = await supabase
+        .from('product_cost_history')
+        .update({ is_active: false })
+        .eq('product_sku', item.sku)
+        .eq('is_active', true);
+
+      if (updateError) {
+        console.error(`❌ 更新产品 SKU:${item.sku} 旧成本记录失败:`, updateError);
+      }
+
+      // 2. 插入新的成本记录（基于SKU）
+      const { error: insertError } = await supabase
+        .from('product_cost_history')
+        .insert({
+          product_sku: item.sku,
+          product_name: item.product_name,
+          product_id: item.product_id || null,
+          supplier_id: supplierId,
+          purchase_order_id: purchaseOrderId,
+          purchase_order_item_id: item.id,
+          unit_cost: item.unit_cost,
+          currency: 'CNY', // 可以从采购订单获取
+          quantity: item.quantity,
+          total_cost: item.total,
+          tax_included: true, // 默认含税
+          order_date: orderDate,
+          is_active: true,
+          created_by: userId,
+          notes: `来自采购订单 ${purchaseOrderId.slice(0, 8)}..., 产品: ${item.product_name}`,
+        });
+
+      if (insertError) {
+        console.error(`❌ 插入产品 SKU:${item.sku} 成本历史失败:`, insertError);
+        console.error('插入数据:', {
+          product_sku: item.sku,
+          product_name: item.product_name,
+          supplier_id: supplierId,
+          unit_cost: item.unit_cost,
+          quantity: item.quantity,
+        });
+      } else {
+        console.log(`✅ 成功记录产品 ${item.product_name} 的成本历史: ¥${item.unit_cost} (SKU: ${item.sku})`);
+        recordedCount++;
+      }
+    }
+
+    console.log(`📊 成本记录完成: 成功 ${recordedCount} 个, 跳过 ${skippedCount} 个`);
+  } catch (error) {
+    console.error('❌ 记录成本历史时发生错误:', error);
+    // 不中断主流程，只记录错误
+  }
 }

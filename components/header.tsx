@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import {
   Bell,
   Search,
@@ -126,7 +126,34 @@ export function Header() {
   const router = useRouter()
   const pathname = usePathname()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [userEmail, setUserEmail] = useState<string | null>(null)
+  const [userName, setUserName] = useState<string | null>(null)
   const supabase = createClient()
+
+  // 获取当前用户信息
+  useEffect(() => {
+    const loadUser = async () => {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (user) {
+        setUserEmail(user.email || null)
+        // 尝试从用户元数据中获取用户名
+        const fullName = user.user_metadata?.full_name || user.user_metadata?.name
+        const firstName = user.user_metadata?.first_name
+        const lastName = user.user_metadata?.last_name
+        
+        // 优先使用完整名称，否则尝试组合姓和名，最后使用邮箱前缀
+        if (fullName) {
+          setUserName(fullName)
+        } else if (firstName || lastName) {
+          setUserName([firstName, lastName].filter(Boolean).join(' '))
+        } else if (user.email) {
+          // 如果没有名字，使用邮箱前缀作为显示名称
+          setUserName(user.email.split('@')[0])
+        }
+      }
+    }
+    loadUser()
+  }, [])
 
   const handleLogout = async () => {
     await supabase.auth.signOut()
@@ -251,9 +278,9 @@ export function Header() {
           <DropdownMenuContent className="w-56" align="end" forceMount>
             <DropdownMenuLabel className="font-normal">
               <div className="flex flex-col space-y-1">
-                <p className="text-sm font-medium leading-none">User Account</p>
+                <p className="text-sm font-medium leading-none">{userName || 'User'}</p>
                 <p className="text-xs leading-none text-muted-foreground">
-                  user@example.com
+                  {userEmail || 'Loading...'}
                 </p>
               </div>
             </DropdownMenuLabel>

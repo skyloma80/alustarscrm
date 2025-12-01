@@ -91,6 +91,19 @@ export async function POST(
       agent_config_enabled: rfq.agent_config?.enabled
     });
 
+    // 🔍 输出关键数据用于调试
+    console.log('\n📦 RFQ 产品项:', rfqItems.map((item: any) => 
+      `${item.product_name} (${item.quantity} ${item.unit || '件'})`
+    ).join(', '));
+    
+    console.log('\n💰 供应商报价:');
+    quotationsWithItems.forEach((q: any) => {
+      console.log(`  ${q.suppliers?.name}: ${q.total_amount} ${q.currency}`);
+      q.items?.forEach((item: any) => {
+        console.log(`    - ${item.product_name}: ${item.unit_price} × ${item.quantity} = ${item.total_price}`);
+      });
+    });
+
     // 准备AI分析的数据
     const analysisData = {
       rfq_id: id,  // 传递 RFQ ID 用于加载配置
@@ -116,39 +129,32 @@ export async function POST(
     // 调用DeepSeek AI进行分析
     const aiAnalysis = await analyzeQuotationsWithAI(supabase, analysisData);
 
+    // 🔍 输出 AI 分析结果摘要
+    console.log('\n🤖 AI 分析结果:');
+    console.log(`  推荐方案总价: ${aiAnalysis.cost_analysis?.recommended_plan_total}`);
+    console.log(`  单一供应商最低: ${aiAnalysis.cost_analysis?.single_supplier_min_total}`);
+    console.log(`  节省: ${aiAnalysis.cost_analysis?.savings} (${aiAnalysis.cost_analysis?.savings_percentage}%)`);
+    if (aiAnalysis.item_recommendations) {
+      console.log('  产品推荐:');
+      aiAnalysis.item_recommendations.forEach((rec: any) => {
+        console.log(`    - ${rec.item_name}: ${rec.best_supplier_name} (¥${rec.unit_price})`);
+      });
+    }
+
     // 增强 item_recommendations，添加缺失的字段
     if (aiAnalysis.item_recommendations) {
-      console.log('📊 开始增强AI推荐数据...');
-      console.log('RFQ产品项数量:', rfqItems.length);
-      console.log('供应商报价数量:', quotationsWithItems.length);
-      
-      aiAnalysis.item_recommendations = aiAnalysis.item_recommendations.map((rec: any, index: number) => {
-        console.log(`\n处理推荐 ${index + 1}:`, rec.item_name);
-        
+      aiAnalysis.item_recommendations = aiAnalysis.item_recommendations.map((rec: any) => {
         // 根据产品名称找到对应的RFQ产品项
-        const rfqItem = rfqItems.find((item: any) => {
-          const match = item.product_name === rec.item_name || 
-            item.product_name?.includes(rec.item_name) ||
-            rec.item_name?.includes(item.product_name);
-          if (match) {
-            console.log('  ✓ 找到匹配的RFQ产品项:', item.product_name, 'product_id:', item.product_id);
-          }
-          return match;
-        });
-
-        if (!rfqItem) {
-          console.log('  ⚠️ 未找到匹配的RFQ产品项');
-          console.log('  可用的RFQ产品项:', rfqItems.map((i: any) => i.product_name));
-        }
+        const rfqItem = rfqItems.find((item: any) => 
+          item.product_name === rec.item_name || 
+          item.product_name?.includes(rec.item_name) ||
+          rec.item_name?.includes(item.product_name)
+        );
 
         // 找到推荐的供应商报价
         const supplierQuotation = quotationsWithItems.find((q: any) => 
           q.supplier_id === rec.best_supplier_id
         );
-
-        if (!supplierQuotation) {
-          console.log('  ⚠️ 未找到供应商报价, supplier_id:', rec.best_supplier_id);
-        }
 
         // 找到该供应商报价中对应的产品项
         let quotationItem = null;
@@ -158,12 +164,9 @@ export async function POST(
             item.product_name?.includes(rec.item_name) ||
             rec.item_name?.includes(item.product_name)
           );
-          if (quotationItem) {
-            console.log('  ✓ 找到报价明细项:', quotationItem.product_name);
-          }
         }
 
-        const enhanced = {
+        return {
           ...rec,
           product_id: rfqItem?.product_id || null,
           rfq_item_id: rfqItem?.id || null,
@@ -171,17 +174,9 @@ export async function POST(
           best_quotation_item_id: quotationItem?.id || null,
           best_price: rec.unit_price || quotationItem?.unit_price || 0,
         };
-
-        console.log('  增强后的数据:', {
-          product_id: enhanced.product_id,
-          rfq_item_id: enhanced.rfq_item_id,
-          best_quotation_id: enhanced.best_quotation_id,
-        });
-
-        return enhanced;
       });
       
-      console.log('\n✅ AI推荐数据增强完成');
+      console.log('✅ AI 推荐数据已增强');
     }
 
     // 保存AI分析结果到数据库
@@ -254,11 +249,12 @@ async function analyzeQuotationsWithAI(supabase: any, data: any) {
   } else {
     // 使用默认提示词
     console.log('ℹ️ 使用默认提示词');
-    finalPrompt = `你是一个专业的采购分析专家。你的任务是分析多个供应商的报价，并提供最优的采购建议。
+    finalPrompt = `你是一个专业的采购分析师，擅长比较供应商报价并提供最优采购建议。
 
 # 分析以下RFQ报价：
 
 RFQ编号：{{rfq_number}}
+RFQ标题：{{rfq_title}}
 
 ## 产品清单：
 {{rfq_items}}
@@ -269,37 +265,57 @@ RFQ编号：{{rfq_number}}
 # 分析要求：
 1. 为每个产品推荐最优供应商（综合考虑价格、交期、质量）
 2. 如果不同产品的最优供应商不同，推荐混合采购方案
-3. 计算推荐方案的总成本和节省金额
-4. 评估多供应商采购的风险
+3. **计算推荐方案的总成本**：将每个产品的（推荐单价 × 数量）相加得到总价
+4. 计算单一供应商方案的最低总价，并计算节省金额
+5. 评估多供应商采购的风险
+
+# 成本计算示例：
+假设有2个产品：
+- 产品A：100件，供应商1报价10元/件，供应商2报价8元/件 → 推荐供应商2，小计=8×100=800
+- 产品B：50件，供应商1报价20元/件，供应商2报价25元/件 → 推荐供应商1，小计=20×50=1000
+- **推荐方案总价** = 800 + 1000 = 1800
+- 单一供应商最低总价 = min(供应商1总价, 供应商2总价)
+- 节省金额 = 单一供应商最低总价 - 推荐方案总价
 
 # 输出JSON格式：
 {
   "overall_recommendation": {
-    "best_supplier_id": "供应商ID",
-    "best_supplier_name": "供应商名称",
+    "best_supplier_id": "供应商ID或mixed（从输入中获取）",
+    "best_supplier_name": "供应商名称或混合采购方案",
     "reason": "选择理由"
   },
   "item_recommendations": [
     {
       "item_name": "产品名称",
-      "best_supplier_id": "供应商ID",
-      "best_supplier_name": "供应商名称",
-      "unit_price": 单价数字,
+      "rfq_item_id": "RFQ产品项ID（从输入中获取）",
+      "sku": "SKU（从输入中获取）",
+      "best_supplier_id": "最优供应商ID（从输入中获取）",
+      "best_supplier_name": "最优供应商名称",
+      "best_quotation_id": "最优报价单ID（从输入中获取）",
+      "best_quotation_item_id": "最优报价项ID（从输入中获取）",
+      "unit_price": 最优单价数字,
+      "quantity": 采购数量,
+      "subtotal": 小计金额（单价×数量）,
       "reason": "选择理由",
       "alternatives": []
     }
   ],
   "cost_analysis": {
-    "recommended_plan_total": 推荐方案总价数字,
-    "single_supplier_min_total": 单一供应商最低总价数字,
-    "savings": 节省金额数字,
-    "savings_percentage": 节省百分比数字
+    "recommended_plan_total": 推荐方案总价（所有产品小计之和）,
+    "single_supplier_min_total": 单一供应商最低总价,
+    "savings": 节省金额,
+    "savings_percentage": 节省百分比
   },
   "risk_assessment": {
     "multi_supplier_complexity": "多供应商管理复杂度评估",
     "recommendation": "综合建议"
   }
-}`;
+}
+
+**重要约束：**
+1. 所有ID字段（supplier_id, rfq_item_id, quotation_id等）必须从输入数据中原样复制，不要创造或翻译！
+2. 所有价格必须从输入数据中原样复制，不要更改或计算错误！
+3. recommended_plan_total 必须等于所有 item_recommendations 中 subtotal 的总和！`;
   }
 
   // 准备变量替换（精简格式）
@@ -321,7 +337,7 @@ RFQ编号：{{rfq_number}}
     .replace(/{{rfq_items}}/g, rfqItemsText)
     .replace(/{{quotations}}/g, quotationsText);
   
-  console.log('📝 最终提示词长度:', processedPrompt.length, '字符');
+  console.log('📝 提示词长度:', processedPrompt.length, '字符');
 
   try {
     const startTime = Date.now();

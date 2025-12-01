@@ -70,7 +70,7 @@ function LoginForm() {
           <div className="flex items-center justify-center mb-4">
             <Building2 className="h-12 w-12 text-primary" />
           </div>
-          <CardTitle className="text-2xl font-bold">WedoCRM</CardTitle>
+          <CardTitle className="text-2xl font-bold">AluStartsCRM</CardTitle>
           <CardDescription>Welcome back</CardDescription>
         </CardHeader>
         <CardContent>
@@ -81,7 +81,7 @@ function LoginForm() {
                 id="email"
                 name="email"
                 type="email"
-                placeholder="admin@fincrm.com"
+                placeholder="Enter your email"
                 value={formData.email}
                 onChange={handleChange}
                 required
@@ -94,7 +94,7 @@ function LoginForm() {
                   id="password"
                   name="password"
                   type={showPassword ? "text" : "password"}
-                  placeholder="admin123"
+                  placeholder="Enter your password"
                   value={formData.password}
                   onChange={handleChange}
                   required
@@ -135,9 +135,6 @@ function LoginForm() {
                 Sign Up
               </Link>
             </p>
-          </div>
-          <div className="mt-4 p-3 bg-muted rounded-lg">
-            <p className="text-xs text-muted-foreground text-center">Demo credentials: admin@fincrm.com / admin123</p>
           </div>
         </CardContent>
       </Card>

@@ -22,8 +22,10 @@ import {
   AlertTriangle,
   RefreshCw,
   Eye,
-  Download
+  Download,
+  FolderTree
 } from "lucide-react";
+import { ProductCategoryDialog } from "@/components/product/product-category-dialog";
 
 interface ProjectProduct {
   id: string;
@@ -67,6 +69,7 @@ export default function ProjectProductsTab({ projectId }: ProjectProductsTabProp
   const [analysisStatus, setAnalysisStatus] = useState<AnalysisStatus>({ status: 'idle' });
   const [loading, setLoading] = useState(true);
   const [showAnalysisDialog, setShowAnalysisDialog] = useState(false);
+  const [showCategoryDialog, setShowCategoryDialog] = useState(false);
 
   useEffect(() => {
     loadProjectData();
@@ -465,6 +468,13 @@ export default function ProjectProductsTab({ projectId }: ProjectProductsTabProp
               AI分析文档
             </Button>
           )}
+          <Button 
+            variant="outline"
+            onClick={() => setShowCategoryDialog(true)}
+          >
+            <FolderTree className="h-4 w-4 mr-2" />
+            产品分类
+          </Button>
           <Button onClick={() => {}}>
             添加产品
           </Button>
@@ -520,6 +530,15 @@ export default function ProjectProductsTab({ projectId }: ProjectProductsTabProp
       </Tabs>
 
       {renderDocumentSelectionDialog()}
+      
+      {/* 产品分类管理Dialog */}
+      <ProductCategoryDialog
+        open={showCategoryDialog}
+        onOpenChange={setShowCategoryDialog}
+        onCategoryCreated={() => {
+          toast.success('Category updated successfully');
+        }}
+      />
     </div>
   );
 }

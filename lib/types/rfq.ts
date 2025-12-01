@@ -68,7 +68,10 @@ export interface AIAnalysisResult {
 export interface RFQRecord {
   id: string;
   project_id: string;
+  customer_id?: string;
   rfq_number: string;
+  title: string;
+  description?: string;
   issue_date: string;
   response_deadline?: string;
   required_by_date?: string;
@@ -79,6 +82,7 @@ export interface RFQRecord {
   attachments?: string[];
   currency: string;
   incoterm?: string;
+  payment_terms?: string;
   port_of_loading?: string;
   port_of_destination?: string;
   special_instructions?: string;
@@ -86,6 +90,7 @@ export interface RFQRecord {
   notes?: string;
   ai_analysis?: AIAnalysisResult; // AI分析结果
   ai_analyzed_at?: string; // AI分析时间
+  agent_config?: any; // AI Agent配置
   created_at: string;
   updated_at: string;
 }

@@ -18,6 +18,7 @@ import { Search, Users } from 'lucide-react';
 interface Customer {
   id: string;
   name: string;
+  short_name?: string;
   country?: string;
   city?: string;
   address?: string;
@@ -83,6 +84,7 @@ export function CustomerSelectDialog({
             customers:customer_id (
               id,
               name,
+              short_name,
               country,
               city,
               address,
@@ -98,7 +100,7 @@ export function CustomerSelectDialog({
           const customer = project.customers;
           const { data: allCustomers, error: allError } = await supabase
             .from('customers')
-            .select('id, name, country, city, address, email, phone')
+            .select('id, name, short_name, country, city, address, email, phone')
             .order('name');
             
           if (!allError) {
@@ -116,7 +118,7 @@ export function CustomerSelectDialog({
       // No project customer or no project ID - load all customers
       const { data, error } = await supabase
         .from('customers')
-        .select('id, name, country, city, address, email, phone')
+        .select('id, name, short_name, country, city, address, email, phone')
         .order('name');
         
       if (error) throw error;
@@ -127,7 +129,7 @@ export function CustomerSelectDialog({
       try {
         const { data, error: fallbackError } = await supabase
           .from('customers')
-          .select('id, name, country, city, address, email, phone')
+          .select('id, name, short_name, country, city, address, email, phone')
           .order('name')
           .limit(100);
         
@@ -145,6 +147,7 @@ export function CustomerSelectDialog({
 
   const filteredCustomers = customers.filter(customer =>
     customer.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (customer.short_name && customer.short_name.toLowerCase().includes(searchTerm.toLowerCase())) ||
     (customer.email && customer.email.toLowerCase().includes(searchTerm.toLowerCase()))
   );
 
@@ -229,7 +232,12 @@ export function CustomerSelectDialog({
                     <div className="flex-1 min-w-0">
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex-1">
-                          <h4 className="font-medium text-sm">{customer.name}</h4>
+                          <h4 className="font-medium text-sm">
+                            {customer.short_name || customer.name}
+                          </h4>
+                          {customer.short_name && (
+                            <p className="text-xs text-slate-500 mt-0.5">{customer.name}</p>
+                          )}
                         </div>
                       </div>
                       <div className="flex items-center gap-4 mt-2 text-xs text-slate-500">

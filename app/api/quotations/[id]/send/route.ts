@@ -233,7 +233,7 @@ function generateQuotationEmail(quotation: any, customer: any): string {
     <p>We look forward to working with you!</p>
     
     <div class="footer">
-      <p><strong>WedoCRM</strong></p>
+      <p><strong>AluStartsCRM</strong></p>
       <p>This is an automated email. Please do not reply directly to this message.</p>
     </div>
   </div>

@@ -23,7 +23,7 @@ export function ExcelImportDialog({
   onImportComplete,
 }: ExcelImportDialogProps) {
   const [file, setFile] = useState<File | null>(null);
-  const [updateExisting, setUpdateExisting] = useState(false);
+  const [updateExisting, setUpdateExisting] = useState(true); // 默认勾选
   const [importing, setImporting] = useState(false);
   const [results, setResults] = useState<any>(null);
 
@@ -96,7 +96,7 @@ export function ExcelImportDialog({
   const handleClose = () => {
     setFile(null);
     setResults(null);
-    setUpdateExisting(false);
+    setUpdateExisting(true); // 重置为默认勾选状态
     onOpenChange(false);
   };
 

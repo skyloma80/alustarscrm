@@ -190,11 +190,35 @@ export async function GET(request: Request) {
       query = query.or(`name.ilike.%${search}%,sku.ilike.%${search}%,part_number.ilike.%${search}%,name_cn.ilike.%${search}%`);
     }
 
-    const { data, error } = await query;
+    const { data: products, error } = await query;
 
     if (error) throw error;
 
-    return NextResponse.json(data || []);
+    // 获取产品成本信息
+    if (products && products.length > 0) {
+      const productIds = products.map((p: any) => p.id);
+      
+      const { data: costs } = await supabase
+        .from('product_cost_history')
+        .select('product_id, unit_cost, currency')
+        .in('product_id', productIds)
+        .eq('is_active', true);
+      
+      // 将成本信息附加到产品数据
+      const costsMap = costs?.reduce((acc: any, cost: any) => {
+        acc[cost.product_id] = cost.unit_cost;
+        return acc;
+      }, {}) || {};
+      
+      const productsWithCost = products.map((p: any) => ({
+        ...p,
+        cost_price: costsMap[p.id] || 0,
+      }));
+      
+      return NextResponse.json(productsWithCost);
+    }
+
+    return NextResponse.json(products || []);
   } catch (error: any) {
     console.error('Error fetching products:', error);
     return NextResponse.json({ error: error.message }, { status: 500 });

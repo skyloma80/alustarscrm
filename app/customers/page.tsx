@@ -19,11 +19,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { Search, Plus, Eye, Edit, ArrowUpDown, Building2, Mail, Phone, MapPin, Star, Tag } from "lucide-react"
+import { Search, Plus, Eye, Edit, ArrowUpDown, Building2, Mail, Phone, MapPin, Star, Tag, Upload, FileSpreadsheet } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { StarRating } from "@/components/ui/star-rating"
 import { MainLayout } from "@/components/layout/main-layout"
+import { ExcelImportDialog } from "@/components/customers/excel-import-dialog"
 
 const CONFIG = {
   title: "Customers",
@@ -35,8 +36,8 @@ const CONFIG = {
   
   search: {
     enabled: true,
-    placeholder: "Search by name, email, phone",
-    fields: ["name","email","phone"],
+    placeholder: "Search by name, short name, email, phone",
+    fields: ["name","short_name","email","phone"],
   },
   
   statusTabs: {
@@ -100,6 +101,8 @@ export default function CustomersPage() {
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">(CONFIG.defaultSort.direction as "asc" | "desc")
   const [currentPage, setCurrentPage] = useState(1)
   const [totalCount, setTotalCount] = useState(0)
+  const [importDialogOpen, setImportDialogOpen] = useState(false)
+  const [exporting, setExporting] = useState(false)
 
   useEffect(() => {
     loadData()
@@ -151,6 +154,35 @@ export default function CustomersPage() {
     }
   }
 
+  const handleExport = async () => {
+    setExporting(true)
+    try {
+      const response = await fetch('/api/customers/export')
+      if (response.ok) {
+        const blob = await response.blob()
+        const downloadUrl = window.URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = downloadUrl
+        a.download = `customers_${new Date().toISOString().split('T')[0]}.xlsx`
+        document.body.appendChild(a)
+        a.click()
+        window.URL.revokeObjectURL(downloadUrl)
+        document.body.removeChild(a)
+      } else {
+        alert('导出失败')
+      }
+    } catch (error) {
+      console.error('Export error:', error)
+      alert('导出过程中出现错误')
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  const handleImportComplete = () => {
+    loadData()
+  }
+
   const totalPages = Math.ceil(totalCount / CONFIG.pagination.pageSize)
 
   return (
@@ -165,10 +197,38 @@ export default function CustomersPage() {
               Manage your customer relationships and accounts
             </p>
           </div>
-          <Button onClick={() => router.push(CONFIG.createRoute)} size="lg">
-            <Plus className="mr-2 h-4 w-4" />
-            {CONFIG.createButtonText}
-          </Button>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              size="lg"
+              onClick={() => setImportDialogOpen(true)}
+            >
+              <Upload className="mr-2 h-4 w-4" />
+              从Excel导入
+            </Button>
+            <Button
+              variant="outline"
+              size="lg"
+              onClick={handleExport}
+              disabled={exporting || data.length === 0}
+            >
+              {exporting ? (
+                <>
+                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-current mr-2" />
+                  导出中...
+                </>
+              ) : (
+                <>
+                  <FileSpreadsheet className="mr-2 h-4 w-4" />
+                  导出到Excel
+                </>
+              )}
+            </Button>
+            <Button onClick={() => router.push(CONFIG.createRoute)} size="lg">
+              <Plus className="mr-2 h-4 w-4" />
+              {CONFIG.createButtonText}
+            </Button>
+          </div>
         </div>
       </div>
 
@@ -281,7 +341,10 @@ export default function CustomersPage() {
                       <div className="flex items-start gap-2">
                         <Building2 className="h-4 w-4 text-muted-foreground mt-0.5" />
                         <div>
-                          <div className="font-medium">{row.name}</div>
+                          <div className="font-medium">{row.short_name || row.name}</div>
+                          {row.short_name && (
+                            <div className="text-xs text-muted-foreground">{row.name}</div>
+                          )}
                           {row.name_cn && (
                             <div className="text-sm text-muted-foreground">{row.name_cn}</div>
                           )}
@@ -403,6 +466,12 @@ export default function CustomersPage() {
           </div>
         </CardContent>
       </Card>
+      {/* Import Dialog */}
+      <ExcelImportDialog
+        open={importDialogOpen}
+        onOpenChange={setImportDialogOpen}
+        onImportComplete={handleImportComplete}
+      />
     </div>
     </MainLayout>
   )
