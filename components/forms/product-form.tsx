@@ -14,8 +14,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Loader2, Upload, X, FileText, Image as ImageIcon, ExternalLink } from "lucide-react"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Loader2, ExternalLink } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 
 type Category = {
@@ -32,18 +32,15 @@ interface ProductFormProps {
   supplierId?: string
   defaultSupplierId?: string
   defaultProjectId?: string
+  productId?: string  // 产品 ID（编辑模式）
   categories: Category[]
   units: Unit[]
 }
 
-export function ProductForm({ supplierId, defaultSupplierId, defaultProjectId, categories, units }: ProductFormProps) {
+export function ProductForm({ supplierId, defaultSupplierId, defaultProjectId, productId, categories, units }: ProductFormProps) {
   const router = useRouter()
   const { toast } = useToast()
   const [loading, setLoading] = useState(false)
-  const [uploadingImages, setUploadingImages] = useState(false)
-  const [uploadingDocs, setUploadingDocs] = useState(false)
-  const [images, setImages] = useState<string[]>([])
-  const [attachments, setAttachments] = useState<string[]>([])
 
   const [formData, setFormData] = useState({
     sku: "",
@@ -80,149 +77,6 @@ export function ProductForm({ supplierId, defaultSupplierId, defaultProjectId, c
     setFormData((prev) => ({ ...prev, [name]: value }))
   }
 
-  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files
-    if (!files || files.length === 0) return
-
-    setUploadingImages(true)
-    try {
-      const supabase = createClient()
-      const uploadedUrls: string[] = []
-
-      for (const file of Array.from(files)) {
-        // Validate file type
-        if (!file.type.startsWith('image/')) {
-          toast({
-            title: "Invalid file type",
-            description: `${file.name} is not an image file`,
-            variant: "destructive",
-          })
-          continue
-        }
-
-        // Upload to Supabase Storage
-        const fileExt = file.name.split('.').pop()
-        const fileName = `${Math.random().toString(36).substring(2)}-${Date.now()}.${fileExt}`
-        const filePath = `products/${fileName}`
-
-        const { error: uploadError } = await supabase.storage
-          .from('products')
-          .upload(filePath, file)
-
-        if (uploadError) throw uploadError
-
-        // Get public URL
-        const { data: { publicUrl } } = supabase.storage
-          .from('products')
-          .getPublicUrl(filePath)
-
-        uploadedUrls.push(publicUrl)
-      }
-
-      setImages((prev) => [...prev, ...uploadedUrls])
-      toast({
-        title: "Success",
-        description: `${uploadedUrls.length} image(s) uploaded`,
-      })
-    } catch (error: any) {
-      console.error('Error uploading images:', error)
-      toast({
-        title: "Upload failed",
-        description: error.message,
-        variant: "destructive",
-      })
-    } finally {
-      setUploadingImages(false)
-      e.target.value = '' // Reset input
-    }
-  }
-
-  const handleDocumentUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files
-    if (!files || files.length === 0) return
-
-    // 允许的文件扩展名白名单
-    const allowedExtensions = [
-      // 文档
-      'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'txt', 'csv',
-      // 图片
-      'jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'svg', 'tiff',
-      // CAD/3D
-      'dwg', 'stp', 'step',
-      // 压缩包
-      'zip', 'rar', '7z'
-    ]
-
-    setUploadingDocs(true)
-    try {
-      const supabase = createClient()
-      const uploadedUrls: string[] = []
-      const rejectedFiles: string[] = []
-
-      for (const file of Array.from(files)) {
-        // 检查文件扩展名
-        const fileExt = file.name.split('.').pop()?.toLowerCase()
-        if (!fileExt || !allowedExtensions.includes(fileExt)) {
-          rejectedFiles.push(file.name)
-          continue
-        }
-
-        // Upload to Supabase Storage
-        const fileName = `${Math.random().toString(36).substring(2)}-${Date.now()}.${fileExt}`
-        const filePath = `products/docs/${fileName}`
-
-        const { error: uploadError } = await supabase.storage
-          .from('products')
-          .upload(filePath, file)
-
-        if (uploadError) throw uploadError
-
-        // Get public URL
-        const { data: { publicUrl } } = supabase.storage
-          .from('products')
-          .getPublicUrl(filePath)
-
-        uploadedUrls.push(publicUrl)
-      }
-
-      setAttachments((prev) => [...prev, ...uploadedUrls])
-      
-      // 显示上传结果
-      if (uploadedUrls.length > 0) {
-        toast({
-          title: "Success",
-          description: `${uploadedUrls.length} document(s) uploaded`,
-        })
-      }
-      
-      // 如果有被拒绝的文件，显示警告
-      if (rejectedFiles.length > 0) {
-        toast({
-          title: "Some files were rejected",
-          description: `不支持的文件类型: ${rejectedFiles.join(', ')}`,
-          variant: "destructive",
-        })
-      }
-    } catch (error: any) {
-      console.error('Error uploading documents:', error)
-      toast({
-        title: "Upload failed",
-        description: error.message,
-        variant: "destructive",
-      })
-    } finally {
-      setUploadingDocs(false)
-      e.target.value = '' // Reset input
-    }
-  }
-
-  const removeImage = (index: number) => {
-    setImages((prev) => prev.filter((_, i) => i !== index))
-  }
-
-  const removeAttachment = (index: number) => {
-    setAttachments((prev) => prev.filter((_, i) => i !== index))
-  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -277,8 +131,6 @@ export function ProductForm({ supplierId, defaultSupplierId, defaultProjectId, c
         volume: formData.volume ? parseFloat(formData.volume) : null,
         status: formData.status,
         notes: formData.notes || null,
-        images: images,
-        attachments: attachments,
       }
 
       const { data, error } = await supabase
@@ -355,7 +207,6 @@ export function ProductForm({ supplierId, defaultSupplierId, defaultProjectId, c
                   name="sku"
                   value={formData.sku}
                   onChange={handleChange}
-                  placeholder="留空自动生成 (如: PRD-2025-1000)"
                 />
               </div>
 
@@ -366,7 +217,6 @@ export function ProductForm({ supplierId, defaultSupplierId, defaultProjectId, c
                   name="part_number"
                   value={formData.part_number}
                   onChange={handleChange}
-                  placeholder="Manufacturer part number"
                 />
               </div>
             </div>
@@ -382,7 +232,6 @@ export function ProductForm({ supplierId, defaultSupplierId, defaultProjectId, c
                   value={formData.name}
                   onChange={handleChange}
                   required
-                  placeholder="Product name in English"
                 />
               </div>
 
@@ -393,7 +242,6 @@ export function ProductForm({ supplierId, defaultSupplierId, defaultProjectId, c
                   name="name_cn"
                   value={formData.name_cn}
                   onChange={handleChange}
-                  placeholder="产品中文名称"
                 />
               </div>
             </div>
@@ -406,7 +254,6 @@ export function ProductForm({ supplierId, defaultSupplierId, defaultProjectId, c
                   name="description"
                   value={formData.description}
                   onChange={handleChange}
-                  placeholder="Product description"
                   rows={3}
                 />
               </div>
@@ -418,7 +265,6 @@ export function ProductForm({ supplierId, defaultSupplierId, defaultProjectId, c
                   name="description_cn"
                   value={formData.description_cn}
                   onChange={handleChange}
-                  placeholder="产品中文描述"
                   rows={3}
                 />
               </div>
@@ -480,7 +326,6 @@ export function ProductForm({ supplierId, defaultSupplierId, defaultProjectId, c
                   step="0.01"
                   value={formData.price_with_tax}
                   onChange={handleChange}
-                  placeholder="0.00"
                 />
               </div>
 
@@ -493,7 +338,6 @@ export function ProductForm({ supplierId, defaultSupplierId, defaultProjectId, c
                   step="0.01"
                   value={formData.price_without_tax}
                   onChange={handleChange}
-                  placeholder="0.00"
                 />
               </div>
 
@@ -506,7 +350,6 @@ export function ProductForm({ supplierId, defaultSupplierId, defaultProjectId, c
                   step="0.01"
                   value={formData.tax_refund_rate}
                   onChange={handleChange}
-                  placeholder="13.00"
                 />
               </div>
 
@@ -556,7 +399,6 @@ export function ProductForm({ supplierId, defaultSupplierId, defaultProjectId, c
                   type="number"
                   value={formData.moq}
                   onChange={handleChange}
-                  placeholder="1"
                 />
               </div>
             </div>
@@ -579,7 +421,6 @@ export function ProductForm({ supplierId, defaultSupplierId, defaultProjectId, c
                   step="0.001"
                   value={formData.weight}
                   onChange={handleChange}
-                  placeholder="0.000"
                 />
               </div>
 
@@ -592,7 +433,6 @@ export function ProductForm({ supplierId, defaultSupplierId, defaultProjectId, c
                   step="0.001"
                   value={formData.volume}
                   onChange={handleChange}
-                  placeholder="0.000"
                 />
               </div>
 
@@ -621,7 +461,6 @@ export function ProductForm({ supplierId, defaultSupplierId, defaultProjectId, c
                   name="hs_code"
                   value={formData.hs_code}
                   onChange={handleChange}
-                  placeholder="e.g., 8471.30.00"
                 />
               </div>
             </div>
@@ -633,138 +472,8 @@ export function ProductForm({ supplierId, defaultSupplierId, defaultProjectId, c
                 name="packaging_info"
                 value={formData.packaging_info}
                 onChange={handleChange}
-                placeholder="Packaging details, dimensions, etc."
                 rows={2}
               />
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Images & Documents */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Images & Documents</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            {/* Product Images */}
-            <div className="space-y-3">
-              <Label>Product Images</Label>
-              <div className="flex items-center gap-2">
-                <Input
-                  id="image-upload"
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  onChange={handleImageUpload}
-                  disabled={uploadingImages}
-                  className="hidden"
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => document.getElementById('image-upload')?.click()}
-                  disabled={uploadingImages}
-                  className="flex items-center gap-2"
-                >
-                  {uploadingImages ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Upload className="h-4 w-4" />
-                  )}
-                  Upload Images
-                </Button>
-                <span className="text-sm text-muted-foreground">
-                  {images.length} image(s) uploaded
-                </span>
-              </div>
-              {images.length > 0 && (
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-4">
-                  {images.map((url, index) => (
-                    <div key={index} className="relative group">
-                      <img
-                        src={url}
-                        alt={`Product ${index + 1}`}
-                        className="w-full h-32 object-cover rounded-lg border"
-                      />
-                      <Button
-                        type="button"
-                        variant="destructive"
-                        size="icon"
-                        className="absolute top-2 right-2 h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
-                        onClick={() => removeImage(index)}
-                      >
-                        <X className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Product Documents */}
-            <div className="space-y-3">
-              <Label>Product Documents</Label>
-              <div className="flex items-center gap-2">
-                <Input
-                  id="doc-upload"
-                  type="file"
-                  multiple
-                  onChange={handleDocumentUpload}
-                  disabled={uploadingDocs}
-                  className="hidden"
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => document.getElementById('doc-upload')?.click()}
-                  disabled={uploadingDocs}
-                  className="flex items-center gap-2"
-                >
-                  {uploadingDocs ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Upload className="h-4 w-4" />
-                  )}
-                  Upload Documents
-                </Button>
-                <span className="text-sm text-muted-foreground">
-                  {attachments.length} document(s) uploaded
-                </span>
-              </div>
-              {attachments.length > 0 && (
-                <div className="space-y-2 mt-4">
-                  {attachments.map((url, index) => {
-                    const fileName = url.split('/').pop() || `Document ${index + 1}`
-                    return (
-                      <div
-                        key={index}
-                        className="flex items-center justify-between p-3 border rounded-lg hover:bg-muted/50"
-                      >
-                        <div className="flex items-center gap-2">
-                          <FileText className="h-4 w-4 text-muted-foreground" />
-                          <a
-                            href={url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-sm hover:underline"
-                          >
-                            {fileName}
-                          </a>
-                        </div>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8"
-                          onClick={() => removeAttachment(index)}
-                        >
-                          <X className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    )
-                  })}
-                </div>
-              )}
             </div>
           </CardContent>
         </Card>
@@ -782,7 +491,6 @@ export function ProductForm({ supplierId, defaultSupplierId, defaultProjectId, c
                 name="notes"
                 value={formData.notes}
                 onChange={handleChange}
-                placeholder="Additional notes or comments"
                 rows={4}
               />
             </div>

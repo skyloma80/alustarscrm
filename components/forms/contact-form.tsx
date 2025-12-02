@@ -137,7 +137,6 @@ export function ContactForm({ contacts, onChange, entityType = "customer" }: Con
                       id={`contact-${index}-name`}
                       value={contact.name ?? ""}
                       onChange={(e) => updateContact(index, "name", e.target.value)}
-                      placeholder="John Smith"
                       required
                     />
                   </div>
@@ -147,7 +146,6 @@ export function ContactForm({ contacts, onChange, entityType = "customer" }: Con
                       id={`contact-${index}-position`}
                       value={contact.position ?? ""}
                       onChange={(e) => updateContact(index, "position", e.target.value)}
-                      placeholder="Sales Manager"
                     />
                   </div>
                 </div>
@@ -163,7 +161,6 @@ export function ContactForm({ contacts, onChange, entityType = "customer" }: Con
                       type="email"
                       value={contact.email ?? ""}
                       onChange={(e) => updateContact(index, "email", e.target.value)}
-                      placeholder="john@example.com"
                       required
                     />
                   </div>
@@ -173,7 +170,6 @@ export function ContactForm({ contacts, onChange, entityType = "customer" }: Con
                       id={`contact-${index}-department`}
                       value={contact.department ?? ""}
                       onChange={(e) => updateContact(index, "department", e.target.value)}
-                      placeholder="Sales"
                     />
                   </div>
                 </div>
@@ -186,7 +182,6 @@ export function ContactForm({ contacts, onChange, entityType = "customer" }: Con
                       id={`contact-${index}-phone`}
                       value={contact.phone ?? ""}
                       onChange={(e) => updateContact(index, "phone", e.target.value)}
-                      placeholder="+1 234 567 8900"
                     />
                   </div>
                   <div className="space-y-2">
@@ -195,7 +190,6 @@ export function ContactForm({ contacts, onChange, entityType = "customer" }: Con
                       id={`contact-${index}-mobile`}
                       value={contact.mobile ?? ""}
                       onChange={(e) => updateContact(index, "mobile", e.target.value)}
-                      placeholder="+1 234 567 8900"
                     />
                   </div>
                 </div>
@@ -208,7 +202,6 @@ export function ContactForm({ contacts, onChange, entityType = "customer" }: Con
                       id={`contact-${index}-wechat`}
                       value={contact.wechat ?? ""}
                       onChange={(e) => updateContact(index, "wechat", e.target.value)}
-                      placeholder="WeChat ID"
                     />
                   </div>
                   <div className="space-y-2">
@@ -217,7 +210,6 @@ export function ContactForm({ contacts, onChange, entityType = "customer" }: Con
                       id={`contact-${index}-whatsapp`}
                       value={contact.whatsapp ?? ""}
                       onChange={(e) => updateContact(index, "whatsapp", e.target.value)}
-                      placeholder="+1 234 567 8900"
                     />
                   </div>
                 </div>
@@ -229,7 +221,6 @@ export function ContactForm({ contacts, onChange, entityType = "customer" }: Con
                     id={`contact-${index}-notes`}
                     value={contact.notes ?? ""}
                     onChange={(e) => updateContact(index, "notes", e.target.value)}
-                    placeholder="Additional information..."
                   />
                 </div>
 

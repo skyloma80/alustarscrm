@@ -64,17 +64,6 @@ export default function RegisterPage() {
     }))
   }
 
-  // Quick admin registration function
-  const quickAdminRegister = () => {
-    setFormData({
-      firstName: "Admin",
-      lastName: "User",
-      email: "admin@alustars.com",
-      company: "AluStartsCRM",
-      password: "admin123",
-      confirmPassword: "admin123",
-    })
-  }
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100 dark:from-gray-900 dark:to-gray-800 p-4">
@@ -87,22 +76,6 @@ export default function RegisterPage() {
           <CardDescription>Get started with your account</CardDescription>
         </CardHeader>
         <CardContent>
-          {/* Quick Admin Registration Button */}
-          <div className="mb-4 p-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg">
-            <p className="text-sm text-amber-700 dark:text-amber-300 mb-2">
-              🚀 Quick Start: Register as admin for testing
-            </p>
-            <Button 
-              type="button" 
-              variant="outline" 
-              size="sm" 
-              className="w-full text-amber-700 border-amber-300 hover:bg-amber-100"
-              onClick={quickAdminRegister}
-            >
-              Fill Admin Credentials
-            </Button>
-          </div>
-          
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">

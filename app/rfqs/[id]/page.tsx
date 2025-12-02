@@ -39,6 +39,7 @@ import {
   DollarSign,
   Bot,
   Settings,
+  Loader2,
 } from 'lucide-react';
 import { RFQRecord, RFQSupplierRecord, SupplierQuotation } from '@/lib/types/rfq';
 
@@ -85,8 +86,9 @@ const replyStatusLabels: Record<string, string> = {
 export default function RFQDetailPage() {
   const params = useParams();
   const router = useRouter();
-  const [rfq, setRfq] = useState<RFQRecord | null>(null);
+  const [rfq, setRfq] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [sending, setSending] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [errorDialog, setErrorDialog] = useState<{ open: boolean; message: string }>({ open: false, message: '' });
   const [quotationsCount, setQuotationsCount] = useState(0);
@@ -138,7 +140,12 @@ export default function RFQDetailPage() {
       });
 
       if (res.ok) {
-        router.push('/rfqs');
+        // 如果RFQ属于某个项目，返回项目页面
+        if (rfq?.project_id) {
+          router.push(`/projects/${rfq.project_id}?tab=rfqs`);
+        } else {
+          router.push('/rfqs');
+        }
       } else {
         const errorData = await res.json().catch(() => ({}));
         setErrorDialog({
@@ -208,34 +215,38 @@ export default function RFQDetailPage() {
   const handleSendRFQ = async () => {
     if (!rfq) return;
     
+    setSending(true);
     try {
-      const res = await fetch(`/api/rfqs/${params?.id}`, {
-        method: 'PATCH',
+      // 调用统一的send API发送邮件（API会自动更新状态）
+      console.log('📧 调用统一发送API: POST /api/rfqs/' + params?.id + '/send');
+      const sendRes = await fetch(`/api/rfqs/${params?.id}/send`, {
+        method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          status: 'Sent',
-          old_status: rfq.status,
-        }),
       });
 
-      if (!res.ok) {
-        const errorData = await res.json().catch(() => ({}));
-        throw new Error(errorData.error || 'Failed to send RFQ');
+      if (!sendRes.ok) {
+        const errorData = await sendRes.json().catch(() => ({}));
+        throw new Error(errorData.error || 'Failed to send emails');
       }
 
-      // Reload RFQ data
+      const sendResult = await sendRes.json();
+      console.log('✅ 邮件发送结果:', sendResult);
+
+      // Reload RFQ data to get updated status
       await loadRFQ();
       
       setErrorDialog({
         open: true,
-        message: 'RFQ已成功发送给所有供应商',
+        message: `✅ ${sendResult.message || 'RFQ已成功发送给所有供应商'}`,
       });
     } catch (error: any) {
-      console.error('Error sending RFQ:', error);
+      console.error('❌ 发送RFQ失败:', error);
       setErrorDialog({
         open: true,
-        message: `发送RFQ失败: ${error.message || '未知错误'}`,
+        message: `❌ 发送RFQ失败: ${error.message || '未知错误'}`,
       });
+    } finally {
+      setSending(false);
     }
   };
 
@@ -318,10 +329,17 @@ export default function RFQDetailPage() {
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => router.push('/rfqs')}
+              onClick={() => {
+                // 如果RFQ属于某个项目，返回项目页面
+                if (rfq?.project_id) {
+                  router.push(`/projects/${rfq.project_id}?tab=rfqs`);
+                } else {
+                  router.push('/rfqs');
+                }
+              }}
             >
               <ArrowLeft className="h-4 w-4 mr-2" />
-              返回
+              {rfq?.project_id ? '返回项目' : '返回列表'}
             </Button>
             <div>
               <h1 className="text-3xl font-bold tracking-tight">{rfq.rfq_number}</h1>
@@ -339,10 +357,20 @@ export default function RFQDetailPage() {
                 variant="default"
                 size="sm"
                 onClick={handleSendRFQ}
+                disabled={sending}
                 className="bg-blue-600 hover:bg-blue-700"
               >
-                <Mail className="h-4 w-4 mr-2" />
-                发送RFQ
+                {sending ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    发送中...
+                  </>
+                ) : (
+                  <>
+                    <Mail className="h-4 w-4 mr-2" />
+                    发送RFQ
+                  </>
+                )}
               </Button>
             )}
             {hasQuotations && repliedSuppliersCount === 1 && (

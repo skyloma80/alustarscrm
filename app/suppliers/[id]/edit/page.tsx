@@ -265,7 +265,6 @@ export default function EditSupplierPage() {
                   id="name"
                   value={formData.name}
                   onChange={(e) => handleChange("name", e.target.value)}
-                  placeholder="e.g., Shenzhen Electronics Manufacturing Co., Ltd."
                   required
                 />
               </div>
@@ -277,7 +276,6 @@ export default function EditSupplierPage() {
                     id="short_name"
                     value={formData.short_name}
                     onChange={(e) => handleChange("short_name", e.target.value)}
-                    placeholder="e.g., SZ Electronics"
                   />
                   <p className="text-xs text-muted-foreground">
                     Used for daily communication
@@ -391,7 +389,6 @@ export default function EditSupplierPage() {
                   type="text"
                   value={formData.website}
                   onChange={(e) => handleChange("website", e.target.value)}
-                  placeholder="https://"
                 />
               </div>
             </CardContent>
@@ -459,7 +456,6 @@ export default function EditSupplierPage() {
                 <TagInput
                   value={formData.tags}
                   onChange={(tags) => handleChange("tags", tags)}
-                  placeholder="Add tags (press Enter)..."
                   maxTags={10}
                 />
                 <p className="text-xs text-muted-foreground">
@@ -474,7 +470,6 @@ export default function EditSupplierPage() {
                   value={formData.notes}
                   onChange={(e) => handleChange("notes", e.target.value)}
                   rows={4}
-                  placeholder="Additional information about this supplier..."
                 />
               </div>
             </CardContent>

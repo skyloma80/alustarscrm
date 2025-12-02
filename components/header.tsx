@@ -24,6 +24,7 @@ import {
   Anchor,
   Plane,
   ChevronDown,
+  HardDrive,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -100,9 +101,9 @@ const menuItems = [
     ],
   },
   {
-    title: "RFQ",
-    href: "/rfqs",
-    icon: FileText,
+    title: "Files",
+    href: "/files",
+    icon: HardDrive,
   },
   {
     title: "Sales Orders",

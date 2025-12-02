@@ -115,13 +115,13 @@ export async function POST(
         port_of_destination: rfq.port_of_destination,
         validity_days: validityDays,
         delivery_days: 30,
-        status: 'Draft',
+        status: 'draft',
         total_amount: 0,
         discount: 0,
         final_amount: 0,
         prepared_by: user.id,
         expired_at: expiredAt.toISOString(),
-        notes: `基于 RFQ ${rfq.rfq_number} 创建\n标题: ${rfq.title}\n${rfq.description || ''}`,
+        notes: `基于 RFQ ${rfq.rfq_number} 创建${rfq.description ? `\n${rfq.description}` : ''}`,
       })
       .select()
       .single();

@@ -380,8 +380,27 @@ function NewQuotationContent() {
       return
     }
 
+    if (!quotationNumber) {
+      toast({
+        title: "错误",
+        description: "报价单号生成失败",
+        variant: "destructive",
+      })
+      return
+    }
+
     setLoading(true)
     try {
+      console.log('💾 保存草稿数据:', {
+        quotation_number: quotationNumber,
+        project_id: selectedProjectId || null,
+        customer_id: selectedCustomer.id,
+        customer_name: selectedCustomer.name,
+        total_amount: subtotal,
+        final_amount: grandTotal,
+        items_count: items.length
+      })
+
       const { data, error } = await supabase
         .from("quotations")
         .insert({
@@ -429,7 +448,25 @@ function NewQuotationContent() {
       router.push(`/quotations`)
     } catch (error: any) {
       console.error("Error saving quotation:", error)
-      const errorMessage = error?.message || error?.error_description || error?.hint || JSON.stringify(error) || "Failed to save quotation"
+      console.error("Error details:", {
+        message: error?.message,
+        code: error?.code,
+        details: error?.details,
+        hint: error?.hint,
+        full: JSON.stringify(error)
+      })
+      
+      let errorMessage = "Failed to save quotation"
+      if (error?.message) {
+        errorMessage = error.message
+      } else if (error?.code) {
+        errorMessage = `Database error: ${error.code}`
+      } else if (error?.hint) {
+        errorMessage = error.hint
+      } else if (typeof error === 'string') {
+        errorMessage = error
+      }
+      
       toast({
         title: "保存失败",
         description: errorMessage,

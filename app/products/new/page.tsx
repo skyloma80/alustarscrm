@@ -2,6 +2,9 @@ import { MainLayout } from "@/components/layout/main-layout"
 import { ProductForm } from "@/components/forms/product-form"
 import { createClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
+import { Button } from "@/components/ui/button"
+import { ArrowLeft } from "lucide-react"
+import Link from "next/link"
 
 export default async function NewProductPage({
   searchParams,
@@ -45,21 +48,38 @@ export default async function NewProductPage({
     .select("code, name")
     .order("name")
 
+  // Determine back link based on context
+  const backLink = params.project_id 
+    ? `/projects/${params.project_id}?tab=products`
+    : '/products'
+  
+  const backText = params.project_id
+    ? 'Back to Project'
+    : 'Back to Products'
+
   return (
     <MainLayout>
       <div className="container mx-auto px-4 py-8">
+        {/* Back button and title */}
         <div className="mb-6">
+          <Link href={backLink}>
+            <Button variant="ghost" size="sm" className="mb-4">
+              <ArrowLeft className="h-4 w-4 mr-2" />
+              {backText}
+            </Button>
+          </Link>
+          
           <h1 className="text-3xl font-extrabold tracking-tight text-foreground mb-2">
             Create New Product
           </h1>
           {project && (
             <p className="text-muted-foreground mb-2">
-              For project: <span className="font-medium">{project.name}</span> ({project.project_number})
+              For Project: <span className="font-medium">{project.name}</span> ({project.project_number})
             </p>
           )}
           {supplier && (
             <p className="text-muted-foreground">
-              For supplier: <span className="font-medium">{supplier.name}</span> ({supplier.supplier_number})
+              For Supplier: <span className="font-medium">{supplier.name}</span> ({supplier.supplier_number})
             </p>
           )}
         </div>

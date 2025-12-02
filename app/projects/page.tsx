@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useState, useCallback } from "react"
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import { MainLayout } from "@/components/layout/main-layout"
@@ -9,6 +9,23 @@ import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { Plus, Search, Filter, SortAsc, SortDesc } from "lucide-react"
 import { PROJECT_STAGES, getStagePercent } from "@/components/config/project-workflow"
+
+// 防抖Hook
+function useDebounce<T>(value: T, delay: number): T {
+	const [debouncedValue, setDebouncedValue] = useState<T>(value)
+
+	useEffect(() => {
+		const handler = setTimeout(() => {
+			setDebouncedValue(value)
+		}, delay)
+
+		return () => {
+			clearTimeout(handler)
+		}
+	}, [value, delay])
+
+	return debouncedValue
+}
 
 type ProjectRow = {
 	id: string
@@ -39,13 +56,17 @@ export default function ProjectsPage() {
 	const [page, setPage] = useState(1)
 	const [totalCount, setTotalCount] = useState(0)
 
+	// 使用防抖搜索，减少API调用
+	const debouncedSearch = useDebounce(search, 300)
+
 	useEffect(() => {
 		void loadData()
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [search, sortField, sortDir, page])
+	}, [debouncedSearch, sortField, sortDir, page])
 
-	const loadData = async () => {
+	const loadData = useCallback(async () => {
 		setLoading(true)
+		const startTime = performance.now()
 		try {
 			let query = supabase
 				.from("projects")
@@ -54,9 +75,10 @@ export default function ProjectsPage() {
 					{ count: "exact" },
 				)
 
-			if (search) {
+			if (debouncedSearch) {
+				// 优化搜索：使用三元组索引（需要先执行迁移30_optimize_projects_search.sql）
 				query = query.or(
-					`name.ilike.%${search}%,customer_name.ilike.%${search}%,project_number.ilike.%${search}%`,
+					`name.ilike.%${debouncedSearch}%,customer_name.ilike.%${debouncedSearch}%,project_number.ilike.%${debouncedSearch}%`,
 				)
 			}
 
@@ -70,12 +92,16 @@ export default function ProjectsPage() {
 			if (error) throw error
 			setProjects((data as ProjectRow[]) || [])
 			setTotalCount(count || 0)
+
+			// 性能监控
+			const endTime = performance.now()
+			console.log(`📊 Projects loaded in ${(endTime - startTime).toFixed(0)}ms`)
 		} catch (err) {
 			console.error("Failed to load projects:", err)
 		} finally {
 			setLoading(false)
 		}
-	}
+	}, [debouncedSearch, sortField, sortDir, page, supabase])
 
 	const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
 

@@ -94,7 +94,12 @@ export default function RFQComparisonPage() {
         const quotationsRes = await fetch(`/api/rfqs/${params?.id}/quotations`);
         if (!quotationsRes.ok) {
           console.error('Failed to load quotations');
-          router.push(`/rfqs/${params?.id}`);
+          // 如果RFQ属于项目，返回项目页面
+          if (data?.project_id) {
+            router.push(`/projects/${data.project_id}?tab=rfqs`);
+          } else {
+            router.push(`/rfqs/${params?.id}`);
+          }
           return;
         }
         
@@ -106,7 +111,12 @@ export default function RFQComparisonPage() {
         // 只允许多家供应商报价的情况访问比价页面
         if (suppliersWithQuotations.length <= 1) {
           console.log('⚠️ 只有1家或更少供应商报价，跳转回RFQ详情页');
-          router.push(`/rfqs/${params?.id}`);
+          // 如果RFQ属于项目，返回项目页面
+          if (data?.project_id) {
+            router.push(`/projects/${data.project_id}?tab=rfqs`);
+          } else {
+            router.push(`/rfqs/${params?.id}`);
+          }
           return;
         }
         
@@ -138,7 +148,12 @@ export default function RFQComparisonPage() {
       }
     } catch (error) {
       console.error('Error loading comparison data:', error);
-      router.push('/rfqs');
+      // 如果RFQ属于项目，返回项目页面
+      if (rfq?.project_id) {
+        router.push(`/projects/${rfq.project_id}?tab=rfqs`);
+      } else {
+        router.push('/rfqs');
+      }
     } finally {
       setLoading(false);
     }
@@ -339,7 +354,14 @@ export default function RFQComparisonPage() {
           <p className="text-lg text-slate-500 mb-6">
             No suppliers have submitted quotations for this RFQ.
           </p>
-          <Button onClick={() => router.push(`/rfqs/${params?.id}`)}>
+          <Button onClick={() => {
+            // 如果RFQ属于项目，返回项目页面
+            if (rfq?.project_id) {
+              router.push(`/projects/${rfq.project_id}?tab=rfqs`);
+            } else {
+              router.push(`/rfqs/${params?.id}`);
+            }
+          }}>
             Back to RFQ Details
           </Button>
         </div>
@@ -357,10 +379,17 @@ export default function RFQComparisonPage() {
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => router.push(`/rfqs/${params?.id}`)}
+                onClick={() => {
+                  // 如果RFQ属于项目，返回项目页面
+                  if (rfq?.project_id) {
+                    router.push(`/projects/${rfq.project_id}?tab=rfqs`);
+                  } else {
+                    router.push(`/rfqs/${params?.id}`);
+                  }
+                }}
               >
                 <ArrowLeft className="h-4 w-4 mr-2" />
-                返回
+                {rfq?.project_id ? '返回项目' : '返回RFQ'}
               </Button>
               <div>
                 <h1 className="text-3xl lg:text-4xl font-black tracking-tight">

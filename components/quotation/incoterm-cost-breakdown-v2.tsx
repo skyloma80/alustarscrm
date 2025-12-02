@@ -39,6 +39,7 @@ interface CostBreakdownProps {
   onIncotermChange: (incoterm: string) => void
   onCostChange: (costs: Record<string, number>) => void
   disabled?: boolean
+  showInquiryButton?: boolean  // 是否显示询价按钮，默认为 true
   // 从报价单传递的物流信息
   portOfLoading?: string
   portOfDestination?: string
@@ -63,6 +64,7 @@ export function IncotermCostBreakdownV2({
   onIncotermChange,
   onCostChange,
   disabled = false,
+  showInquiryButton = true,
   portOfLoading,
   portOfDestination,
   totalWeight,
@@ -270,16 +272,18 @@ export function IncotermCostBreakdownV2({
                     <h4 className="font-semibold">{group.label}</h4>
                     <Badge variant="outline">{group.items.length} 项</Badge>
                   </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handleQuoteClick(group)}
-                    disabled={disabled}
-                  >
-                    <MessageSquare className="mr-2 h-4 w-4" />
-                    询价
-                  </Button>
+                  {showInquiryButton && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleQuoteClick(group)}
+                      disabled={disabled}
+                    >
+                      <MessageSquare className="mr-2 h-4 w-4" />
+                      询价
+                    </Button>
+                  )}
                 </div>
 
                 {/* 费用项输入 */}

@@ -129,10 +129,10 @@ export default function EditCustomerPage() {
     e.preventDefault()
     
     // 验证必填字段
-    if (!formData.name || !formData.country) {
+    if (!formData.name || !formData.short_name || !formData.country) {
       toast({
         title: "Validation Error",
-        description: "Name and Country are required fields",
+        description: "Company Name, Short Name and Country are required fields",
         variant: "destructive",
       })
       return
@@ -272,22 +272,24 @@ export default function EditCustomerPage() {
                   id="name"
                   value={formData.name}
                   onChange={(e) => handleChange("name", e.target.value)}
-                  placeholder="e.g., American Import Solutions LLC"
                   required
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="short_name">Company Short Name</Label>
+                  <Label htmlFor="short_name">
+                    Company Short Name <span className="text-destructive">*</span>
+                  </Label>
                   <Input
                     id="short_name"
                     value={formData.short_name}
                     onChange={(e) => handleChange("short_name", e.target.value)}
-                    placeholder="e.g., AIS"
+                    required
+                    placeholder="e.g., Huawei, Xiaomi"
                   />
                   <p className="text-xs text-muted-foreground">
-                    Used for daily communication
+                    Used for display in UI (2-10 characters recommended)
                   </p>
                 </div>
                 <div className="space-y-2">
@@ -407,7 +409,6 @@ export default function EditCustomerPage() {
                   type="text"
                   value={formData.website}
                   onChange={(e) => handleChange("website", e.target.value)}
-                  placeholder="https://example.com"
                 />
               </div>
             </CardContent>
@@ -506,7 +507,6 @@ export default function EditCustomerPage() {
                 <TagInput
                   value={formData.tags}
                   onChange={(tags) => handleChange("tags", tags)}
-                  placeholder="Add tags (press Enter)..."
                   maxTags={10}
                 />
                 <p className="text-xs text-muted-foreground">
@@ -521,7 +521,6 @@ export default function EditCustomerPage() {
                   value={formData.notes}
                   onChange={(e) => handleChange("notes", e.target.value)}
                   rows={4}
-                  placeholder="Additional information about this customer..."
                 />
               </div>
             </CardContent>

@@ -245,11 +245,6 @@ function generateQuotationHTML(quotation: any, items: any[], project: any, custo
   </style>
 </head>
 <body>
-  <div class="print-button-container no-print">
-    <button class="print-button" onclick="window.print()">🖨️ 打印 / 保存为PDF</button>
-    <span class="print-hint">点击打印按钮，然后在打印对话框中选择"另存为PDF"</span>
-  </div>
-  
   <div class="header">
     <div class="company-name">AluStartsCRM</div>
     <div class="quotation-title">QUOTATION 报价单</div>
@@ -264,7 +259,6 @@ function generateQuotationHTML(quotation: any, items: any[], project: any, custo
       ${project ? `<div class="info-item"><span class="info-label">项目:</span>${project.name} (${project.project_number})</div>` : ""}
       <div class="info-item"><span class="info-label">创建日期:</span>${formatDate(quotation.created_at)}</div>
       ${quotation.expired_at ? `<div class="info-item"><span class="info-label">有效期至:</span>${formatDate(quotation.expired_at)}</div>` : ""}
-      <div class="info-item"><span class="info-label">状态:</span>${quotation.status}</div>
     </div>
 
     <div class="info-box">

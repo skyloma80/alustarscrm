@@ -247,11 +247,6 @@ function generateEnglishQuotationHTML(quotation: any, items: any[], project: any
   </style>
 </head>
 <body>
-  <div class="print-button-container no-print">
-    <button class="print-button" onclick="window.print()">🖨️ Print / Save as PDF</button>
-    <span class="print-hint">Click the print button, then select "Save as PDF" in the print dialog</span>
-  </div>
-  
   <div class="header">
     <div class="company-name">AluStartsCRM</div>
     <div class="quotation-title">QUOTATION</div>
@@ -266,7 +261,6 @@ function generateEnglishQuotationHTML(quotation: any, items: any[], project: any
       ${project ? `<div class="info-item"><span class="info-label">Project:</span>${project.name} (${project.project_number})</div>` : ""}
       <div class="info-item"><span class="info-label">Issue Date:</span>${formatDate(quotation.created_at)}</div>
       ${quotation.expired_at ? `<div class="info-item"><span class="info-label">Valid Until:</span>${formatDate(quotation.expired_at)}</div>` : ""}
-      <div class="info-item"><span class="info-label">Status:</span>${quotation.status}</div>
     </div>
 
     <div class="info-box">

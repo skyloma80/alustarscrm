@@ -17,6 +17,22 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { Label } from "@/components/ui/label"
+import {
   Table,
   TableBody,
   TableCell,
@@ -69,6 +85,7 @@ interface PurchaseOrder {
     id: string
     product_name: string
     sku: string | null
+    part_number: string | null
     quantity: number
     unit: string
     unit_cost: number
@@ -108,6 +125,9 @@ export default function PurchaseOrderDetailPage() {
   const [sendingEmail, setSendingEmail] = useState(false)
   const [showSendEmailDialog, setShowSendEmailDialog] = useState(false)
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
+  const [showStatusDialog, setShowStatusDialog] = useState(false)
+  const [newStatus, setNewStatus] = useState("")
+  const [updatingStatus, setUpdatingStatus] = useState(false)
 
   useEffect(() => {
     if (params?.id) {
@@ -222,6 +242,53 @@ export default function PurchaseOrderDetailPage() {
     window.open(`/api/purchase-orders/${params?.id}/pdf`, "_blank")
   }
 
+  const handleOpenStatusDialog = () => {
+    setNewStatus(po?.status || "Draft")
+    setShowStatusDialog(true)
+  }
+
+  const handleUpdateStatus = async () => {
+    if (!newStatus) return
+    
+    setUpdatingStatus(true)
+    try {
+      const res = await fetch(`/api/purchase-orders/${params?.id}/status`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ status: newStatus }),
+      })
+
+      const data = await res.json()
+
+      if (res.ok) {
+        toast({
+          title: "成功",
+          description: "订单状态已更新",
+        })
+        // 刷新数据
+        await loadPurchaseOrder()
+        setShowStatusDialog(false)
+      } else {
+        toast({
+          title: "更新失败",
+          description: data.error || "更新状态时出错",
+          variant: "destructive",
+        })
+      }
+    } catch (error) {
+      console.error("更新状态失败:", error)
+      toast({
+        title: "更新失败",
+        description: "更新状态时出错，请稍后重试",
+        variant: "destructive",
+      })
+    } finally {
+      setUpdatingStatus(false)
+    }
+  }
+
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat("zh-CN", {
       style: "currency",
@@ -297,7 +364,7 @@ export default function PurchaseOrderDetailPage() {
               <h1 className="text-3xl font-bold tracking-tight">{po.po_number}</h1>
               <div className="flex items-center gap-2 mt-1">
                 <Badge className={statusColors[po.status] || statusColors.Draft}>
-                  {statusLabels[po.status] || po.status}
+                  {po.status.toLowerCase()}
                 </Badge>
                 <span className="text-sm text-muted-foreground">
                   创建于 {formatDate(po.created_at)}
@@ -314,7 +381,7 @@ export default function PurchaseOrderDetailPage() {
               <Printer className="h-4 w-4 mr-2" />
               打印PDF
             </Button>
-            {po.status === "Draft" && (
+            {(po.status === "Draft" || po.status === "Sent") && (
               <Button
                 variant="default"
                 size="sm"
@@ -322,9 +389,17 @@ export default function PurchaseOrderDetailPage() {
                 disabled={sendingEmail}
               >
                 <Mail className="h-4 w-4 mr-2" />
-                {sendingEmail ? "发送中..." : "发送邮件"}
+                {sendingEmail ? "发送中..." : (po.status === "Draft" ? "发送邮件" : "重新发送")}
               </Button>
             )}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleOpenStatusDialog}
+            >
+              <Edit className="h-4 w-4 mr-2" />
+              修改状态
+            </Button>
             <Button
               variant="outline"
               size="sm"
@@ -415,7 +490,7 @@ export default function PurchaseOrderDetailPage() {
                   <label className="text-sm font-medium text-muted-foreground">状态</label>
                   <div className="mt-1">
                     <Badge className={statusColors[po.status] || statusColors.Draft}>
-                      {statusLabels[po.status] || po.status}
+                      {po.status.toLowerCase()}
                     </Badge>
                   </div>
                 </div>
@@ -493,6 +568,7 @@ export default function PurchaseOrderDetailPage() {
                       <TableRow>
                         <TableHead>产品名称</TableHead>
                         <TableHead>SKU</TableHead>
+                        <TableHead>Part Number</TableHead>
                         <TableHead className="text-center">数量</TableHead>
                         <TableHead>单位</TableHead>
                         <TableHead className="text-right">单价</TableHead>
@@ -504,6 +580,7 @@ export default function PurchaseOrderDetailPage() {
                         <TableRow key={item.id}>
                           <TableCell className="font-medium">{item.product_name}</TableCell>
                           <TableCell>{item.sku || "-"}</TableCell>
+                          <TableCell className="font-mono text-sm">{item.part_number || "-"}</TableCell>
                           <TableCell className="text-center">{item.quantity}</TableCell>
                           <TableCell>{item.unit}</TableCell>
                           <TableCell className="text-right">
@@ -599,6 +676,103 @@ export default function PurchaseOrderDetailPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* 状态修改对话框 */}
+      <Dialog open={showStatusDialog} onOpenChange={setShowStatusDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>修改订单状态</DialogTitle>
+            <DialogDescription>
+              选择新的订单状态。状态更改会立即生效。
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="status">订单状态</Label>
+              <Select value={newStatus} onValueChange={setNewStatus}>
+                <SelectTrigger id="status">
+                  <SelectValue placeholder="选择状态" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Draft">
+                    <div className="flex items-center gap-2">
+                      <div className="w-2 h-2 rounded-full bg-gray-500" />
+                      草稿
+                    </div>
+                  </SelectItem>
+                  <SelectItem value="Sent">
+                    <div className="flex items-center gap-2">
+                      <div className="w-2 h-2 rounded-full bg-blue-500" />
+                      已发送
+                    </div>
+                  </SelectItem>
+                  <SelectItem value="Confirmed">
+                    <div className="flex items-center gap-2">
+                      <div className="w-2 h-2 rounded-full bg-green-500" />
+                      已确认
+                    </div>
+                  </SelectItem>
+                  <SelectItem value="Processing">
+                    <div className="flex items-center gap-2">
+                      <div className="w-2 h-2 rounded-full bg-yellow-500" />
+                      处理中
+                    </div>
+                  </SelectItem>
+                  <SelectItem value="Shipped">
+                    <div className="flex items-center gap-2">
+                      <div className="w-2 h-2 rounded-full bg-purple-500" />
+                      已发货
+                    </div>
+                  </SelectItem>
+                  <SelectItem value="Delivered">
+                    <div className="flex items-center gap-2">
+                      <div className="w-2 h-2 rounded-full bg-cyan-500" />
+                      已交付
+                    </div>
+                  </SelectItem>
+                  <SelectItem value="Completed">
+                    <div className="flex items-center gap-2">
+                      <div className="w-2 h-2 rounded-full bg-green-600" />
+                      已完成
+                    </div>
+                  </SelectItem>
+                  <SelectItem value="Cancelled">
+                    <div className="flex items-center gap-2">
+                      <div className="w-2 h-2 rounded-full bg-red-500" />
+                      已取消
+                    </div>
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="bg-blue-50 dark:bg-blue-900/20 p-3 rounded-md border border-blue-200 dark:border-blue-800">
+              <p className="text-sm text-blue-900 dark:text-blue-100">
+                <strong>提示：</strong>
+              </p>
+              <ul className="text-sm text-blue-800 dark:text-blue-200 mt-1 space-y-1 list-disc list-inside">
+                <li>状态修改会立即生效</li>
+                <li>仅「草稿」状态的订单可以编辑或删除</li>
+                <li>建议按照业务流程顺序更新状态</li>
+              </ul>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setShowStatusDialog(false)}
+              disabled={updatingStatus}
+            >
+              取消
+            </Button>
+            <Button
+              onClick={handleUpdateStatus}
+              disabled={updatingStatus || !newStatus}
+            >
+              {updatingStatus ? "更新中..." : "确认更新"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* 删除确认对话框 */}
       <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>

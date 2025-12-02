@@ -153,9 +153,9 @@ export async function POST(
     if (hasReplies) {
       await supabase
         .from('rfqs')
-        .update({ status: 'Responded' })
+        .update({ status: 'quoted' })
         .eq('id', rfqId)
-        .eq('status', 'Sent'); // Only update if currently 'Sent'
+        .eq('status', 'sent'); // Only update if currently 'sent'
     }
 
     return NextResponse.json({ 
@@ -332,9 +332,9 @@ export async function DELETE(
     if (!remainingQuotations || remainingQuotations.length === 0) {
       await supabase
         .from('rfqs')
-        .update({ status: 'Sent' })
+        .update({ status: 'sent' })
         .eq('id', rfqId)
-        .eq('status', 'Responded');
+        .eq('status', 'quoted');
     }
 
     return NextResponse.json({ success: true });

@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/server';
 import nodemailer from 'nodemailer';
+import { validateEmail, normalizeEmail } from '../utils/email-validator';
 
 export interface EmailAttachment {
   filename?: string;  // 文件名（RFQ使用）
@@ -118,6 +119,20 @@ export class EmailService {
       subject: options.subject,
       attachmentsCount: options.attachments?.length || 0
     });
+    
+    // 1. 验证收件人邮箱格式
+    const emailValidation = validateEmail(options.to);
+    if (!emailValidation.valid) {
+      console.error(`[EmailService] 收件人邮箱无效: ${options.to} - ${emailValidation.error}`);
+      return { 
+        success: false, 
+        error: `收件人邮箱无效: ${emailValidation.error}` 
+      };
+    }
+    
+    // 2. 标准化邮箱地址
+    const normalizedEmail = normalizeEmail(options.to);
+    console.log(`[EmailService] 邮箱验证通过: ${normalizedEmail}`);
     
     if (!this.settings) {
       await this.loadSettings();
@@ -244,12 +259,13 @@ export class EmailService {
       
       const mailOptions = {
         from: `"${this.settings.from.split('@')[0]}" <${this.settings.from}>`,
-        to: options.to,
+        to: normalizedEmail, // 使用标准化后的邮箱地址
         subject: options.subject,
         html: options.html,
         attachments: attachments
       };
       
+      console.log(`\n[EmailService] 最终发送邮件到: ${normalizedEmail}`);
       console.log('[EmailService] 邮件发送参数:', JSON.stringify({
         ...mailOptions,
         html: mailOptions.html ? '[HTML内容已省略]' : undefined,
@@ -302,6 +318,10 @@ export class EmailService {
       footer?: string;
     }
   ): Promise<{ success: boolean; error?: string }> {
+    console.log(`\n[EmailService.sendRfqToSupplier] 收到发送请求:`);
+    console.log(`   supplierEmail参数: ${supplierEmail}`);
+    console.log(`   RFQ编号: ${rfqData.rfqNumber}`);
+    
     const { rfqNumber, issueDate, responseDeadline, items, specialInstructions, attachments } = rfqData;
     
     // Merge template settings with provided options

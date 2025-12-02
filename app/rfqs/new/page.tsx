@@ -26,15 +26,22 @@ import {
   Trash2,
   Package,
   Loader2,
-  Paperclip
+  Paperclip,
+  ArrowLeft,
+  File,
+  FileImage,
+  FileArchive,
+  FileCode,
+  FileSpreadsheet,
+  Presentation
 } from 'lucide-react';
 import { RFQItem, Supplier } from '@/lib/types/rfq';
 import { MainLayout } from '@/components/layout/main-layout';
 import { ProductSelectDialog } from '@/components/rfq/product-select-dialog';
 import { SupplierSelectDialog } from '@/components/rfq/supplier-select-dialog';
-import { DocumentSelectDialog } from '@/components/rfq/document-select-dialog';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/hooks/use-toast';
+import { FilePickerDialog } from '@/components/files/file-picker-dialog';
 
 // 定义附件类型
 interface AttachmentFile {
@@ -61,6 +68,7 @@ function NewRFQPageContent() {
   
   // Form state
   const [formData, setFormData] = useState({
+    title: '',
     description: '',
     issue_date: new Date().toISOString().split('T')[0],
     response_deadline: '',
@@ -85,17 +93,68 @@ function NewRFQPageContent() {
     size: number;
     type: string;
   }>>([]);
-  const [selectedDocumentIds, setSelectedDocumentIds] = useState<string[]>([]);
-  const [availableDocuments, setAvailableDocuments] = useState<Array<{
-    id: string;
-    name: string;
-    size: number;
-    path: string;
-    created_at: string;
-    type: string;
-  }>>([]);
-  const [uploading, setUploading] = useState(false);
+  const [filePickerOpen, setFilePickerOpen] = useState(false);
   const { toast } = useToast();
+
+  // 从 sessionStorage 恢复表单状态和读取网盘选中的文件
+  useEffect(() => {
+    // 1. 恢复表单草稿
+    const draftJson = sessionStorage.getItem('rfq_draft')
+    if (draftJson) {
+      try {
+        const draft = JSON.parse(draftJson)
+        // 检查草稿是否在 30 分钟内
+        if (Date.now() - draft.timestamp < 30 * 60 * 1000) {
+          setFormData(draft.formData)
+          setSelectedProjectId(draft.selectedProjectId)
+          setSelectedSuppliers(draft.selectedSuppliers)
+          setItems(draft.items)
+          setUploadedFiles(draft.uploadedFiles)
+          // selectedDocumentIds removed
+          
+          toast({
+            title: 'Draft restored',
+            description: 'Your form data has been restored',
+          })
+        }
+        // 清除草稿
+        sessionStorage.removeItem('rfq_draft')
+      } catch (error) {
+        console.error('Failed to restore draft:', error)
+      }
+    }
+    
+    // 2. 读取网盘选中的文件
+    const selectedFilesJson = sessionStorage.getItem('selected_files')
+    if (selectedFilesJson) {
+      try {
+        const selectedFiles = JSON.parse(selectedFilesJson)
+        
+        console.log('📥 接收到的文件:', {
+          count: selectedFiles.length,
+          files: selectedFiles
+        })
+        
+        // 添加到上传文件列表
+        setUploadedFiles(prev => [...prev, ...selectedFiles.map((f: any) => ({
+          id: f.id,
+          name: f.name,
+          path: f.path,
+          size: f.size,
+          type: f.type,
+        }))])
+        // 清除 sessionStorage
+        sessionStorage.removeItem('selected_files')
+        
+        toast({
+          title: 'Files added',
+          description: `${selectedFiles.length} file(s) added from disk`,
+        })
+      } catch (error) {
+        console.error('Failed to parse selected files:', error)
+      }
+    }
+  }, [])
 
   // Load projects
   useEffect(() => {
@@ -177,98 +236,19 @@ function NewRFQPageContent() {
     setItems(newItems);
   };
 
-  // File upload handler
-  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const files = event.target.files;
-    if (!files || files.length === 0 || !selectedProjectId) return;
-
-    // 允许的文件扩展名白名单
-    const allowedExtensions = [
-      // 文档
-      'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'txt', 'csv',
-      // 图片
-      'jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'svg', 'tiff',
-      // CAD/3D
-      'dwg', 'stp', 'step',
-      // 压缩包
-      'zip', 'rar', '7z'
-    ];
-
-    setUploading(true);
-    const supabase = createClient();
-
-    try {
-      const rejectedFiles: string[] = [];
-      const uploadPromises = Array.from(files).map(async (file) => {
-        // 检查文件扩展名
-        const fileExt = file.name.split('.').pop()?.toLowerCase();
-        if (!fileExt || !allowedExtensions.includes(fileExt)) {
-          rejectedFiles.push(file.name);
-          return null;
-        }
-
-        const fileName = `${Math.random().toString(36).substring(2)}-${Date.now()}.${fileExt}`;
-        const filePath = `rfq_attachments/${selectedProjectId}/${fileName}`;
-
-        // Upload file to storage
-        const { error: uploadError } = await supabase.storage
-          .from('documents')
-          .upload(filePath, file);
-
-        if (uploadError) {
-          console.error('Error uploading file:', uploadError);
-          throw uploadError;
-        }
-
-        // Get public URL
-        const { data: { publicUrl } } = supabase.storage
-          .from('documents')
-          .getPublicUrl(filePath);
-
-        return {
-          id: filePath,
-          name: file.name,
-          path: filePath,
-          url: publicUrl,
-          size: file.size,
-          type: file.type
-        };
-      });
-
-      const results = await Promise.all(uploadPromises);
-      const uploadedFiles = results.filter((file): file is NonNullable<typeof file> => file !== null);
-      setUploadedFiles(prev => [...prev, ...uploadedFiles]);
-      
-      // 显示上传结果
-      if (uploadedFiles.length > 0) {
-        toast({
-          title: '文件上传成功',
-          description: `已上传 ${uploadedFiles.length} 个文件`,
-        });
-      }
-      
-      // 如果有被拒绝的文件，显示警告
-      if (rejectedFiles.length > 0) {
-        toast({
-          title: '部分文件被拒绝',
-          description: `不支持的文件类型: ${rejectedFiles.join(', ')}`,
-          variant: 'destructive',
-        });
-      }
-    } catch (error) {
-      console.error('上传文件时出错:', error);
-      toast({
-        title: '上传失败',
-        description: error instanceof Error ? error.message : '上传文件时出错',
-        variant: 'destructive',
-      });
-    } finally {
-      setUploading(false);
-      // Reset file input to allow re-uploading the same file
-      if (event.target) {
-        event.target.value = '';
-      }
-    }
+  // 从网盘选择文件
+  const handleSelectFilesFromDisk = (files: Array<{
+    id: string;
+    name: string;
+    path: string;
+    size: number;
+    type: string;
+  }>) => {
+    setUploadedFiles(prev => [...prev, ...files]);
+    toast({
+      title: '文件已添加',
+      description: `已从网盘添加 ${files.length} 个文件`,
+    });
   };
 
   // 处理删除文件
@@ -276,36 +256,6 @@ function NewRFQPageContent() {
     setUploadedFiles(prev => prev.filter((_, i) => i !== index));
   };
 
-  // 处理选择项目文档
-  const handleSelectDocuments = (documentIds: string[]) => {
-    setSelectedDocumentIds(documentIds);
-    
-    // 获取选中的文档信息
-    const selectedDocuments = availableDocuments.filter(doc => 
-      documentIds.includes(doc.id)
-    ).map(doc => ({
-      id: doc.id,
-      name: doc.name,
-      path: doc.path,
-      size: doc.size,
-      type: doc.type || 'application/octet-stream'
-    }));
-    
-    // 更新上传的文件列表
-    setUploadedFiles(prev => {
-      // 过滤掉已取消选择的文档
-      const filtered = prev.filter(file => 
-        !file.id || documentIds.includes(file.id)
-      );
-      
-      // 添加新选择的文档
-      const newDocuments = selectedDocuments.filter(doc => 
-        !prev.some(file => file.id === doc.id)
-      );
-      
-      return [...filtered, ...newDocuments];
-    });
-  };
 
   // Format file size
   const formatFileSize = (bytes: number): string => {
@@ -316,28 +266,53 @@ function NewRFQPageContent() {
     return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
   };
 
-  // Load available documents when project changes
-  useEffect(() => {
-    if (!selectedProjectId) return;
+  // Get file icon based on file extension
+  const getFileIcon = (fileName: string) => {
+    const ext = fileName.split('.').pop()?.toLowerCase()
+    
+    if (ext === 'pdf') {
+      return <FileText className="h-6 w-6 text-red-500" />
+    }
+    if (['doc', 'docx'].includes(ext || '')) {
+      return <FileText className="h-6 w-6 text-blue-600" />
+    }
+    if (['xls', 'xlsx', 'csv'].includes(ext || '')) {
+      return <FileSpreadsheet className="h-6 w-6 text-green-600" />
+    }
+    if (['ppt', 'pptx'].includes(ext || '')) {
+      return <Presentation className="h-6 w-6 text-orange-600" />
+    }
+    if (['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'svg'].includes(ext || '')) {
+      return <FileImage className="h-6 w-6 text-purple-500" />
+    }
+    if (['zip', 'rar', '7z'].includes(ext || '')) {
+      return <FileArchive className="h-6 w-6 text-amber-600" />
+    }
+    if (['dwg', 'dxf', 'stp', 'step', 'igs', 'iges'].includes(ext || '')) {
+      return <FileCode className="h-6 w-6 text-cyan-600" />
+    }
+    return <File className="h-6 w-6 text-gray-500" />
+  };
 
-    const loadProjectDocuments = async () => {
-      try {
-        const supabase = createClient();
-        const { data, error } = await supabase
-          .from('files')
-          .select('*')
-          .eq('ref_id', selectedProjectId)
-          .eq('scope', 'project');
-        
-        if (error) throw error;
-        setAvailableDocuments(data || []);
-      } catch (error) {
-        console.error('Error loading project documents:', error);
-      }
-    };
+  // Get document type based on file extension
+  const getDocumentType = (fileName: string) => {
+    const ext = fileName.split('.').pop()?.toLowerCase()
+    if (['pdf', 'doc', 'docx'].includes(ext || '')) return 'document'
+    if (['xls', 'xlsx', 'csv'].includes(ext || '')) return 'spreadsheet'
+    if (['ppt', 'pptx'].includes(ext || '')) return 'presentation'
+    if (['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'svg'].includes(ext || '')) return 'image'
+    if (['zip', 'rar', '7z'].includes(ext || '')) return 'archive'
+    if (['dwg', 'dxf', 'stp', 'step', 'igs', 'iges'].includes(ext || '')) return 'drawing'
+    return 'general'
+  };
 
-    loadProjectDocuments();
-  }, [selectedProjectId]);
+  // Format date
+  const formatDate = (dateStr?: string) => {
+    if (!dateStr) return new Date().toLocaleDateString('zh-CN')
+    const date = new Date(dateStr)
+    return date.toLocaleDateString('zh-CN')
+  };
+
 
   // 将所有上传/选择的附件，统一整理为后端要求的附件格式 [{name, path, type, content}]
   async function getStandardAttachments(files: (AttachmentFile | {
@@ -431,6 +406,11 @@ function NewRFQPageContent() {
       return;
     }
 
+    if (!formData.title.trim()) {
+      alert('请填写 RFQ 标题');
+      return;
+    }
+
     if (items.some(item => !item.product_name || !item.quantity)) {
       alert('请填写所有必填项');
       return;
@@ -438,19 +418,13 @@ function NewRFQPageContent() {
 
     setLoading(true);
     try {
-      // 自动生成 RFQ Title
-      const selectedProject = projects.find(p => p.id === selectedProjectId);
-      const autoTitle = selectedProject 
-        ? `RFQ for ${selectedProject.project_number} - ${selectedProject.name}`
-        : `RFQ-${new Date().getTime()}`;
-      
       // 准备 FormData
       const formDataObj = new FormData();
       
       // 添加基本表单数据
       formDataObj.append('project_id', selectedProjectId);
       formDataObj.append('status', status);
-      formDataObj.append('title', autoTitle);
+      formDataObj.append('title', formData.title || 'Untitled RFQ');
       if (formData.description) formDataObj.append('description', formData.description);
       formDataObj.append('issue_date', formData.issue_date);
       formDataObj.append('response_deadline', formData.response_deadline);
@@ -550,7 +524,53 @@ function NewRFQPageContent() {
       }
 
       const data = await res.json();
-      router.push(`/rfqs/${data.id}`);
+      
+      // 如果是发送状态，调用统一的send API
+      if (status === 'sent' && data.id) {
+        console.log('📧 创建后发送邮件: POST /api/rfqs/' + data.id + '/send');
+        try {
+          const sendRes = await fetch(`/api/rfqs/${data.id}/send`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+          });
+          
+          if (sendRes.ok) {
+            const sendResult = await sendRes.json();
+            console.log('✅ 邮件发送结果:', sendResult);
+            
+            // 显示成功消息
+            toast({
+              title: "✅ 发送成功",
+              description: sendResult.message || `已成功发送 ${sendResult.summary?.success || 0} 封邮件`,
+            });
+          } else {
+            const errorData = await sendRes.json().catch(() => ({}));
+            console.error('❌ 邮件发送失败:', errorData);
+            
+            // 显示失败消息但不阻止跳转
+            toast({
+              variant: "destructive",
+              title: "⚠️ 邮件发送失败",
+              description: errorData.error || '部分或全部邮件发送失败，请在详情页重新发送',
+            });
+          }
+        } catch (sendError: any) {
+          console.error('❌ 调用send API失败:', sendError);
+          
+          toast({
+            variant: "destructive",
+            title: "⚠️ 邮件发送异常",
+            description: sendError.message || '发送邮件时发生异常，请在详情页重新发送',
+          });
+        }
+      }
+      
+      // 如果来自项目页面，返回项目页面；否则跳转到 RFQ 详情页
+      if (urlProjectId) {
+        router.push(`/projects/${urlProjectId}?tab=rfqs`);
+      } else {
+        router.push(`/rfqs/${data.id}`);
+      }
     } catch (error) {
       console.error('创建RFQ时出错:', error);
       alert(error instanceof Error ? error.message : '创建RFQ失败');
@@ -563,6 +583,21 @@ function NewRFQPageContent() {
     <MainLayout>
       <div className="max-w-5xl mx-auto px-4 py-8">
         <div className="mb-8">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              if (selectedProjectId) {
+                router.push(`/projects/${selectedProjectId}?tab=rfqs`)
+              } else {
+                router.push('/rfqs')
+              }
+            }}
+            className="mb-4"
+          >
+            <ArrowLeft className="h-4 w-4 mr-2" />
+            Back
+          </Button>
           <h1 className="text-3xl font-bold tracking-tight">Create Request for Quotation</h1>
         </div>
 
@@ -613,6 +648,15 @@ function NewRFQPageContent() {
                       ⚠️ You need to create a project before creating an RFQ.
                     </p>
                   )}
+                </div>
+                <div>
+                  <Label>RFQ Title <span className="text-red-500">*</span></Label>
+                  <Input
+                    value={formData.title}
+                    onChange={(e) => setFormData({...formData, title: e.target.value})}
+                    placeholder="Enter RFQ title..."
+                    className="mt-2"
+                  />
                 </div>
                 <div>
                   <Label>RFQ Number</Label>
@@ -701,47 +745,35 @@ function NewRFQPageContent() {
               </div>
               
               {selectedSuppliers.length > 0 && (
-                <div className="mt-4">
-                  <h4 className="text-sm font-medium mb-2">Selected Suppliers ({selectedSuppliers.length})</h4>
-                  <ScrollArea className="max-h-40 overflow-y-auto rounded-md border p-2">
-                    <div className="space-y-2">
-                      {selectedSuppliers.map(supplierId => {
-                        const supplier = suppliers.find(s => s.id === supplierId);
-                        return supplier ? (
-                          <div 
-                            key={supplierId} 
-                            className="flex items-center justify-between rounded-md border p-3 text-sm"
+                <div className="mt-3">
+                  <h4 className="text-xs font-medium mb-2 text-muted-foreground">Selected Suppliers ({selectedSuppliers.length})</h4>
+                  <div className="flex flex-wrap gap-2">
+                    {selectedSuppliers.map(supplierId => {
+                      const supplier = suppliers.find(s => s.id === supplierId);
+                      return supplier ? (
+                        <Badge 
+                          key={supplierId}
+                          variant="secondary"
+                          className="pl-2.5 pr-1 py-1.5 bg-blue-100 hover:bg-blue-200 text-blue-700 border-blue-200"
+                        >
+                          <span className="text-sm font-medium">
+                            {supplier.name_cn || supplier.name}
+                          </span>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-4 w-4 ml-1.5 hover:bg-blue-300/50"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleRemoveSupplier(supplierId);
+                            }}
                           >
-                            <div>
-                              <div className="font-medium">
-                                {supplier.name_cn || supplier.name}
-                                {supplier.name_cn && (
-                                  <span className="text-muted-foreground ml-2">
-                                    {supplier.name}
-                                  </span>
-                                )}
-                              </div>
-                              <div className="text-muted-foreground text-xs">
-                                {supplier.supplier_number}
-                                {supplier.email && ` • ${supplier.email}`}
-                              </div>
-                            </div>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-6 w-6"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleRemoveSupplier(supplierId);
-                              }}
-                            >
-                              <X className="h-3.5 w-3.5" />
-                            </Button>
-                          </div>
-                        ) : null;
-                      })}
-                    </div>
-                  </ScrollArea>
+                            <X className="h-3 w-3" />
+                          </Button>
+                        </Badge>
+                      ) : null;
+                    })}
+                  </div>
                 </div>
               )}
             </CardContent>
@@ -937,85 +969,77 @@ function NewRFQPageContent() {
               <CardTitle>Supporting Documents</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="space-y-4">
-                <DocumentSelectDialog
-                  projectId={selectedProjectId}
-                  selectedDocuments={selectedDocumentIds}
-                  onSelect={handleSelectDocuments}
-                >
-                  <Button
-                    variant="outline"
-                    className="w-full justify-between"
-                    disabled={!selectedProjectId}
-                  >
-                    <span className="truncate">
-                      {selectedDocumentIds.length > 0 
-                        ? `${selectedDocumentIds.length} document${selectedDocumentIds.length > 1 ? 's' : ''} selected`
-                        : 'Select documents from project...'}
-                    </span>
-                    <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                  </Button>
-                </DocumentSelectDialog>
-
-                <div className="border-2 border-dashed rounded-lg p-6 text-center">
-                  <div className="flex flex-col items-center justify-center space-y-2">
-                    <Upload className="h-10 w-10 text-muted-foreground" />
-                    <div className="text-sm text-muted-foreground">
-                      <label
-                        htmlFor="file-upload"
-                        className="relative cursor-pointer rounded-md font-medium text-primary hover:text-primary/80 focus-within:outline-none focus-within:ring-2 focus-within:ring-offset-2 focus-within:ring-primary"
-                      >
-                        <span>Or upload new files</span>
-                        <input
-                          id="file-upload"
-                          name="file-upload"
-                          type="file"
-                          className="sr-only"
-                          multiple
-                          onChange={handleFileUpload}
-                          disabled={uploading || !selectedProjectId}
-                        />
-                      </label>
-                      <p className="pl-1">and they'll be added to project documents</p>
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      PDF, DOCX, XLSX up to 10MB
-                    </p>
-                  </div>
-                </div>
-              </div>
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full"
+                onClick={() => {
+                  if (!selectedProjectId) return
+                  
+                  // 保存当前表单状态到 sessionStorage
+                  const currentState = {
+                    formData,
+                    selectedProjectId,
+                    selectedSuppliers,
+                    items,
+                    uploadedFiles,
+                    timestamp: Date.now()
+                  }
+                  sessionStorage.setItem('rfq_draft', JSON.stringify(currentState))
+                  
+                  // 跳转到网盘，带上选择模式参数
+                  const url = `/files?mode=select&project_id=${selectedProjectId}&return_url=${encodeURIComponent(window.location.pathname + (urlProjectId ? `?project_id=${urlProjectId}` : ''))}`
+                  window.location.href = url
+                }}
+                disabled={!selectedProjectId}
+              >
+                <Upload className="h-4 w-4 mr-2" />
+                Select Files from Disk
+              </Button>
 
               {uploadedFiles.length > 0 && (
                 <div className="mt-4">
-                  <h4 className="text-sm font-medium mb-2">Attached Files ({uploadedFiles.length})</h4>
-                  <div className="space-y-2">
+                  <h4 className="text-sm font-medium mb-3">Attached Files ({uploadedFiles.length})</h4>
+                  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
                     {uploadedFiles.map((file, index) => (
-                      <div key={file.id || index} className="flex items-center justify-between p-2 border rounded-md">
-                        <div className="flex items-center space-x-2">
-                          <FileText className="h-4 w-4 text-muted-foreground" />
-                          <span className="text-sm truncate max-w-xs">{file.name}</span>
-                          <span className="text-xs text-muted-foreground">
-                            {(file.size / 1024).toFixed(1)} KB
-                          </span>
+                      <div 
+                        key={file.id || index} 
+                        className="group relative flex flex-col p-4 rounded-xl border-0 bg-gradient-to-br from-background to-muted/30 hover:from-primary/5 hover:to-accent/20 hover:shadow-lg hover:scale-[1.03] transition-all duration-200"
+                      >
+                        {/* 文件图标 */}
+                        <div className="flex justify-center mb-3">
+                          <div className="p-3 rounded-2xl bg-gradient-to-br from-accent/60 to-accent/30 group-hover:from-primary/20 group-hover:to-accent/40 transition-all">
+                            {getFileIcon(file.name)}
+                          </div>
                         </div>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-6 w-6"
-                          onClick={() => {
-                            // Remove from selected documents if it's a project document
-                            if (file.id) {
-                              setSelectedDocumentIds(prev => 
-                                prev.filter(id => id !== file.id)
-                              );
-                            } else {
-                              // Otherwise, remove from uploaded files
-                              handleRemoveFile(index);
-                            }
-                          }}
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </Button>
+
+                        {/* 文件名 */}
+                        <p className="font-medium text-sm text-center truncate mb-2" title={file.name}>
+                          {file.name}
+                        </p>
+
+                        {/* 文件信息 */}
+                        <div className="text-xs text-muted-foreground text-center space-y-1">
+                          <div>{formatFileSize(file.size)}</div>
+                          <div>{formatDate()}</div>
+                          <Badge variant="outline" className="text-xs">
+                            {getDocumentType(file.name)}
+                          </Badge>
+                        </div>
+
+                        {/* 删除按钮 */}
+                        <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <Button
+                            variant="secondary"
+                            size="icon"
+                            className="h-8 w-8 rounded-xl shadow-md hover:shadow-lg"
+                            onClick={() => {
+                              setUploadedFiles(prev => prev.filter((_, i) => i !== index))
+                            }}
+                          >
+                            <X className="h-3 w-3" />
+                          </Button>
+                        </div>
                       </div>
                     ))}
                   </div>

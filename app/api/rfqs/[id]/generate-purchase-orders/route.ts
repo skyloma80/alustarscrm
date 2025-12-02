@@ -191,7 +191,7 @@ export async function POST(
           tax_rate: taxRate,
           tax_amount: taxAmount,
           grand_total: grandTotal,
-          status: 'Draft',
+          status: 'draft',
           notes: planType === 'single'
             ? `由RFQ ${rfq.rfq_number} 自动生成\n\n采购方案：单一供应商方案\n供应商：${supplier.name}\n\n采购所有RFQ中的产品。`
             : `由RFQ ${rfq.rfq_number} 的AI分析结果自动生成\n\n采购方案：组合采购方案（最优成本）\n${aiAnalysis.item_recommendations

@@ -12,11 +12,30 @@ const nextConfig = {
   // 允许局域网设备访问开发服务器
   // 使用通配符允许所有局域网IP访问（开发环境）
   allowedDevOrigins: [
-    'http://192.168.*.*:3000',      // 家庭/办公室局域网（主要使用）
-    'http://172.*.*.*:3000',        // Docker/Hyper-V虚拟网络（本机内部）
-    'http://10.*.*.*:3000',         // 企业内网
-    'http://localhost:3000',
-    'http://127.0.0.1:3000',
+    // HTTP 支持
+    'http://192.168.*.*',           // 家庭/办公室局域网
+    'http://172.*.*.*',             // Docker/Hyper-V虚拟网络
+    'http://10.*.*.*',              // 企业内网 ⭐
+    'http://localhost',
+    'http://127.0.0.1',
+    // HTTPS 支持
+    'https://192.168.*.*',
+    'https://172.*.*.*',
+    'https://10.*.*.*',
+    'https://localhost',
+    'https://127.0.0.1',
+    // WebSocket 支持（HMR 热更新）
+    'ws://192.168.*.*',
+    'ws://172.*.*.*',
+    'ws://10.*.*.*',                // 企业内网 WebSocket ⭐
+    'ws://localhost',
+    'ws://127.0.0.1',
+    // WebSocket Secure 支持
+    'wss://192.168.*.*',
+    'wss://172.*.*.*',
+    'wss://10.*.*.*',
+    'wss://localhost',
+    'wss://127.0.0.1',
   ],
   webpack: (config, { isServer }) => {
     // 确保 puppeteer 只在服务器端打包

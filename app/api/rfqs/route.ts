@@ -114,6 +114,7 @@ export async function POST(request: Request) {
 
       // 🔍 LOG: FormData 中解析的产品明细
       console.log('\n========== RFQ 创建 - FormData 解析结果 ==========');
+      console.log('Status 字段:', body.status, '(类型:', typeof body.status, ')');
       console.log('产品明细数量:', items.length);
       console.log('产品明细内容:', JSON.stringify(items, null, 2));
       console.log('==================================================\n');
@@ -267,9 +268,31 @@ export async function POST(request: Request) {
       }
     }
 
+    // Validate and normalize status
+    // 允许的 status 值: 'draft', 'sent', 'quoted', 'closed'
+    const allowedStatuses = ['draft', 'sent', 'quoted', 'closed'];
+    const requestedStatus = typeof body.status === 'string' ? body.status.trim().toLowerCase() : '';
+    
+    console.log('🔍 Status 验证:', {
+      原始值: body.status,
+      类型: typeof body.status,
+      标准化后: requestedStatus,
+      是否合法: allowedStatuses.includes(requestedStatus)
+    });
+    
     // Create RFQ record with initial status as 'draft' if status is 'sent'
     // We'll update it to 'sent' only after emails are successfully sent
-    const initialStatus = body.status === 'sent' ? 'draft' : (body.status || 'draft');
+    let initialStatus: string;
+    if (requestedStatus === 'sent') {
+      initialStatus = 'draft'; // 先设为 draft，邮件发送成功后再更新为 sent
+    } else if (allowedStatuses.includes(requestedStatus)) {
+      initialStatus = requestedStatus;
+    } else {
+      initialStatus = 'draft'; // 默认值
+      console.warn(`⚠️ 收到非法 status 值: "${body.status}"，已重置为 "draft"`);
+    }
+    
+    console.log(`✅ 最终 status: "${initialStatus}"`);
     
     const rfqData = {
       project_id: body.project_id,
@@ -373,6 +396,7 @@ export async function POST(request: Request) {
       name_en: string;
       supplier_number: string;
       email: string;
+      emailSource: string; // 邮箱来源：primary_contact, contact, supplier, none
     }
 
     let suppliers: SupplierWithEmail[] = [];
@@ -405,44 +429,59 @@ export async function POST(request: Request) {
         throw supplierError;
       }
 
-      // 处理供应商数据，获取最佳可用邮箱
+      console.log('\n🔍 数据库查询原始结果 supplierData:');
+      console.log(JSON.stringify(supplierData, null, 2));
+
+      // 处理供应商数据，只使用联系人邮箱（不使用供应商本身的邮箱）
       suppliers = (supplierData || []).map(supplier => {
+        console.log(`\n处理供应商: ${supplier.name}`);
+        console.log(`  supplier.email (公司邮箱): ${supplier.email}`);
+        console.log(`  supplier_contacts:`, JSON.stringify(supplier.supplier_contacts, null, 2));
         const supplierId = supplier.id;
         const contacts = supplier.supplier_contacts || [];
+        let email = '';
+        let emailSource = 'none'; // 默认值
         
-        // 首先尝试获取主要联系人的邮箱
+        // 1️⃣ 首先尝试获取主要联系人的邮箱
         const primaryContact = contacts.find(c => c.is_primary);
         if (primaryContact?.email) {
-          return {
-            id: supplierId,
-            name: supplier.name_cn || supplier.name,
-            name_en: supplier.name,
-            supplier_number: supplier.supplier_number,
-            email: primaryContact.email
-          };
+          email = primaryContact.email;
+          emailSource = 'primary_contact';
+          console.log(`📧 [供应商 ${supplier.name}] 使用主要联系人邮箱: ${email}`);
+        }
+        // 2️⃣ 如果没有主要联系人，尝试获取任何有邮箱的联系人
+        else {
+          const contactWithEmail = contacts.find(c => c.email);
+          if (contactWithEmail?.email) {
+            email = contactWithEmail.email;
+            emailSource = 'contact';
+            console.log(`📧 [供应商 ${supplier.name}] 使用联系人邮箱: ${email}`);
+          }
+          // ❌ 不再回退到供应商邮箱，强制使用联系人邮箱
+          else {
+            console.warn(`⚠️ [供应商 ${supplier.name}] 没有联系人邮箱，将被跳过（不使用公司邮箱）`);
+          }
         }
         
-        // 如果没有主要联系人或主要联系人没有邮箱，则尝试获取任何有邮箱的联系人
-        const contactWithEmail = contacts.find(c => c.email);
-        if (contactWithEmail?.email) {
-          return {
-            id: supplierId,
-            name: supplier.name_cn || supplier.name,
-            name_en: supplier.name,
-            supplier_number: supplier.supplier_number,
-            email: contactWithEmail.email
-          };
-        }
-        
-        // 最后回退到供应商自己的邮箱（如果存在）
-        return {
+        const result = {
           id: supplierId,
           name: supplier.name_cn || supplier.name,
           name_en: supplier.name,
           supplier_number: supplier.supplier_number,
-          email: supplier.email || ''
+          email,
+          emailSource // 记录邮箱来源，便于调试
         };
-      }).filter((supplier): supplier is SupplierWithEmail => !!supplier.email); // 过滤掉没有邮箱的供应商
+        
+        console.log(`🔍 [供应商 ${supplier.name}] 最终返回的email: ${result.email}`);
+        console.log(`🔍 [供应商 ${supplier.name}] 完整对象:`, JSON.stringify(result, null, 2));
+        
+        return result;
+      }).filter((supplier): supplier is SupplierWithEmail => !!supplier.email); // 过滤掉没有联系人邮箱的供应商
+      
+      console.log(`\n📋 处理后的suppliers数组（共${suppliers.length}个）:`);
+      suppliers.forEach(s => {
+        console.log(`   - ${s.name}: ${s.email} (来源: ${s.emailSource})`);
+      });
 
       // 为所有供应商创建关联记录，无论RFQ状态如何
       const supplierRecords = allSupplierIds.map((supplierId) => ({
@@ -462,123 +501,10 @@ export async function POST(request: Request) {
       }
     }
 
-    // If status is 'sent', send emails to all suppliers
-    if (body.status === 'sent' && suppliers.length > 0) {
-      try {
-        const emailService = await EmailService.getInstance();
-        const { data: userSettings } = await supabase
-          .from('user_settings')
-          .select('rfq_email_subject, rfq_email_company_name, rfq_email_greeting, rfq_email_intro, rfq_email_closing, rfq_email_signature, rfq_email_footer')
-          .eq('user_id', user.id)
-          .single();
-
-        // 获取 RFQ 产品明细
-        const { data: rfqItems } = await supabase
-          .from('rfq_items')
-          .select('*')
-          .eq('rfq_id', rfq.id)
-          .order('sort_order');
-
-        // Send emails to each supplier
-        const emailPromises = suppliers.map(async (supplier) => {
-          try {
-            // Send email using the email service
-            const result = await emailService.sendRfqToSupplier(
-              supplier.email,
-              {
-                rfqNumber: rfq.rfq_number,
-                issueDate: rfq.issue_date,
-                responseDeadline: rfq.response_deadline,
-                items: rfqItems || [],
-                specialInstructions: rfq.special_instructions,
-                attachments: emailAttachments,
-              },
-              {
-                companyName: userSettings?.rfq_email_company_name || '贵公司',
-                subject: userSettings?.rfq_email_subject || '报价邀请函: {rfq_number}',
-                greeting: userSettings?.rfq_email_greeting,
-                intro: userSettings?.rfq_email_intro,
-                closing: userSettings?.rfq_email_closing,
-                signature: userSettings?.rfq_email_signature,
-                footer: userSettings?.rfq_email_footer,
-              }
-            );
-
-            // Update supplier record based on email sending result
-            const updateData: any = {
-              send_status: result.success ? 'sent' : 'failed',
-              sent_at: result.success ? new Date().toISOString() : null,
-            };
-
-            if (!result.success) {
-              updateData.notes = result.error || 'Failed to send email';
-            }
-
-            await supabase
-              .from('rfq_suppliers')
-              .update(updateData)
-              .eq('rfq_id', rfq.id)
-              .eq('supplier_id', supplier.id);
-
-            return { success: result.success, supplierId: supplier.id, error: result.error };
-          } catch (error: any) {
-            console.error(`Error sending email to ${supplier.email}:`, error);
-            
-            // Update supplier record with error
-            await supabase
-              .from('rfq_suppliers')
-              .update({
-                send_status: 'failed',
-                notes: error.message || 'Error sending email',
-              })
-              .eq('rfq_id', rfq.id)
-              .eq('supplier_id', supplier.id);
-
-            return { success: false, supplierId: supplier.id, error: error.message };
-          }
-        });
-
-        // Wait for all emails to be sent
-        const results = await Promise.all(emailPromises);
-        const failedEmails = results.filter(r => !r.success);
-
-        // Update RFQ status based on email sending results
-        if (failedEmails.length === 0) {
-          // All emails sent successfully
-          await supabase
-            .from('rfqs')
-            .update({ 
-              status: 'sent',
-              sent_at: new Date().toISOString()
-            })
-            .eq('id', rfq.id);
-        } else if (failedEmails.length === results.length) {
-          // All emails failed
-          await supabase
-            .from('rfqs')
-            .update({ 
-              status: 'draft',
-              sent_at: null
-            })
-            .eq('id', rfq.id);
-          
-          throw new Error('Failed to send emails to all suppliers');
-        } else {
-          // Some emails failed, some succeeded - keep as 'sent' since at least one succeeded
-          await supabase
-            .from('rfqs')
-            .update({ 
-              status: 'sent',
-              sent_at: new Date().toISOString()
-            })
-            .eq('id', rfq.id);
-          
-          console.warn('Some emails failed to send:', failedEmails);
-        }
-      } catch (error: any) {
-        console.error('Error in email sending process:', error);
-        // Don't throw the error here, we've already updated the status
-      }
+    // 邮件发送现在由统一的 POST /api/rfqs/[id]/send API处理
+    // 前端会在创建成功后自动调用该API
+    if (body.status === 'sent') {
+      console.log('[创建RFQ] status=sent，邮件将由前端调用 POST /api/rfqs/' + rfq.id + '/send 统一发送');
     }
 
     console.log('Successfully created RFQ:', rfq.id);

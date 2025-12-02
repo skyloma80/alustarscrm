@@ -219,7 +219,7 @@ export default function SuppliersPage() {
         </Card>
 
         {/* Table */}
-        <Card>
+        <Card className="border">
           <CardContent className="p-0">
             <Table>
               <TableHeader>
@@ -322,7 +322,7 @@ export default function SuppliersPage() {
                       </TableCell>
                       
                       {/* Actions */}
-                      <TableCell className="text-right sticky right-0 bg-background shadow-[-4px_0_6px_-1px_rgba(0,0,0,0.1)]">
+                      <TableCell className="text-right sticky right-0 bg-inherit shadow-[-4px_0_6px_-1px_rgba(0,0,0,0.1)]">
                         <div className="flex justify-end gap-2">
                           <Button
                             variant="ghost"

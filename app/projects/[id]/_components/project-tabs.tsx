@@ -4,13 +4,20 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import OverviewTab from "./overview-tab"
 import TasksTab from "./tasks-tab"
-import DocumentsTab, { type ProjectDocument } from "./documents-tab"
 import FinancialsTab from "./financials-tab"
 import ProductsTab from "./products-tab"
 import ProductCostTab from "./product-cost-tab"
 import RFQsTab from "./rfqs-tab"
 import PurchaseOrdersTab from "./purchase-orders-tab"
 import QuotationsTab from "./quotations-tab"
+
+export type ProjectDocument = {
+  id: string
+  name: string
+  size: string
+  uploadedAt: string
+  downloadUrl?: string
+}
 
 type ProjectTabsProps = {
   projectId: string
@@ -41,12 +48,11 @@ export function ProjectTabs({ projectId, project, customer, documents }: Project
         <TabsTrigger value="product-costs">产品单价</TabsTrigger>
         <TabsTrigger value="purchase-orders">Purchase Order</TabsTrigger>
         <TabsTrigger value="tasks">Task</TabsTrigger>
-        <TabsTrigger value="documents">Document</TabsTrigger>
         <TabsTrigger value="financials">Financial</TabsTrigger>
       </TabsList>
 
       <TabsContent value="overview" className="mt-6">
-        <OverviewTab project={project} customer={customer} />
+        <OverviewTab project={project} customer={customer} projectId={projectId} documents={documents} />
       </TabsContent>
       <TabsContent value="rfqs" className="mt-6">
         <RFQsTab projectId={projectId} />
@@ -65,9 +71,6 @@ export function ProjectTabs({ projectId, project, customer, documents }: Project
       </TabsContent>
       <TabsContent value="tasks" className="mt-6">
         <TasksTab />
-      </TabsContent>
-      <TabsContent value="documents" className="mt-6">
-        <DocumentsTab projectId={projectId} documents={documents} />
       </TabsContent>
       <TabsContent value="financials" className="mt-6">
         <FinancialsTab />

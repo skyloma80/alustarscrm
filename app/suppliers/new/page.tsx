@@ -374,7 +374,6 @@ export default function NewSupplierPage() {
                   type="text"
                   value={formData.website}
                   onChange={(e) => handleChange("website", e.target.value)}
-                  placeholder="https://"
                 />
               </div>
             </CardContent>
@@ -442,7 +441,6 @@ export default function NewSupplierPage() {
                 <TagInput
                   value={formData.tags}
                   onChange={(tags) => handleChange("tags", tags)}
-                  placeholder="Add tags (press Enter)..."
                   maxTags={10}
                 />
                 <p className="text-xs text-muted-foreground">
@@ -457,7 +455,6 @@ export default function NewSupplierPage() {
                   value={formData.notes}
                   onChange={(e) => handleChange("notes", e.target.value)}
                   rows={4}
-                  placeholder="Additional information about this supplier..."
                 />
               </div>
             </CardContent>

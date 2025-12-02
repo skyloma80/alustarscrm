@@ -86,8 +86,6 @@ export async function POST(request: Request) {
       packaging_info: body.packaging_info || null,
       weight: body.weight || null,
       volume: body.volume || null,
-      images: body.images || [],
-      attachments: body.attachments || [],
       hs_code: body.hs_code || null,
       tags: body.tags || [],
       status: body.status || 'Active',

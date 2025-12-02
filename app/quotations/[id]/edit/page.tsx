@@ -93,7 +93,8 @@ export default function EditQuotationPage() {
   }
 
   const subtotal = items.reduce((sum, item) => sum + item.total, 0)
-  const grandTotal = subtotal
+  const incotermTotal = Object.values(costBreakdown).reduce((sum, val) => sum + (parseFloat(String(val)) || 0), 0)
+  const grandTotal = subtotal + incotermTotal
   
   // 计算总重量（自动计算或使用手动值）
   const calculateTotalWeight = () => {
@@ -590,7 +591,7 @@ export default function EditQuotationPage() {
             </h1>
           </div>
 
-          <Card className="rounded-xl shadow-sm border border-border">
+          <Card>
             <CardContent className="p-6 md:p-8 space-y-8">
               {/* Customer Info and Settings - 紧凑单行布局 */}
               <section>
@@ -674,11 +675,19 @@ export default function EditQuotationPage() {
                       )}
                     </div>
                     <Input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={calculateTotalWeight().toFixed(2)}
-                      onChange={(e) => setManualWeight(parseFloat(e.target.value) || 0)}
+                      type="text"
+                      inputMode="decimal"
+                      value={manualWeight || calculateTotalWeight()}
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        if (value === '' || /^\d*\.?\d*$/.test(value)) {
+                          setManualWeight(value === '' ? 0 : parseFloat(value) || 0);
+                        }
+                      }}
+                      onBlur={(e) => {
+                        const num = parseFloat(e.target.value) || 0;
+                        setManualWeight(parseFloat(num.toFixed(2)));
+                      }}
                       className="mt-1 h-9"
                       disabled={loading}
                     />
@@ -700,11 +709,19 @@ export default function EditQuotationPage() {
                       )}
                     </div>
                     <Input
-                      type="number"
-                      min="0"
-                      step="0.001"
-                      value={calculateTotalVolume().toFixed(3)}
-                      onChange={(e) => setManualVolume(parseFloat(e.target.value) || 0)}
+                      type="text"
+                      inputMode="decimal"
+                      value={manualVolume || calculateTotalVolume()}
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        if (value === '' || /^\d*\.?\d*$/.test(value)) {
+                          setManualVolume(value === '' ? 0 : parseFloat(value) || 0);
+                        }
+                      }}
+                      onBlur={(e) => {
+                        const num = parseFloat(e.target.value) || 0;
+                        setManualVolume(parseFloat(num.toFixed(3)));
+                      }}
                       className="mt-1 h-9"
                       disabled={loading}
                     />
@@ -802,13 +819,21 @@ export default function EditQuotationPage() {
                               <div className="relative">
                                 <span className="absolute left-2 top-1.5 text-xs text-muted-foreground">¥</span>
                                 <Input
-                                  type="number"
-                                  min="0"
-                                  step="0.01"
-                                  value={item.cost_price.toFixed(2)}
-                                  onChange={(e) =>
-                                    handleItemChange(item.id, "cost_price", parseFloat(e.target.value) || 0)
-                                  }
+                                  type="text"
+                                  inputMode="decimal"
+                                  value={item.cost_price}
+                                  onChange={(e) => {
+                                    const value = e.target.value;
+                                    // 只允许数字和小数点
+                                    if (value === '' || /^\d*\.?\d*$/.test(value)) {
+                                      handleItemChange(item.id, "cost_price", value === '' ? 0 : parseFloat(value) || 0);
+                                    }
+                                  }}
+                                  onBlur={(e) => {
+                                    // 失焦时格式化为两位小数
+                                    const num = parseFloat(e.target.value) || 0;
+                                    handleItemChange(item.id, "cost_price", parseFloat(num.toFixed(2)));
+                                  }}
                                   className="w-full pl-6 border-0 focus-visible:ring-1 text-right text-sm h-8 bg-transparent"
                                   disabled={loading}
                                 />
@@ -818,13 +843,21 @@ export default function EditQuotationPage() {
                               <div className="relative">
                                 <span className="absolute left-2 top-1.5 text-xs text-muted-foreground">{getCurrencySymbol(currency)}</span>
                                 <Input
-                                  type="number"
-                                  min="0"
-                                  step="0.01"
-                                  value={item.unit_price.toFixed(2)}
-                                  onChange={(e) =>
-                                    handleItemChange(item.id, "unit_price", parseFloat(e.target.value) || 0)
-                                  }
+                                  type="text"
+                                  inputMode="decimal"
+                                  value={item.unit_price}
+                                  onChange={(e) => {
+                                    const value = e.target.value;
+                                    // 只允许数字和小数点
+                                    if (value === '' || /^\d*\.?\d*$/.test(value)) {
+                                      handleItemChange(item.id, "unit_price", value === '' ? 0 : parseFloat(value) || 0);
+                                    }
+                                  }}
+                                  onBlur={(e) => {
+                                    // 失焦时格式化为两位小数
+                                    const num = parseFloat(e.target.value) || 0;
+                                    handleItemChange(item.id, "unit_price", parseFloat(num.toFixed(2)));
+                                  }}
                                   className="w-full pl-6 border-0 focus-visible:ring-1 text-right text-sm font-medium h-8 bg-transparent"
                                   disabled={loading}
                                 />
@@ -859,6 +892,16 @@ export default function EditQuotationPage() {
                 </div>
               </section>
 
+              {/* Product Subtotal */}
+              <section className="flex justify-end mb-6">
+                <div className="w-full md:w-1/3">
+                  <div className="flex justify-between py-2 border-t">
+                    <span className="text-muted-foreground">产品小计：</span>
+                    <span className="font-medium">{getCurrencySymbol(currency)}{subtotal.toFixed(2)}</span>
+                  </div>
+                </div>
+              </section>
+
               {/* Incoterm & Cost Breakdown */}
               <section>
                 <IncotermCostBreakdownV2
@@ -881,16 +924,12 @@ export default function EditQuotationPage() {
                 />
               </section>
 
-              {/* Summary */}
+              {/* Final Total */}
               <section className="flex justify-end">
                 <div className="w-full md:w-1/3 space-y-2">
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">小计：</span>
-                    <span>{getCurrencySymbol(currency)}{subtotal.toFixed(2)}</span>
-                  </div>
                   <div className="border-t pt-2 mt-2">
                     <div className="flex justify-between font-semibold">
-                      <span>总计：</span>
+                      <span>报价总计：</span>
                       <span className="text-lg">{getCurrencySymbol(currency)}{grandTotal.toFixed(2)}</span>
                     </div>
                   </div>

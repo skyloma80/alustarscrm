@@ -1,19 +1,23 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
 import puppeteer from "puppeteer"
+import { generateFilePathFromDB } from "@/lib/utils/file-paths"
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    // Await params first (Next.js 15 requirement)
+    const { id } = await params
+    
     const supabase = await createClient()
 
     // Verify quotation exists
     const { data: quotation, error } = await supabase
       .from("quotations")
       .select("quotation_number")
-      .eq("id", params.id)
+      .eq("id", id)
       .single()
 
     if (error || !quotation) {
@@ -35,11 +39,22 @@ export async function GET(
     
     const page = await browser.newPage()
     
+    // 获取当前请求的 cookies 并设置到 Puppeteer 页面
+    const cookies = request.headers.get('cookie')
+    if (cookies) {
+      const cookieArray = cookies.split(';').map(cookie => {
+        const [name, ...valueParts] = cookie.trim().split('=')
+        const value = valueParts.join('=')
+        return { name, value, domain: request.nextUrl.hostname }
+      })
+      await page.setCookie(...cookieArray)
+    }
+    
     // Get HTML content based on language
     const baseUrl = request.nextUrl.origin
     const htmlUrl = lang === 'zh' 
-      ? `${baseUrl}/api/quotations/${params.id}/pdf`
-      : `${baseUrl}/api/quotations/${params.id}/pdf-en`
+      ? `${baseUrl}/api/quotations/${id}/pdf`
+      : `${baseUrl}/api/quotations/${id}/pdf-en`
     
     await page.goto(htmlUrl, { waitUntil: 'networkidle0' })
     
@@ -57,11 +72,122 @@ export async function GET(
     
     await browser.close()
 
+    // Save PDF to disk (网盘)
+    const fileName = `Quotation-${quotation.quotation_number}-${lang}.pdf`
+    try {
+      console.log('📋 开始保存PDF到网盘:', {
+        quotation_id: id,
+        fileName,
+        size: pdfBuffer.length
+      })
+
+      // Generate file path
+      const { path: filePath, error: pathError } = await generateFilePathFromDB({
+        scope: 'quotation',
+        refId: id,
+        category: 'quotation',
+        fileName: fileName,
+        supabase: supabase  // 传递服务器端 supabase 客户端
+      })
+
+      if (pathError) {
+        console.error('❌ 文件路径生成失败:', pathError)
+        throw pathError
+      }
+
+      if (!filePath) {
+        console.error('❌ 文件路径为空')
+        throw new Error('Failed to generate file path')
+      }
+
+      console.log('📁 生成的文件路径:', filePath)
+
+      // Upload to storage
+      const { error: uploadError } = await supabase
+        .storage
+        .from('documents')
+        .upload(filePath, pdfBuffer, {
+          contentType: 'application/pdf',
+          upsert: true
+        })
+
+      if (uploadError) {
+        console.error('❌ 上传到Storage失败:', uploadError)
+        throw uploadError
+      }
+
+      console.log('✅ 上传到Storage成功')
+
+      // Get current user
+      const { data: { user } } = await supabase.auth.getUser()
+      
+      if (!user) {
+        console.error('❌ 无法获取当前用户')
+        throw new Error('No authenticated user')
+      }
+
+      // Save file record - 先检查是否存在
+      const { data: existingFile } = await supabase
+        .from('files')
+        .select('id')
+        .eq('path', filePath)
+        .maybeSingle()
+
+      let dbError
+      if (existingFile) {
+        // 更新现有记录
+        const { error } = await supabase
+          .from('files')
+          .update({
+            name: fileName,
+            size: pdfBuffer.length,
+            type: 'application/pdf',
+            scope: 'quotation',
+            ref_id: id,
+            document_type: 'quotation',
+            tags: ['pdf', 'quotation', lang]
+          })
+          .eq('id', existingFile.id)
+        dbError = error
+      } else {
+        // 插入新记录
+        const { error } = await supabase
+          .from('files')
+          .insert({
+            name: fileName,
+            path: filePath,
+            size: pdfBuffer.length,
+            type: 'application/pdf',
+            scope: 'quotation',
+            ref_id: id,
+            document_type: 'quotation',
+            tags: ['pdf', 'quotation', lang],
+            uploaded_by: user.id  // 使用 uploaded_by 字段
+          })
+        dbError = error
+      }
+
+      if (dbError) {
+        console.error('❌ 保存文件记录失败:', dbError)
+        throw dbError
+      }
+
+      console.log(`✅ PDF saved to disk successfully: ${filePath}`)
+    } catch (saveError: any) {
+      console.error('⚠️ Failed to save PDF to disk (non-blocking):', {
+        error: saveError,
+        message: saveError?.message,
+        details: saveError?.details,
+        hint: saveError?.hint
+      })
+      // Don't throw - PDF download should still work
+    }
+
     // Return PDF as download
     return new NextResponse(Buffer.from(pdfBuffer), {
       headers: {
         'Content-Type': 'application/pdf',
-        'Content-Disposition': `attachment; filename="Quotation-${quotation.quotation_number}.pdf"`,
+        'Content-Disposition': `attachment; filename="${fileName}"`,
       },
     })
 

@@ -5,8 +5,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import Link from "next/link"
 import { Suspense } from "react"
-import { ProjectTabs } from "./_components/project-tabs"
-import { type ProjectDocument } from "./_components/documents-tab"
+import { ProjectTabs, type ProjectDocument } from "./_components/project-tabs"
 
 type Project = {
   id: string
