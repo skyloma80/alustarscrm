@@ -224,6 +224,12 @@ export async function PUT(
       rfqData.expected_delivery_date = body.expected_delivery_date;
     }
 
+    // 处理附件：将文件路径数组保存到 attachments 字段
+    if (body.attachments && Array.isArray(body.attachments)) {
+      rfqData.attachments = body.attachments;
+      console.log(`📎 更新附件列表: ${body.attachments.length} 个文件`);
+    }
+
     const { error: rfqError } = await supabase
       .from('rfqs')
       .update(rfqData)

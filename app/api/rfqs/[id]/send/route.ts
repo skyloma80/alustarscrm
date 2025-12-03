@@ -98,6 +98,13 @@ export async function POST(
     const attachments: any[] = [];
     const attachmentPaths = rfq.attachments || [];
     
+    console.log(`📎 [发送API] RFQ附件字段:`, {
+      attachments: rfq.attachments,
+      isArray: Array.isArray(rfq.attachments),
+      length: attachmentPaths.length,
+      paths: attachmentPaths
+    });
+    
     for (const path of attachmentPaths) {
       try {
         if (!path) continue;
@@ -137,6 +144,8 @@ export async function POST(
             content: buffer,
             contentType,
           });
+          
+          console.log(`✅ [发送API] 附件下载成功: ${fileName} (${buffer.length} bytes, ${contentType})`);
         }
       } catch (e) {
         console.error('[发送API] 处理附件异常:', path, e);
@@ -240,6 +249,16 @@ export async function POST(
             
             <div style="margin: 20px 0;">
               <table style="width: 100%; border-collapse: collapse;">
+                <tr style="background-color: #f8f9fa;">
+                  <td style="padding: 8px; border: 1px solid #ddd; font-weight: bold;">RFQ标题</td>
+                  <td style="padding: 8px; border: 1px solid #ddd;">${rfq.title || rfq.rfq_number}</td>
+                </tr>
+                ${rfq.description ? `
+                <tr>
+                  <td style="padding: 8px; border: 1px solid #ddd; font-weight: bold;">项目描述</td>
+                  <td style="padding: 8px; border: 1px solid #ddd; white-space: pre-line;">${rfq.description}</td>
+                </tr>
+                ` : ''}
                 <tr style="background-color: #f8f9fa;">
                   <td style="padding: 8px; border: 1px solid #ddd; font-weight: bold;">发布日期</td>
                   <td style="padding: 8px; border: 1px solid #ddd;">${rfq.issue_date}</td>

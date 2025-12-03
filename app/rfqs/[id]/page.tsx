@@ -445,11 +445,8 @@ export default function RFQDetailPage() {
                 <p className="mt-1 font-medium">{(rfq as any).projects?.customer_name || '-'}</p>
               </div>
               <div>
-                <label className="text-sm font-medium text-slate-500">Issue Date</label>
-                <p className="mt-1 flex items-center gap-2">
-                  <Calendar className="h-4 w-4 text-slate-400" />
-                  {formatDate(rfq.issue_date)}
-                </p>
+                <label className="text-sm font-medium text-slate-500">Currency</label>
+                <p className="mt-1 font-medium">{rfq.currency}</p>
               </div>
               <div>
                 <label className="text-sm font-medium text-slate-500">Response Deadline</label>
@@ -460,7 +457,7 @@ export default function RFQDetailPage() {
                 <p className="text-xs text-slate-400 mt-1">Suppliers should respond by this date</p>
               </div>
               <div>
-                <label className="text-sm font-medium text-slate-500">Required By Date <span className="text-slate-400">(Optional)</span></label>
+                <label className="text-sm font-medium text-slate-500">Required Delivery Date <span className="text-slate-400">(Optional)</span></label>
                 <p className="mt-1 flex items-center gap-2">
                   <Calendar className="h-4 w-4 text-slate-400" />
                   {rfq.required_by_date ? formatDate(rfq.required_by_date) : <span className="text-slate-400">Not specified</span>}
@@ -468,10 +465,6 @@ export default function RFQDetailPage() {
                 {rfq.required_by_date && (
                   <p className="text-xs text-slate-400 mt-1">Expected delivery date</p>
                 )}
-              </div>
-              <div>
-                <label className="text-sm font-medium text-slate-500">Currency</label>
-                <p className="mt-1 font-medium">{rfq.currency}</p>
               </div>
             </div>
           </CardContent>
@@ -611,16 +604,34 @@ export default function RFQDetailPage() {
           </CardContent>
         </Card>
 
-        {/* Special Instructions */}
-        {rfq.special_instructions && (
+        {/* Project Description & Requirements */}
+        {(rfq.description || rfq.special_instructions) && (
           <Card>
             <CardHeader>
-              <CardTitle>Special Instructions / Terms</CardTitle>
+              <CardTitle>Project Description & Requirements</CardTitle>
             </CardHeader>
-            <CardContent>
-              <p className="whitespace-pre-wrap text-slate-700 dark:text-slate-300">
-                {rfq.special_instructions}
-              </p>
+            <CardContent className="space-y-4">
+              {rfq.description && (
+                <div>
+                  <h4 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">
+                    Project Overview / Background
+                  </h4>
+                  <p className="whitespace-pre-wrap text-slate-600 dark:text-slate-400">
+                    {rfq.description}
+                  </p>
+                </div>
+              )}
+              
+              {rfq.special_instructions && (
+                <div>
+                  <h4 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">
+                    Technical & Commercial Requirements
+                  </h4>
+                  <p className="whitespace-pre-wrap text-slate-600 dark:text-slate-400">
+                    {rfq.special_instructions}
+                  </p>
+                </div>
+              )}
             </CardContent>
           </Card>
         )}

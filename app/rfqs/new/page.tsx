@@ -73,7 +73,6 @@ function NewRFQPageContent() {
     issue_date: new Date().toISOString().split('T')[0],
     response_deadline: '',
     required_by_date: '',
-    expected_delivery_date: '',
     currency: 'CNY',
     incoterm: 'FOB',
     payment_terms: '',
@@ -429,7 +428,6 @@ function NewRFQPageContent() {
       formDataObj.append('issue_date', formData.issue_date);
       formDataObj.append('response_deadline', formData.response_deadline);
       if (formData.required_by_date) formDataObj.append('required_by_date', formData.required_by_date);
-      if (formData.expected_delivery_date) formDataObj.append('expected_delivery_date', formData.expected_delivery_date);
       formDataObj.append('currency', formData.currency);
       if (formData.incoterm) formDataObj.append('incoterm', formData.incoterm);
       if (formData.payment_terms) formDataObj.append('payment_terms', formData.payment_terms);
@@ -667,14 +665,6 @@ function NewRFQPageContent() {
                   />
                 </div>
                 <div>
-                  <Label>Issue Date</Label>
-                  <Input
-                    type="date"
-                    value={formData.issue_date}
-                    onChange={(e) => setFormData({ ...formData, issue_date: e.target.value })}
-                  />
-                </div>
-                <div>
                   <Label>Response Deadline <span className="text-red-500">*</span></Label>
                   <Input
                     type="date"
@@ -685,32 +675,14 @@ function NewRFQPageContent() {
                   <p className="text-xs text-slate-500 mt-1">Deadline for suppliers to submit quotes</p>
                 </div>
                 <div>
-                  <Label>Required By Date <span className="text-slate-400">(Optional)</span></Label>
+                  <Label>Required Delivery Date <span className="text-slate-400">(Optional)</span></Label>
                   <Input
                     type="date"
                     value={formData.required_by_date}
                     onChange={(e) => setFormData({ ...formData, required_by_date: e.target.value })}
-                    placeholder="When you need the items"
+                    placeholder="When you need the items delivered"
                   />
                   <p className="text-xs text-slate-500 mt-1">When you need the products delivered</p>
-                </div>
-                <div>
-                  <Label>Expected Delivery Date <span className="text-slate-400">(Optional)</span></Label>
-                  <Input
-                    type="date"
-                    value={formData.expected_delivery_date}
-                    onChange={(e) => setFormData({ ...formData, expected_delivery_date: e.target.value })}
-                    placeholder="Expected delivery date"
-                  />
-                </div>
-                <div className="sm:col-span-3">
-                  <Label>Description <span className="text-slate-400">(Optional)</span></Label>
-                  <Textarea
-                    value={formData.description}
-                    onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                    placeholder="Additional description or notes about this RFQ..."
-                    rows={2}
-                  />
                 </div>
               </div>
             </CardContent>
@@ -956,16 +928,33 @@ function NewRFQPageContent() {
             </CardContent>
           </Card>
 
-          {/* Special Instructions */}
+          {/* Project Description & Requirements */}
           <Card>
-            <CardContent className="pt-6">
-              <Label>Special Instructions / Terms</Label>
-              <Textarea
-                value={formData.special_instructions}
-                onChange={(e) => setFormData({ ...formData, special_instructions: e.target.value })}
-                placeholder="Enter any special requirements or other instructions..."
-                className="mt-2 h-28"
-              />
+            <CardHeader>
+              <CardTitle>Project Description & Requirements</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div>
+                <Label>Project Overview / Background <span className="text-slate-400">(Optional)</span></Label>
+                <Textarea
+                  value={formData.description}
+                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                  placeholder="简要说明本次采购的项目背景、目的和整体情况...\nExample: 本次采购用于新生产线扩建项目，预计2025年Q1投产。"
+                  className="mt-2"
+                  rows={3}
+                />
+              </div>
+              
+              <div>
+                <Label>Technical & Commercial Requirements <span className="text-slate-400">(Optional)</span></Label>
+                <Textarea
+                  value={formData.special_instructions}
+                  onChange={(e) => setFormData({ ...formData, special_instructions: e.target.value })}
+                  placeholder="请列出具体的技术要求、质量标准、商务条款、包装运输要求等...\nExample:\n1. 所有设备必须符合CE认证标准\n2. 需提供中文操作手册和培训\n3. 质保期不少于2年\n4. 付款方式：30%预付，70%到货后付款"
+                  className="mt-2"
+                  rows={5}
+                />
+              </div>
             </CardContent>
           </Card>
 

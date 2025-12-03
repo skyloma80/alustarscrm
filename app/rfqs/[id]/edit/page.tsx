@@ -73,7 +73,6 @@ function EditRFQPageContent() {
     issue_date: new Date().toISOString().split('T')[0],
     response_deadline: '',
     required_by_date: '',
-    expected_delivery_date: '',
     currency: 'CNY',
     incoterm: 'FOB',
     payment_terms: '',
@@ -115,7 +114,6 @@ function EditRFQPageContent() {
           issue_date: data.issue_date || new Date().toISOString().split('T')[0],
           response_deadline: data.response_deadline || '',
           required_by_date: data.required_by_date || '',
-          expected_delivery_date: data.expected_delivery_date || '',
           currency: data.currency || 'CNY',
           incoterm: data.incoterm || 'FOB',
           payment_terms: data.payment_terms || '',
@@ -148,6 +146,23 @@ function EditRFQPageContent() {
         }));
         setItems(rfqItems);
 
+        // 加载现有附件列表
+        if (data.attachments && Array.isArray(data.attachments) && data.attachments.length > 0) {
+          console.log('📎 加载现有附件:', data.attachments);
+          
+          // 从附件路径查询文件信息
+          const supabase = createClient();
+          const { data: filesData, error: filesError } = await supabase
+            .from('files')
+            .select('id, name, path, size, type')
+            .in('path', data.attachments);
+          
+          if (!filesError && filesData) {
+            setUploadedFiles(filesData);
+            console.log(`📎 已加载 ${filesData.length} 个附件`);
+          }
+        }
+        
         toast({
           title: "RFQ loaded",
           description: "RFQ data has been loaded successfully",
@@ -166,6 +181,40 @@ function EditRFQPageContent() {
 
     loadRFQData();
   }, [rfqId]);
+
+  // 从网盘返回后恢复选中的文件
+  useEffect(() => {
+    const selectedFilesJson = sessionStorage.getItem('selected_files');
+    if (selectedFilesJson) {
+      try {
+        const selectedFiles = JSON.parse(selectedFilesJson);
+        
+        console.log('📥 从网盘接收到的文件:', {
+          count: selectedFiles.length,
+          files: selectedFiles
+        });
+        
+        // 添加到上传文件列表
+        setUploadedFiles(prev => [...prev, ...selectedFiles.map((f: any) => ({
+          id: f.id,
+          name: f.name,
+          path: f.path,
+          size: f.size,
+          type: f.type,
+        }))]);
+        
+        // 清除 sessionStorage
+        sessionStorage.removeItem('selected_files');
+        
+        toast({
+          title: "文件已添加",
+          description: `已从网盘添加 ${selectedFiles.length} 个文件`,
+        });
+      } catch (error) {
+        console.error('Failed to parse selected files:', error);
+      }
+    }
+  }, []);
 
   // Load projects
   useEffect(() => {
@@ -327,15 +376,16 @@ function EditRFQPageContent() {
           required_specs: item.required_specs,
           remarks: item.remarks,
         })),
+        // 附件路径数组
+        attachments: uploadedFiles.map(file => file.path),
       };
 
       // 只添加非空的可选日期字段
       if (formData.required_by_date) {
         body.required_by_date = formData.required_by_date;
       }
-      if (formData.expected_delivery_date) {
-        body.expected_delivery_date = formData.expected_delivery_date;
-      }
+
+      console.log(`📎 提交附件数量: ${uploadedFiles.length}`, uploadedFiles.map(f => f.path));
 
       const res = await fetch(`/api/rfqs/${rfqId}`, {
         method: 'PUT',
@@ -481,14 +531,6 @@ function EditRFQPageContent() {
                   />
                 </div>
                 <div>
-                  <Label>Issue Date</Label>
-                  <Input
-                    type="date"
-                    value={formData.issue_date}
-                    onChange={(e) => setFormData({ ...formData, issue_date: e.target.value })}
-                  />
-                </div>
-                <div>
                   <Label>Response Deadline <span className="text-red-500">*</span></Label>
                   <Input
                     type="date"
@@ -499,30 +541,12 @@ function EditRFQPageContent() {
                   <p className="text-xs text-slate-500 mt-1">Deadline for suppliers to submit quotes</p>
                 </div>
                 <div>
-                  <Label>Required By Date <span className="text-slate-400">(Optional)</span></Label>
+                  <Label>Required Delivery Date <span className="text-slate-400">(Optional)</span></Label>
                   <Input
                     type="date"
                     value={formData.required_by_date}
                     onChange={(e) => setFormData({ ...formData, required_by_date: e.target.value })}
-                    placeholder="When you need the items"
-                  />
-                </div>
-                <div>
-                  <Label>Expected Delivery Date <span className="text-slate-400">(Optional)</span></Label>
-                  <Input
-                    type="date"
-                    value={formData.expected_delivery_date}
-                    onChange={(e) => setFormData({ ...formData, expected_delivery_date: e.target.value })}
-                    placeholder="Expected delivery date"
-                  />
-                </div>
-                <div className="sm:col-span-3">
-                  <Label>Description <span className="text-slate-400">(Optional)</span></Label>
-                  <Textarea
-                    value={formData.description}
-                    onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                    placeholder="Additional description or notes about this RFQ..."
-                    rows={2}
+                    placeholder="When you need the items delivered"
                   />
                 </div>
               </div>
@@ -768,16 +792,33 @@ function EditRFQPageContent() {
             </CardContent>
           </Card>
 
-          {/* Special Instructions */}
+          {/* Project Description & Requirements */}
           <Card>
-            <CardContent className="pt-6">
-              <Label>Special Instructions / Terms</Label>
-              <Textarea
-                value={formData.special_instructions}
-                onChange={(e) => setFormData({ ...formData, special_instructions: e.target.value })}
-                placeholder="Enter any special requirements or other instructions..."
-                className="mt-2 h-28"
-              />
+            <CardHeader>
+              <CardTitle>Project Description & Requirements</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div>
+                <Label>Project Overview / Background <span className="text-slate-400">(Optional)</span></Label>
+                <Textarea
+                  value={formData.description}
+                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                  placeholder="简要说明本次采购的项目背景、目的和整体情况...\nExample: 本次采购用于新生产线扩建项目，预计2025年Q1投产。"
+                  className="mt-2"
+                  rows={3}
+                />
+              </div>
+              
+              <div>
+                <Label>Technical & Commercial Requirements <span className="text-slate-400">(Optional)</span></Label>
+                <Textarea
+                  value={formData.special_instructions}
+                  onChange={(e) => setFormData({ ...formData, special_instructions: e.target.value })}
+                  placeholder="请列出具体的技术要求、质量标准、商务条款、包装运输要求等...\nExample:\n1. 所有设备必须符合CE认证标准\n2. 需提供中文操作手册和培训\n3. 质保期不少于2年\n4. 付款方式：30%预付，70%到货后付款"
+                  className="mt-2"
+                  rows={5}
+                />
+              </div>
             </CardContent>
           </Card>
 
