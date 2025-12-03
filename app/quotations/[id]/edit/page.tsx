@@ -805,19 +805,22 @@ export default function EditQuotationPage() {
                             </TableCell>
                             <TableCell className="py-3 px-2 align-top">
                               <Input
-                                type="number"
-                                min="1"
+                                type="text"
+                                inputMode="numeric"
                                 value={item.quantity}
-                                onChange={(e) =>
-                                  handleItemChange(item.id, "quantity", parseInt(e.target.value) || 0)
-                                }
+                                onChange={(e) => {
+                                  const value = e.target.value;
+                                  if (value === '' || /^[1-9]\d*$/.test(value)) {
+                                    handleItemChange(item.id, "quantity", value);
+                                  }
+                                }}
                                 className="w-full border-0 focus-visible:ring-1 text-right h-8 text-sm bg-transparent"
                                 disabled={loading}
                               />
                             </TableCell>
                             <TableCell className="py-3 px-2 align-top">
                               <div className="relative">
-                                <span className="absolute left-2 top-1.5 text-xs text-muted-foreground">¥</span>
+                                <span className="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">¥</span>
                                 <Input
                                   type="text"
                                   inputMode="decimal"
@@ -826,7 +829,7 @@ export default function EditQuotationPage() {
                                     const value = e.target.value;
                                     // 只允许数字和小数点
                                     if (value === '' || /^\d*\.?\d*$/.test(value)) {
-                                      handleItemChange(item.id, "cost_price", value === '' ? 0 : parseFloat(value) || 0);
+                                      handleItemChange(item.id, "cost_price", value);
                                     }
                                   }}
                                   onBlur={(e) => {
@@ -841,7 +844,7 @@ export default function EditQuotationPage() {
                             </TableCell>
                             <TableCell className="py-3 px-2 align-top">
                               <div className="relative">
-                                <span className="absolute left-2 top-1.5 text-xs text-muted-foreground">{getCurrencySymbol(currency)}</span>
+                                <span className="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">{getCurrencySymbol(currency)}</span>
                                 <Input
                                   type="text"
                                   inputMode="decimal"
@@ -850,7 +853,7 @@ export default function EditQuotationPage() {
                                     const value = e.target.value;
                                     // 只允许数字和小数点
                                     if (value === '' || /^\d*\.?\d*$/.test(value)) {
-                                      handleItemChange(item.id, "unit_price", value === '' ? 0 : parseFloat(value) || 0);
+                                      handleItemChange(item.id, "unit_price", value);
                                     }
                                   }}
                                   onBlur={(e) => {
@@ -927,7 +930,7 @@ export default function EditQuotationPage() {
               {/* Final Total */}
               <section className="flex justify-end">
                 <div className="w-full md:w-1/3 space-y-2">
-                  <div className="border-t pt-2 mt-2">
+                  <div className="pt-2 mt-2">
                     <div className="flex justify-between font-semibold">
                       <span>报价总计：</span>
                       <span className="text-lg">{getCurrencySymbol(currency)}{grandTotal.toFixed(2)}</span>

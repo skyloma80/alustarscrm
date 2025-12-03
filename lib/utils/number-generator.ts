@@ -138,3 +138,39 @@ export async function generateQuotationNumber(): Promise<string> {
 
   return `QTN-${String(nextNum).padStart(6, '0')}`
 }
+
+/**
+ * 生成销售订单号
+ * 格式: ORD-YYYY-XXXXX (年份-5位序号)
+ * @param supabaseClient Supabase 客户端实例（服务器端或客户端）
+ */
+export async function generateOrderNumber(supabaseClient: any): Promise<string> {
+  const currentYear = new Date().getFullYear()
+  const prefix = `ORD-${currentYear}-`
+
+  // 查询当前年份最后一个订单号
+  const { data, error } = await supabaseClient
+    .from('orders')
+    .select('order_number')
+    .like('order_number', `${prefix}%`)
+    .order('order_number', { ascending: false })
+    .limit(1)
+    .single()
+
+  if (error && error.code !== 'PGRST116') {
+    console.error('Error fetching last order number:', error)
+  }
+
+  let sequence = 1
+  if (data?.order_number) {
+    // 提取序列号 (ORD-2025-00001 -> 00001)
+    const match = data.order_number.match(/ORD-\d{4}-(\d+)/)
+    if (match) {
+      sequence = parseInt(match[1]) + 1
+    }
+  }
+
+  // 格式化为 5 位数字
+  const sequenceStr = sequence.toString().padStart(5, '0')
+  return `${prefix}${sequenceStr}`
+}

@@ -762,29 +762,38 @@ function NewQuotationContent() {
                           </TableCell>
                           <TableCell>
                             <Input
-                              type="number"
-                              min="1"
+                              type="text"
+                              inputMode="numeric"
                               value={item.quantity}
-                              onChange={(e) =>
-                                handleItemChange(item.id, "quantity", parseInt(e.target.value) || 0)
-                              }
+                              onChange={(e) => {
+                                const value = e.target.value;
+                                if (value === '' || /^[1-9]\d*$/.test(value)) {
+                                  handleItemChange(item.id, "quantity", value);
+                                }
+                              }}
                               className="border-0 focus-visible:ring-1 text-right"
                               disabled={loading}
                             />
                           </TableCell>
                           <TableCell>
                             <div className="relative">
-                              <span className="absolute left-3 top-2 text-muted-foreground">
+                              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
                                 $
                               </span>
                               <Input
-                                type="number"
-                                min="0"
-                                step="0.01"
+                                type="text"
+                                inputMode="decimal"
                                 value={item.unit_price}
-                                onChange={(e) =>
-                                  handleItemChange(item.id, "unit_price", parseFloat(e.target.value) || 0)
-                                }
+                                onChange={(e) => {
+                                  const value = e.target.value;
+                                  if (value === '' || /^\d*\.?\d*$/.test(value)) {
+                                    handleItemChange(item.id, "unit_price", value);
+                                  }
+                                }}
+                                onBlur={(e) => {
+                                  const num = parseFloat(e.target.value) || 0;
+                                  handleItemChange(item.id, "unit_price", num.toFixed(2));
+                                }}
                                 className="pl-6 border-0 focus-visible:ring-1 text-right"
                                 disabled={loading}
                               />
@@ -835,7 +844,7 @@ function NewQuotationContent() {
                       max="100"
                       step="0.1"
                       value={taxRate}
-                      onChange={(e) => setTaxRate(parseFloat(e.target.value) || 0)}
+                      onChange={(e) => setTaxRate(e.target.value === '' ? 0 : parseFloat(e.target.value))}
                       className="w-20 h-8 mx-2 px-2 py-1 text-right"
                       disabled={loading}
                     />

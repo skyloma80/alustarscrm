@@ -835,11 +835,17 @@ function NewRFQPageContent() {
                           </td>
                           <td className="px-4 py-4">
                             <Input
-                              type="number"
-                              min="1"
+                              type="text"
+                              inputMode="numeric"
                               value={item.quantity}
-                              onChange={(e) => handleItemChange(index, 'quantity', parseInt(e.target.value))}
-                              className="w-20"
+                              onChange={(e) => {
+                                const value = e.target.value;
+                                if (value === '' || /^[1-9]\d*$/.test(value)) {
+                                  handleItemChange(index, 'quantity', value);
+                                }
+                              }}
+                              className="w-20 text-right"
+                              placeholder="1"
                             />
                           </td>
                           <td className="px-4 py-4">

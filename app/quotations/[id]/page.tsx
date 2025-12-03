@@ -84,6 +84,7 @@ export default function QuotationDetailPage() {
   const [isGeneratingPreview, setIsGeneratingPreview] = useState(false)
   const [diskPDFs, setDiskPDFs] = useState<Array<{id: string, name: string, path: string, created_at: string, size: number}>>([])
   const [loadingDiskPDFs, setLoadingDiskPDFs] = useState(false)
+  const [isConvertingToOrder, setIsConvertingToOrder] = useState(false)
 
   // 获取货币符号
   const getCurrencySymbol = (curr: string) => {
@@ -452,6 +453,41 @@ export default function QuotationDetailPage() {
     }
   }
 
+  // Handle convert to sales order
+  const handleConvertToOrder = async () => {
+    if (!quotation) return
+
+    setIsConvertingToOrder(true)
+    try {
+      const response = await fetch(`/api/quotations/${quotation.id}/convert-to-order`, {
+        method: 'POST',
+      })
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.error || "Failed to convert to order")
+      }
+
+      toast({
+        title: "转换成功",
+        description: `已创建销售订单 ${data.order.order_number}`,
+      })
+
+      // 跳转到订单详情页
+      router.push(`/orders/${data.order.id}`)
+    } catch (error: any) {
+      console.error("Error converting to order:", error)
+      toast({
+        title: "转换失败",
+        description: error?.message || "无法转换为订单",
+        variant: "destructive",
+      })
+    } finally {
+      setIsConvertingToOrder(false)
+    }
+  }
+
   if (loading && !quotation) {
     return (
       <MainLayout>
@@ -522,6 +558,15 @@ export default function QuotationDetailPage() {
                 )}
                 <Button 
                   variant={status.toLowerCase() === "accepted" ? "default" : "outline"}
+                  size="sm"
+                  onClick={handleConvertToOrder}
+                  disabled={loading || isConvertingToOrder}
+                >
+                  <FileText className="mr-2 h-4 w-4" />
+                  {isConvertingToOrder ? "转换中..." : "转销售订单"}
+                </Button>
+                <Button 
+                  variant="outline"
                   size="sm"
                   onClick={() => {
                     router.push(`/purchase-orders/new?from=quotation&quotation_id=${params?.id}`)

@@ -224,6 +224,8 @@ export async function POST(
         product_name: item.product_name,
         product_name_cn: item.product_name_cn,
         description: item.description || '',  // 产品描述
+        sku: item.sku || null,  // SKU
+        part_number: item.part_number || null,  // 产品型号
         specs: item.required_specs,
         quantity: item.quantity,
         unit: item.unit,

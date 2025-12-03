@@ -44,6 +44,19 @@ export default function NewQuotationPage() {
   const [notes, setNotes] = useState('');
   const [items, setItems] = useState<QuotationItem[]>([]);
 
+  // 获取货币符号
+  const getCurrencySymbol = (curr: string) => {
+    const symbols: { [key: string]: string } = {
+      'USD': '$',
+      'CNY': '¥',
+      'EUR': '€',
+      'GBP': '£',
+      'JPY': '¥',
+      'HKD': 'HK$',
+    }
+    return symbols[curr] || curr
+  }
+
   useEffect(() => {
     loadRFQData();
   }, [rfqId, supplierId]);
@@ -415,12 +428,18 @@ export default function NewQuotationPage() {
                         </TableCell>
                         <TableCell>
                           <Input
-                            type="number"
+                            type="text"
+                            inputMode="numeric"
                             value={item.quantity}
-                            onChange={(e) =>
-                              handleItemChange(index, 'quantity', parseFloat(e.target.value) || 0)
-                            }
-                            className="w-20"
+                            onChange={(e) => {
+                              const value = e.target.value;
+                              // 只允许正整数
+                              if (value === '' || /^[1-9]\d*$/.test(value)) {
+                                handleItemChange(index, 'quantity', value);
+                              }
+                            }}
+                            className="w-20 text-right"
+                            placeholder="1"
                             required
                           />
                         </TableCell>
@@ -433,19 +452,32 @@ export default function NewQuotationPage() {
                           />
                         </TableCell>
                         <TableCell>
-                          <Input
-                            type="number"
-                            step="0.01"
-                            value={item.unit_price}
-                            onChange={(e) =>
-                              handleItemChange(index, 'unit_price', parseFloat(e.target.value) || 0)
-                            }
-                            className="w-28"
-                            required
-                          />
+                          <div className="relative">
+                            <span className="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">{getCurrencySymbol(currency)}</span>
+                            <Input
+                              type="text"
+                              inputMode="decimal"
+                              value={item.unit_price}
+                              onChange={(e) => {
+                                const value = e.target.value;
+                                // 只允许数字和小数点
+                                if (value === '' || /^\d*\.?\d*$/.test(value)) {
+                                  handleItemChange(index, 'unit_price', value);
+                                }
+                              }}
+                              onBlur={(e) => {
+                                // 失焦时格式化为两位小数
+                                const num = parseFloat(e.target.value) || 0;
+                                handleItemChange(index, 'unit_price', num.toFixed(2));
+                              }}
+                              className="w-28 pl-5 text-right"
+                              placeholder="0.00"
+                              required
+                            />
+                          </div>
                         </TableCell>
                         <TableCell className="font-semibold">
-                          {item.total_price.toFixed(2)}
+                          {getCurrencySymbol(currency)}{item.total_price.toFixed(2)}
                         </TableCell>
                         <TableCell>
                           <Input
@@ -464,9 +496,9 @@ export default function NewQuotationPage() {
               {/* Total */}
               <div className="mt-6 flex justify-end">
                 <div className="bg-primary/5 px-6 py-4 rounded-lg">
-                  <div className="text-sm text-slate-500 mb-1">总报价</div>
+                  <div className="text-sm text-slate-500 mb-1">总报价 ({currency})</div>
                   <div className="text-2xl font-bold text-primary">
-                    {currency} {totalPrice.toFixed(2)}
+                    {getCurrencySymbol(currency)}{totalPrice.toFixed(2)}
                   </div>
                 </div>
               </div>

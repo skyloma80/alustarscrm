@@ -680,32 +680,34 @@ export default function EditPurchaseOrderPage() {
                           </TableCell>
                           <TableCell>
                             <Input
-                              type="number"
+                              type="text"
+                              inputMode="numeric"
                               className="w-16 text-center border-0 bg-transparent focus-visible:ring-0 p-1 h-auto"
                               value={item.quantity}
-                              onChange={(e) =>
-                                handleItemChange(
-                                  item.id,
-                                  "quantity",
-                                  parseInt(e.target.value) || 0
-                                )
-                              }
-                              min="1"
+                              onChange={(e) => {
+                                const value = e.target.value;
+                                if (value === '' || /^[1-9]\d*$/.test(value)) {
+                                  handleItemChange(item.id, "quantity", value);
+                                }
+                              }}
                             />
                           </TableCell>
                           <TableCell>
                             <Input
-                              type="number"
-                              step="0.01"
+                              type="text"
+                              inputMode="decimal"
                               className="w-24 text-right border-0 bg-transparent focus-visible:ring-0 p-1 h-auto"
                               value={item.unit_cost}
-                              onChange={(e) =>
-                                handleItemChange(
-                                  item.id,
-                                  "unit_cost",
-                                  parseFloat(e.target.value) || 0
-                                )
-                              }
+                              onChange={(e) => {
+                                const value = e.target.value;
+                                if (value === '' || /^\d*\.?\d*$/.test(value)) {
+                                  handleItemChange(item.id, "unit_cost", value);
+                                }
+                              }}
+                              onBlur={(e) => {
+                                const num = parseFloat(e.target.value) || 0;
+                                handleItemChange(item.id, "unit_cost", num.toFixed(2));
+                              }}
                               placeholder="0.00"
                             />
                           </TableCell>

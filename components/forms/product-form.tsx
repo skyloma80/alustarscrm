@@ -143,24 +143,28 @@ export function ProductForm({ supplierId, defaultSupplierId, defaultProjectId, p
       // 🔧 自动生成 SKU（如果为空）
       let generatedSku = formData.sku;
       if (!generatedSku || generatedSku.trim() === '') {
-        // 查询最新的产品编号
+        const currentYear = new Date().getFullYear();
+        
+        // 查询当前年份的最大编号
         const { data: lastProducts } = await supabase
           .from('products')
           .select('sku')
-          .like('sku', 'PRD-%')
+          .like('sku', `PRD-${currentYear}-%`)
           .order('created_at', { ascending: false })
           .limit(1);
 
-        let nextNumber = 1000;
+        let nextNumber = 1;
         if (lastProducts && lastProducts.length > 0) {
-          const match = lastProducts[0].sku.match(/PRD-(\d+)/);
+          // 匹配格式：PRD-YYYY-XXXXX
+          const match = lastProducts[0].sku.match(/PRD-\d{4}-(\d+)/);
           if (match) {
             nextNumber = parseInt(match[1]) + 1;
           }
         }
 
-        const currentYear = new Date().getFullYear();
-        generatedSku = `PRD-${currentYear}-${nextNumber}`;
+        // 格式化为5位数字（前面补0）
+        const paddedNumber = String(nextNumber).padStart(5, '0');
+        generatedSku = `PRD-${currentYear}-${paddedNumber}`;
         console.log(`🔢 自动生成产品 SKU: ${generatedSku} (产品: ${formData.name})`);
       }
 
@@ -255,7 +259,7 @@ export function ProductForm({ supplierId, defaultSupplierId, defaultProjectId, p
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="sku">
-                  SKU <span className="text-xs text-muted-foreground">(留空自动生成)</span>
+                  SKU <span className="text-xs text-muted-foreground">(Leave blank to auto-generate)</span>
                 </Label>
                 <Input
                   id="sku"
@@ -387,10 +391,16 @@ export function ProductForm({ supplierId, defaultSupplierId, defaultProjectId, p
                 <Input
                   id="price_with_tax"
                   name="price_with_tax"
-                  type="number"
-                  step="0.01"
+                  type="text"
+                  inputMode="decimal"
                   value={formData.price_with_tax}
-                  onChange={handleChange}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    if (value === '' || /^\d*\.?\d*$/.test(value)) {
+                      handleChange(e);
+                    }
+                  }}
+                  placeholder="0.00"
                 />
               </div>
 
@@ -399,10 +409,16 @@ export function ProductForm({ supplierId, defaultSupplierId, defaultProjectId, p
                 <Input
                   id="price_without_tax"
                   name="price_without_tax"
-                  type="number"
-                  step="0.01"
+                  type="text"
+                  inputMode="decimal"
                   value={formData.price_without_tax}
-                  onChange={handleChange}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    if (value === '' || /^\d*\.?\d*$/.test(value)) {
+                      handleChange(e);
+                    }
+                  }}
+                  placeholder="0.00"
                 />
               </div>
 
@@ -411,10 +427,16 @@ export function ProductForm({ supplierId, defaultSupplierId, defaultProjectId, p
                 <Input
                   id="tax_refund_rate"
                   name="tax_refund_rate"
-                  type="number"
-                  step="0.01"
+                  type="text"
+                  inputMode="decimal"
                   value={formData.tax_refund_rate}
-                  onChange={handleChange}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    if (value === '' || /^\d*\.?\d*$/.test(value)) {
+                      handleChange(e);
+                    }
+                  }}
+                  placeholder="0.00"
                 />
               </div>
 
@@ -461,9 +483,16 @@ export function ProductForm({ supplierId, defaultSupplierId, defaultProjectId, p
                 <Input
                   id="moq"
                   name="moq"
-                  type="number"
+                  type="text"
+                  inputMode="numeric"
                   value={formData.moq}
-                  onChange={handleChange}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    if (value === '' || /^[1-9]\d*$/.test(value)) {
+                      handleChange(e);
+                    }
+                  }}
+                  placeholder="1"
                 />
               </div>
             </div>
@@ -482,10 +511,16 @@ export function ProductForm({ supplierId, defaultSupplierId, defaultProjectId, p
                 <Input
                   id="weight"
                   name="weight"
-                  type="number"
-                  step="0.001"
+                  type="text"
+                  inputMode="decimal"
                   value={formData.weight}
-                  onChange={handleChange}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    if (value === '' || /^\d*\.?\d*$/.test(value)) {
+                      handleChange(e);
+                    }
+                  }}
+                  placeholder="0.000"
                 />
               </div>
 
@@ -494,10 +529,16 @@ export function ProductForm({ supplierId, defaultSupplierId, defaultProjectId, p
                 <Input
                   id="volume"
                   name="volume"
-                  type="number"
-                  step="0.001"
+                  type="text"
+                  inputMode="decimal"
                   value={formData.volume}
-                  onChange={handleChange}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    if (value === '' || /^\d*\.?\d*$/.test(value)) {
+                      handleChange(e);
+                    }
+                  }}
+                  placeholder="0.000"
                 />
               </div>
 
