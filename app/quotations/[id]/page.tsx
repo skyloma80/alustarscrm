@@ -524,12 +524,12 @@ export default function QuotationDetailPage() {
                   variant={status.toLowerCase() === "accepted" ? "default" : "outline"}
                   size="sm"
                   onClick={() => {
-                    router.push(`/orders/new?from=quotation&quotation_id=${params?.id}`)
+                    router.push(`/purchase-orders/new?from=quotation&quotation_id=${params?.id}`)
                   }}
                   disabled={loading}
                 >
                   <FileText className="mr-2 h-4 w-4" />
-                  转订单
+                  转采购订单
                 </Button>
                 <Button 
                   variant="outline" 

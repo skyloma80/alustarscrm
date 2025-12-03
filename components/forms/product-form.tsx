@@ -15,8 +15,16 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Loader2, ExternalLink } from "lucide-react"
+import { Loader2, ExternalLink, Plus } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 
 type Category = {
   id: string
@@ -41,6 +49,9 @@ export function ProductForm({ supplierId, defaultSupplierId, defaultProjectId, p
   const router = useRouter()
   const { toast } = useToast()
   const [loading, setLoading] = useState(false)
+  const [categoryDialogOpen, setCategoryDialogOpen] = useState(false)
+  const [newCategoryName, setNewCategoryName] = useState("")
+  const [localCategories, setLocalCategories] = useState(categories)
 
   const [formData, setFormData] = useState({
     sku: "",
@@ -65,6 +76,50 @@ export function ProductForm({ supplierId, defaultSupplierId, defaultProjectId, p
     status: "Active",
     notes: "",
   })
+
+  // 添加新分类
+  const handleAddCategory = async () => {
+    if (!newCategoryName.trim()) {
+      toast({
+        title: "错误",
+        description: "请输入分类名称",
+        variant: "destructive",
+      })
+      return
+    }
+
+    setLoading(true)
+    try {
+      const supabase = createClient()
+      const { data, error } = await supabase
+        .from('product_categories')
+        .insert({ name: newCategoryName.trim() })
+        .select()
+        .single()
+
+      if (error) throw error
+
+      // 更新本地分类列表
+      setLocalCategories([...localCategories, data])
+      setFormData({ ...formData, category_id: data.id })
+      setNewCategoryName("")
+      setCategoryDialogOpen(false)
+
+      toast({
+        title: "成功",
+        description: "分类已添加",
+      })
+    } catch (error: any) {
+      console.error('Error adding category:', error)
+      toast({
+        title: "添加失败",
+        description: error.message,
+        variant: "destructive",
+      })
+    } finally {
+      setLoading(false)
+    }
+  }
 
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
@@ -273,21 +328,31 @@ export function ProductForm({ supplierId, defaultSupplierId, defaultProjectId, p
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="category_id">Category</Label>
-                <Select
-                  value={formData.category_id}
-                  onValueChange={(value) => handleSelectChange("category_id", value)}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select category" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {categories.map((category) => (
-                      <SelectItem key={category.id} value={category.id}>
-                        {category.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <div className="flex gap-2">
+                  <Select
+                    value={formData.category_id}
+                    onValueChange={(value) => handleSelectChange("category_id", value)}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select category" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {localCategories.map((category) => (
+                        <SelectItem key={category.id} value={category.id}>
+                          {category.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    onClick={() => setCategoryDialogOpen(true)}
+                  >
+                    <Plus className="h-4 w-4" />
+                  </Button>
+                </div>
               </div>
 
               <div className="space-y-2">
@@ -513,6 +578,51 @@ export function ProductForm({ supplierId, defaultSupplierId, defaultProjectId, p
           </Button>
         </div>
       </div>
+
+      {/* 添加分类对话框 */}
+      <Dialog open={categoryDialogOpen} onOpenChange={setCategoryDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>添加产品分类</DialogTitle>
+            <DialogDescription>
+              创建一个新的产品分类
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="category_name">分类名称</Label>
+              <Input
+                id="category_name"
+                value={newCategoryName}
+                onChange={(e) => setNewCategoryName(e.target.value)}
+                placeholder="例如：Electronics, Textiles"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault()
+                    handleAddCategory()
+                  }
+                }}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setCategoryDialogOpen(false)
+                setNewCategoryName("")
+              }}
+              disabled={loading}
+            >
+              取消
+            </Button>
+            <Button onClick={handleAddCategory} disabled={loading || !newCategoryName.trim()}>
+              {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              添加
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </form>
   )
 }
