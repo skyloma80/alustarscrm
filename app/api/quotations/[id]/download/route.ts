@@ -51,11 +51,17 @@ export async function GET(
     }
     
     // Get HTML content based on language
-    const baseUrl = request.nextUrl.origin
+    // Fix: Replace 0.0.0.0 with localhost for Puppeteer access
+    let baseUrl = request.nextUrl.origin
+    if (baseUrl.includes('0.0.0.0')) {
+      baseUrl = baseUrl.replace('0.0.0.0', 'localhost')
+    }
+    
     const htmlUrl = lang === 'zh' 
       ? `${baseUrl}/api/quotations/${id}/pdf`
       : `${baseUrl}/api/quotations/${id}/pdf-en`
     
+    console.log('🔗 PDF generation URL:', htmlUrl)
     await page.goto(htmlUrl, { waitUntil: 'networkidle0' })
     
     // Generate PDF
