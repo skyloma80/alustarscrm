@@ -39,27 +39,39 @@ export async function GET(
     
     const page = await browser.newPage()
     
+    // Fix: Puppeteer should always access localhost (internal), regardless of external request origin
+    // This is important for Docker/VPN scenarios where the external IP may not be accessible from within the container
+    const port = request.nextUrl.port || '3000'
+    const protocol = request.nextUrl.protocol
+    const puppeteerBaseUrl = `${protocol}//localhost:${port}`
+    
+    // Original hostname for cookie domain (to maintain authentication)
+    const originalHostname = request.nextUrl.hostname
+    
+    console.log('🌐 External request from:', request.nextUrl.origin)
+    console.log('🔗 Puppeteer will access:', puppeteerBaseUrl)
+    
     // 获取当前请求的 cookies 并设置到 Puppeteer 页面
+    // Cookie domain 必须设置为 localhost（Puppeteer 访问的地址），否则 cookie 不会被发送
     const cookies = request.headers.get('cookie')
     if (cookies) {
       const cookieArray = cookies.split(';').map(cookie => {
         const [name, ...valueParts] = cookie.trim().split('=')
         const value = valueParts.join('=')
-        return { name, value, domain: request.nextUrl.hostname }
+        // Cookie domain must match the URL Puppeteer accesses (localhost)
+        return { name, value, domain: 'localhost' }
       })
+      console.log('🍪 Setting cookies with domain: localhost')
+      console.log('🍪 Cookie count:', cookieArray.length)
+      console.log('🍪 Original request from:', originalHostname)
       await page.setCookie(...cookieArray)
-    }
-    
-    // Get HTML content based on language
-    // Fix: Replace 0.0.0.0 with localhost for Puppeteer access
-    let baseUrl = request.nextUrl.origin
-    if (baseUrl.includes('0.0.0.0')) {
-      baseUrl = baseUrl.replace('0.0.0.0', 'localhost')
+    } else {
+      console.warn('⚠️ No cookies found in request - authentication may fail')
     }
     
     const htmlUrl = lang === 'zh' 
-      ? `${baseUrl}/api/quotations/${id}/pdf`
-      : `${baseUrl}/api/quotations/${id}/pdf-en`
+      ? `${puppeteerBaseUrl}/api/quotations/${id}/pdf`
+      : `${puppeteerBaseUrl}/api/quotations/${id}/pdf-en`
     
     console.log('🔗 PDF generation URL:', htmlUrl)
     await page.goto(htmlUrl, { waitUntil: 'networkidle0' })
