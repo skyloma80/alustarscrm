@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label"
 import { useToast } from "@/hooks/use-toast"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Save, Building2, Bot, Settings as SettingsIcon } from "lucide-react"
+import { Save, Building2, Bot, Settings as SettingsIcon, CreditCard } from "lucide-react"
 import { MainLayout } from "@/components/layout/main-layout"
 import { Textarea } from "@/components/ui/textarea"
 import { Switch } from "@/components/ui/switch"
@@ -47,6 +47,16 @@ interface AppBasicInfo {
   session_timeout?: number
 }
 
+interface BankInfo {
+  beneficiary_name?: string
+  account_number?: string
+  bank_name?: string
+  bank_address?: string
+  swift_code?: string
+  intermediary_bank_name?: string
+  intermediary_swift_code?: string
+}
+
 export default function SettingsPage() {
   const supabase = createClient()
   const { toast } = useToast()
@@ -58,6 +68,7 @@ export default function SettingsPage() {
   const [companyInfo, setCompanyInfo] = useState<CompanySettings>({})
   const [aiServiceConfig, setAIServiceConfig] = useState<AIServiceConfig>({})
   const [appBasicInfo, setAppBasicInfo] = useState<AppBasicInfo>({})
+  const [bankInfo, setBankInfo] = useState<BankInfo>({})
 
   useEffect(() => {
     loadSettings()
@@ -69,7 +80,7 @@ export default function SettingsPage() {
       const { data, error } = await supabase
         .from('app_config')
         .select('config_key, config_value')
-        .in('config_key', ['company_info', 'ai_service_config', 'app_basic_info'])
+        .in('config_key', ['company_info', 'ai_service_config', 'app_basic_info', 'bank_info'])
 
       if (error) throw error
 
@@ -84,6 +95,9 @@ export default function SettingsPage() {
             break
           case 'app_basic_info':
             setAppBasicInfo(config.config_value || {})
+            break
+          case 'bank_info':
+            setBankInfo(config.config_value || {})
             break
         }
       })
@@ -127,6 +141,12 @@ export default function SettingsPage() {
           configName = '应用基础信息'
           configDescription = '应用名称、版本等基础信息'
           configGroup = 'basic'
+          break
+        case 'bank_info':
+          configData = bankInfo
+          configName = '银行信息'
+          configDescription = '公司收款银行账户信息'
+          configGroup = 'finance'
           break
       }
 
@@ -175,6 +195,10 @@ export default function SettingsPage() {
     setAppBasicInfo(prev => ({ ...prev, [field]: value }))
   }
 
+  const handleBankChange = (field: keyof BankInfo, value: string) => {
+    setBankInfo(prev => ({ ...prev, [field]: value }))
+  }
+
   const getSettingDescription = (key: string): string => {
     const descriptions: Record<string, string> = {
       company_name: '公司英文名称',
@@ -217,10 +241,14 @@ export default function SettingsPage() {
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-4">
+          <TabsList className="grid w-full grid-cols-5">
             <TabsTrigger value="company" className="flex items-center gap-2">
               <Building2 className="h-4 w-4" />
               公司信息
+            </TabsTrigger>
+            <TabsTrigger value="bank" className="flex items-center gap-2">
+              <CreditCard className="h-4 w-4" />
+              银行信息
             </TabsTrigger>
             <TabsTrigger value="ai" className="flex items-center gap-2">
               <Bot className="h-4 w-4" />
@@ -381,6 +409,87 @@ export default function SettingsPage() {
               <Button onClick={() => handleSave('company_info')} disabled={saving} size="lg">
                 <Save className="h-4 w-4 mr-2" />
                 {saving ? '保存中...' : '保存公司信息'}
+              </Button>
+            </div>
+          </TabsContent>
+
+          {/* 银行信息 Tab */}
+          <TabsContent value="bank">
+            <Card>
+              <CardHeader>
+                <CardTitle>公司银行账户信息</CardTitle>
+                <CardDescription>配置公司用于收款的银行账户信息，将显示在发票等单据中</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="beneficiary_name">受益人名称</Label>
+                  <Input
+                    id="beneficiary_name"
+                    placeholder="CHONGQING WEDO CO.,LTD"
+                    value={bankInfo.beneficiary_name || ''}
+                    onChange={(e) => handleBankChange('beneficiary_name', e.target.value)}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="account_number">银行账号</Label>
+                  <Input
+                    id="account_number"
+                    placeholder="113070692357"
+                    value={bankInfo.account_number || ''}
+                    onChange={(e) => handleBankChange('account_number', e.target.value)}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="bank_name">开户银行名称</Label>
+                  <Input
+                    id="bank_name"
+                    placeholder="BANK OF CHINA JIANGBEI SUB-BRANCH CHONGQING"
+                    value={bankInfo.bank_name || ''}
+                    onChange={(e) => handleBankChange('bank_name', e.target.value)}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="bank_address">开户银行地址</Label>
+                  <Input
+                    id="bank_address"
+                    placeholder="18 JIANXIN NORTH ROAD, JIANGBEI DISTRICT 400020 CHONGQING CHINA"
+                    value={bankInfo.bank_address || ''}
+                    onChange={(e) => handleBankChange('bank_address', e.target.value)}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="swift_code">SWIFT CODE</Label>
+                  <Input
+                    id="swift_code"
+                    placeholder="BKCHCNBJ59A"
+                    value={bankInfo.swift_code || ''}
+                    onChange={(e) => handleBankChange('swift_code', e.target.value)}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="intermediary_bank_name">中转银行名称 (可选)</Label>
+                  <Input
+                    id="intermediary_bank_name"
+                    placeholder="BANK OF CHINA NEW YORK NY"
+                    value={bankInfo.intermediary_bank_name || ''}
+                    onChange={(e) => handleBankChange('intermediary_bank_name', e.target.value)}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="intermediary_swift_code">中转银行 SWIFT CODE (可选)</Label>
+                  <Input
+                    id="intermediary_swift_code"
+                    placeholder="BKCHUS33"
+                    value={bankInfo.intermediary_swift_code || ''}
+                    onChange={(e) => handleBankChange('intermediary_swift_code', e.target.value)}
+                  />
+                </div>
+              </CardContent>
+            </Card>
+            <div className="flex justify-end mt-6">
+              <Button onClick={() => handleSave('bank_info')} disabled={saving} size="lg">
+                <Save className="h-4 w-4 mr-2" />
+                {saving ? '保存中...' : '保存银行信息'}
               </Button>
             </div>
           </TabsContent>
