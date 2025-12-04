@@ -47,7 +47,8 @@ export function FileBreadcrumb({ path, onNavigate }: FileBreadcrumbProps) {
     if (index === 0 && customerShortNames[segment]) {
       return customerShortNames[segment]
     }
-    return segment
+    // 将下划线转换回空格显示（用户友好）
+    return segment.replace(/_/g, ' ')
   }
 
   return (

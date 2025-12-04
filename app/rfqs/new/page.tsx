@@ -1044,27 +1044,27 @@ function NewRFQPageContent() {
           </Card>
 
           {/* Action Buttons */}
-          <div className="flex justify-end gap-4">
+          <div className="flex justify-end gap-3 pt-6 border-t">
             <Button
               type="button"
               variant="outline"
-              onClick={() => handleSubmit('draft')}
-              disabled={loading || !selectedProjectId}
+              onClick={() => router.push('/rfqs')}
+              disabled={loading}
             >
-              Save as Draft
+              Cancel
             </Button>
             <Button
               type="button"
-              onClick={() => handleSubmit('sent')}
-              disabled={loading || !selectedProjectId || selectedSuppliers.length === 0}
+              onClick={() => handleSubmit('draft')}
+              disabled={loading || !selectedProjectId}
             >
               {loading ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Sending...
+                  Creating...
                 </>
               ) : (
-                'Send to Suppliers'
+                'Create RFQ'
               )}
             </Button>
           </div>

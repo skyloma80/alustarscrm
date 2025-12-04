@@ -22,7 +22,7 @@ export async function GET(
       )
     }
 
-    // 查询订单基本信息
+    // 查询订单基本信息（包含客户信息）
     const { data: order, error: orderError } = await supabase
       .from('orders')
       .select(`
@@ -31,7 +31,12 @@ export async function GET(
           id,
           name,
           project_number,
-          customer_id
+          customer_id,
+          customers (
+            id,
+            name,
+            short_name
+          )
         ),
         quotations:quotation_id (
           id,

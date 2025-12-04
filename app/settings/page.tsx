@@ -485,7 +485,7 @@ export default function SettingsPage() {
                     <Label htmlFor="app_name">应用名称</Label>
                     <Input
                       id="app_name"
-                      placeholder="AluStartsCRM"
+                      placeholder="AluStars"
                       value={appBasicInfo.app_name || ''}
                       onChange={(e) => handleAppBasicChange('app_name', e.target.value)}
                     />

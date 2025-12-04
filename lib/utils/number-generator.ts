@@ -174,3 +174,40 @@ export async function generateOrderNumber(supabaseClient: any): Promise<string> 
   const sequenceStr = sequence.toString().padStart(5, '0')
   return `${prefix}${sequenceStr}`
 }
+
+/**
+ * 生成形式发票号
+ * 格式: PI-YYYY-XXXXX (年份-5位序号)
+ * @param supabaseClient Supabase 客户端实例（服务器端或客户端）
+ */
+export async function generateProformaInvoiceNumber(supabaseClient: any): Promise<string> {
+  const currentYear = new Date().getFullYear()
+  const prefix = `PI-${currentYear}-`
+
+  // 查询当前年份最后一个 PI 号
+  const { data, error } = await supabaseClient
+    .from('invoices')
+    .select('invoice_number')
+    .eq('invoice_type', 'proforma')
+    .like('invoice_number', `${prefix}%`)
+    .order('invoice_number', { ascending: false })
+    .limit(1)
+    .single()
+
+  if (error && error.code !== 'PGRST116') {
+    console.error('Error fetching last PI number:', error)
+  }
+
+  let sequence = 1
+  if (data?.invoice_number) {
+    // 提取序列号 (PI-2025-00001 -> 00001)
+    const match = data.invoice_number.match(/PI-\d{4}-(\d+)/)
+    if (match) {
+      sequence = parseInt(match[1]) + 1
+    }
+  }
+
+  // 格式化为 5 位数字
+  const sequenceStr = sequence.toString().padStart(5, '0')
+  return `${prefix}${sequenceStr}`
+}

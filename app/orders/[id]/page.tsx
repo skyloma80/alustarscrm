@@ -15,9 +15,38 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { ArrowLeft, Edit, Download, FileText } from "lucide-react"
+import { ArrowLeft, Edit, Download, FileText, ArrowRight } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { format } from "date-fns"
+import { StatusProgress } from "@/components/orders/status-progress"
+import { AdvanceStatusDialog } from "@/components/orders/advance-status-dialog"
+import { DocumentManagerTab } from "@/components/orders/document-manager-tab"
+import { FinanceManagerTab } from "@/components/orders/finance-manager-tab"
+import { ShipmentManagerTab } from "@/components/orders/shipment-manager-tab"
+import { ProcurementTab } from "@/components/orders/procurement-tab"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import type { OrderStatus } from "@/lib/types/order-management"
+import { getNextStatus } from "@/lib/types/order-management"
+
+interface CostAllocation {
+  id: string
+  product_name: string
+  sku?: string
+  quantity: number
+  product_cost: number
+  domestic_transport_allocated: number
+  customs_clearance_allocated: number
+  port_charges_allocated: number
+  inspection_allocated: number
+  international_freight_allocated: number
+  insurance_allocated: number
+  import_duty_allocated: number
+  destination_clearance_allocated: number
+  destination_transport_allocated: number
+  total_cost_per_unit: number
+  selling_price_per_unit: number
+  profit_margin: number
+}
 
 interface OrderItem {
   id: string
@@ -66,6 +95,9 @@ export default function OrderDetailPage() {
   const [loading, setLoading] = useState(false)
   const [order, setOrder] = useState<any>(null)
   const [items, setItems] = useState<OrderItem[]>([])
+  const [costAllocations, setCostAllocations] = useState<CostAllocation[]>([])
+  const [showAdvanceDialog, setShowAdvanceDialog] = useState(false)
+  const [missingDocuments, setMissingDocuments] = useState<any[]>([])
 
   // 获取货币符号
   const getCurrencySymbol = (curr: string) => {
@@ -95,6 +127,17 @@ export default function OrderDetailPage() {
       if (data.success && data.order) {
         setOrder(data.order)
         setItems(data.order.order_items || [])
+        
+        // 加载成本明细
+        const { data: costData } = await supabase
+          .from('order_cost_allocations')
+          .select('*')
+          .eq('order_id', params?.id)
+          .order('product_name')
+        
+        if (costData) {
+          setCostAllocations(costData)
+        }
       } else {
         toast({
           title: "加载失败",
@@ -120,6 +163,50 @@ export default function OrderDetailPage() {
 
   const handleEdit = () => {
     router.push(`/orders/${params?.id}/edit`)
+  }
+
+  const handleDownloadPDFEn = () => {
+    window.open(`/api/orders/${params?.id}/pdf-en`, '_blank')
+  }
+
+  // 处理推进状态
+  const handleAdvanceStatus = async () => {
+    if (!order) return
+    
+    // 先检查文档完整性
+    try {
+      const response = await fetch(`/api/orders/${params?.id}/documents/check`)
+      const data = await response.json()
+      
+      if (!response.ok) {
+        toast({
+          title: "检查文档失败",
+          description: data.error || "无法检查文档完整性",
+          variant: "destructive"
+        })
+        return
+      }
+      
+      // 设置缺失文档并打开对话框
+      setMissingDocuments(data.missing_documents || [])
+      setShowAdvanceDialog(true)
+    } catch (error) {
+      console.error('检查文档失败:', error)
+      toast({
+        title: "检查文档失败",
+        description: "请稍后重试",
+        variant: "destructive"
+      })
+    }
+  }
+
+  // 状态推进成功后刷新页面
+  const handleStatusAdvanceSuccess = () => {
+    toast({
+      title: "状态已更新",
+      description: "订单状态已成功推进到下一阶段"
+    })
+    loadOrder() // 重新获取订单数据
   }
 
   if (loading && !order) {
@@ -160,7 +247,7 @@ export default function OrderDetailPage() {
       <div className="container mx-auto py-6 space-y-6">
         <div className="flex flex-col gap-6">
           {/* Header */}
-          <div className="flex items-center justify-between">
+          <div className="flex items-start justify-between mb-6">
             <div className="flex items-center gap-4">
               <Button variant="ghost" size="icon" onClick={handleBack}>
                 <ArrowLeft className="h-5 w-5" />
@@ -184,19 +271,71 @@ export default function OrderDetailPage() {
                   编辑
                 </Button>
               )}
-              <Button variant="outline" size="sm" disabled>
+              {getNextStatus(status as OrderStatus) && status !== 'completed' && (
+                <Button size="sm" onClick={handleAdvanceStatus}>
+                  <ArrowRight className="mr-2 h-4 w-4" />
+                  推进到下一阶段
+                </Button>
+              )}
+              <Button variant="outline" size="sm" onClick={handleDownloadPDFEn}>
                 <Download className="mr-2 h-4 w-4" />
-                PDF (中文)
-              </Button>
-              <Button variant="outline" size="sm" disabled>
-                <Download className="mr-2 h-4 w-4" />
-                PDF (EN)
+                Download PDF
               </Button>
             </div>
           </div>
 
+          {/* 状态进度条 */}
+          <Card className="mb-6">
+            <CardContent className="p-6">
+              <h2 className="text-lg font-semibold mb-4">订单进度</h2>
+              <StatusProgress currentStatus={status as OrderStatus} />
+            </CardContent>
+          </Card>
+
           <Card>
-            <CardContent className="p-6 md:p-8 space-y-8">
+            <CardContent className="p-0">
+              <Tabs defaultValue="basic" className="w-full">
+                <TabsList className="grid w-full grid-cols-6 h-auto bg-muted/30 border-b-2 border-border p-0 sticky top-0 z-10">
+                  <TabsTrigger 
+                    value="basic" 
+                    className="rounded-none relative data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:text-primary hover:text-primary/80 transition-colors py-3 after:absolute after:bottom-0 after:left-1/2 after:-translate-x-1/2 after:h-1 after:w-16 after:bg-transparent data-[state=active]:after:bg-primary after:rounded-t-full after:transition-all"
+                  >
+                    基本信息
+                  </TabsTrigger>
+                  <TabsTrigger 
+                    value="finance" 
+                    className="rounded-none relative data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:text-primary hover:text-primary/80 transition-colors py-3 after:absolute after:bottom-0 after:left-1/2 after:-translate-x-1/2 after:h-1 after:w-16 after:bg-transparent data-[state=active]:after:bg-primary after:rounded-t-full after:transition-all"
+                  >
+                    财务管理
+                  </TabsTrigger>
+                  <TabsTrigger 
+                    value="procurement" 
+                    className="rounded-none relative data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:text-primary hover:text-primary/80 transition-colors py-3 after:absolute after:bottom-0 after:left-1/2 after:-translate-x-1/2 after:h-1 after:w-16 after:bg-transparent data-[state=active]:after:bg-primary after:rounded-t-full after:transition-all"
+                  >
+                    采购管理
+                  </TabsTrigger>
+                  <TabsTrigger 
+                    value="shipments" 
+                    className="rounded-none relative data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:text-primary hover:text-primary/80 transition-colors py-3 after:absolute after:bottom-0 after:left-1/2 after:-translate-x-1/2 after:h-1 after:w-16 after:bg-transparent data-[state=active]:after:bg-primary after:rounded-t-full after:transition-all"
+                  >
+                    发货管理
+                  </TabsTrigger>
+                  <TabsTrigger 
+                    value="documents" 
+                    className="rounded-none relative data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:text-primary hover:text-primary/80 transition-colors py-3 after:absolute after:bottom-0 after:left-1/2 after:-translate-x-1/2 after:h-1 after:w-16 after:bg-transparent data-[state=active]:after:bg-primary after:rounded-t-full after:transition-all"
+                  >
+                    文档管理
+                  </TabsTrigger>
+                  <TabsTrigger 
+                    value="costs" 
+                    className="rounded-none relative data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:text-primary hover:text-primary/80 transition-colors py-3 after:absolute after:bottom-0 after:left-1/2 after:-translate-x-1/2 after:h-1 after:w-16 after:bg-transparent data-[state=active]:after:bg-primary after:rounded-t-full after:transition-all"
+                  >
+                    成本分析
+                  </TabsTrigger>
+                </TabsList>
+
+                {/* 基本信息 Tab */}
+                <TabsContent value="basic" className="space-y-8 p-6">
               {/* 基本信息 */}
               <section>
                 <h2 className="text-xl font-semibold mb-4">订单信息</h2>
@@ -350,10 +489,126 @@ export default function OrderDetailPage() {
                   <p className="text-muted-foreground whitespace-pre-wrap">{order.notes}</p>
                 </section>
               )}
+                </TabsContent>
+
+                {/* 财务管理 Tab */}
+                <TabsContent value="finance" className="p-6">
+                  <FinanceManagerTab
+                    orderId={order.id}
+                    orderNumber={order.order_number}
+                    orderCurrency={order.currency || 'USD'}
+                    onPaymentUpdate={loadOrder}
+                  />
+                </TabsContent>
+
+                {/* 采购管理 Tab */}
+                <TabsContent value="procurement" className="p-6">
+                  <ProcurementTab
+                    orderId={order.id}
+                    orderNumber={order.order_number}
+                  />
+                </TabsContent>
+
+                {/* 发货管理 Tab */}
+                <TabsContent value="shipments" className="p-6">
+                  <ShipmentManagerTab
+                    orderId={order.id}
+                    orderNumber={order.order_number}
+                  />
+                </TabsContent>
+
+                {/* 文档管理 Tab */}
+                <TabsContent value="documents" className="p-6">
+                  <DocumentManagerTab
+                    orderId={order.id}
+                    orderNumber={order.order_number}
+                    currentStatus={status as OrderStatus}
+                    onDocumentUpload={loadOrder}
+                  />
+                </TabsContent>
+
+                {/* 成本分析 Tab */}
+                <TabsContent value="costs" className="p-6">
+                  {costAllocations.length > 0 && (
+                    <section>
+                      <h2 className="text-xl font-semibold mb-4">成本分析</h2>
+                      <div className="border rounded-lg overflow-hidden">
+                        <Table>
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead>产品</TableHead>
+                              <TableHead className="text-right">数量</TableHead>
+                              <TableHead className="text-right">产品成本</TableHead>
+                              <TableHead className="text-right">国内运输</TableHead>
+                              <TableHead className="text-right">报关</TableHead>
+                              <TableHead className="text-right">港口费用</TableHead>
+                              <TableHead className="text-right">国际运费</TableHead>
+                              <TableHead className="text-right">保险费</TableHead>
+                              <TableHead className="text-right">单位总成本</TableHead>
+                              <TableHead className="text-right">销售单价</TableHead>
+                              <TableHead className="text-right">利润率</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {costAllocations.map((cost) => (
+                              <TableRow key={cost.id}>
+                                <TableCell>
+                                  <div>
+                                    <p className="font-medium">{cost.product_name}</p>
+                                    {cost.sku && (
+                                      <p className="text-sm text-muted-foreground">SKU: {cost.sku}</p>
+                                    )}
+                                  </div>
+                                </TableCell>
+                                <TableCell className="text-right">{cost.quantity}</TableCell>
+                                <TableCell className="text-right">{currencySymbol}{cost.product_cost?.toFixed(2) || '0.00'}</TableCell>
+                                <TableCell className="text-right">{currencySymbol}{cost.domestic_transport_allocated?.toFixed(2) || '0.00'}</TableCell>
+                                <TableCell className="text-right">{currencySymbol}{cost.customs_clearance_allocated?.toFixed(2) || '0.00'}</TableCell>
+                                <TableCell className="text-right">{currencySymbol}{cost.port_charges_allocated?.toFixed(2) || '0.00'}</TableCell>
+                                <TableCell className="text-right">{currencySymbol}{cost.international_freight_allocated?.toFixed(2) || '0.00'}</TableCell>
+                                <TableCell className="text-right">{currencySymbol}{cost.insurance_allocated?.toFixed(2) || '0.00'}</TableCell>
+                                <TableCell className="text-right font-semibold">{currencySymbol}{cost.total_cost_per_unit?.toFixed(2) || '0.00'}</TableCell>
+                                <TableCell className="text-right font-semibold">{currencySymbol}{cost.selling_price_per_unit?.toFixed(2) || '0.00'}</TableCell>
+                                <TableCell className="text-right">
+                                  <span className={cost.profit_margin >= 20 ? 'text-green-600' : cost.profit_margin >= 10 ? 'text-yellow-600' : 'text-red-600'}>
+                                    {cost.profit_margin?.toFixed(1) || '0.0'}%
+                                  </span>
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      </div>
+                      <div className="mt-4 text-sm text-muted-foreground">
+                        <p>💡 成本明细包含：产品成本 + 贸易条款相关费用（运输、报关、港口、保险等）</p>
+                      </div>
+                    </section>
+                  )}
+                  {costAllocations.length === 0 && (
+                    <div className="text-center py-12 text-muted-foreground">
+                      <p>暂无成本分析数据</p>
+                    </div>
+                  )}
+                </TabsContent>
+              </Tabs>
             </CardContent>
           </Card>
         </div>
       </div>
+
+      {/* 推进状态对话框 */}
+      {order && getNextStatus(status as OrderStatus) && (
+        <AdvanceStatusDialog
+          open={showAdvanceDialog}
+          onOpenChange={setShowAdvanceDialog}
+          orderId={order.id}
+          orderNumber={order.order_number}
+          currentStatus={status as OrderStatus}
+          nextStatus={getNextStatus(status as OrderStatus)!}
+          missingDocuments={missingDocuments}
+          onSuccess={handleStatusAdvanceSuccess}
+        />
+      )}
     </MainLayout>
   )
 }

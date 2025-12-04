@@ -107,8 +107,13 @@ const menuItems = [
   },
   {
     title: "Sales Orders",
-    href: "#", // Assuming sales orders page doesn't exist yet
+    href: "/orders",
     icon: ShoppingCart,
+  },
+  {
+    title: "Invoices",
+    href: "/invoices",
+    icon: FileText,
   },
   {
     title: "Purchase Orders",

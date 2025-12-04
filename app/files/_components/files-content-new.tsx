@@ -67,17 +67,29 @@ export function FilesContent() {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const { toast } = useToast()
 
-  // 读取 URL 参数检测选择模式
+  // 读取 URL 参数检测选择模式和初始路径
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     const mode = params.get('mode')
     const returnPath = params.get('return_url')
+    const initialPath = params.get('path')
     
     if (mode === 'select') {
       setSelectionMode(true)
       if (returnPath) {
         setReturnUrl(returnPath)
       }
+    }
+    
+    // 如果有初始路径，设置选中路径并加载文件
+    if (initialPath) {
+      const decodedPath = decodeURIComponent(initialPath)
+      console.log('🔗 从 URL 加载路径:', decodedPath)
+      setSelectedPath(decodedPath)
+      // 延迟加载文件，等待树形导航加载完成
+      setTimeout(() => {
+        loadFiles(decodedPath, 'folder')
+      }, 500)
     }
   }, [])
 
@@ -143,25 +155,25 @@ export function FilesContent() {
 
   // 加载文件
   const loadFiles = useCallback(async (pathPrefix?: string, nodeType?: string) => {
-    // 清理路径组件（与上传时保持一致，匹配 cleanPathComponent）
-    const cleanPath = (path: string): string => {
+    // 清理路径：确保与存储路径格式一致（空格→下划线，移除特殊字符）
+    const cleanPathForQuery = (path: string): string => {
       return path.split('/').map(part => {
         return part
-          .replace(/[/\\?*:|"<>]/g, '-')     // 替换文件系统不允许的字符
           .replace(/\s+/g, '_')               // 空格替换为下划线
-          .replace(/[\u4e00-\u9fa5]/g, '')    // 移除中文字符
+          .replace(/[/\\?*:|"<>]/g, '-')     // 替换文件系统不允许的字符
           .replace(/[^\w.-]/g, '_')           // 其他非字母数字的字符替换为下划线
           .replace(/_+/g, '_')                // 多个连续下划线合并为一个
           .replace(/^[._-]+|[._-]+$/g, '')    // 移除开头和结尾的特殊字符
           .trim()
       }).join('/')
     }
+    
     setLoading(true)
     const supabase = createClient()
 
     try {
-      // 清理路径前缀，确保与存储路径格式一致
-      const cleanedPathPrefix = pathPrefix ? cleanPath(pathPrefix) : undefined
+      // 清理路径前缀以匹配存储格式
+      const cleanedPathPrefix = pathPrefix ? cleanPathForQuery(pathPrefix) : undefined
       
       console.log('🔍 loadFiles 调用:', {
         原始路径: pathPrefix,
@@ -306,8 +318,17 @@ export function FilesContent() {
     setSelectedPath(path)
     if (path) {
       // 根据路径推断节点类型
-      const pathParts = path.split('/')
-      const nodeType = pathParts.length === 1 ? 'customer' : undefined
+      const pathParts = path.split('/').filter(Boolean)
+      let nodeType: string | undefined
+      
+      if (pathParts.length === 1) {
+        nodeType = 'customer'
+      } else if (pathParts.length === 2) {
+        nodeType = 'project'
+      } else {
+        nodeType = 'folder'
+      }
+      
       loadFiles(path, nodeType)
     } else {
       loadFiles()
@@ -435,8 +456,15 @@ export function FilesContent() {
             refId = selectedNode.projectId || ''
             scope = 'project'
             
-            // 根据文件夹名称设置 category
-            if (folderName === 'products') {
+            // 从节点路径中提取项目后的相对路径
+            // 例如：EEG/Industrial Machinery Import Deal/rfqs/RFQ-2025-00001
+            // 提取：rfqs/RFQ-2025-00001
+            const pathParts = nodePath.split('/')
+            if (pathParts.length >= 3) {
+              // 去掉客户和项目部分，保留后面的相对路径
+              const relativeParts = pathParts.slice(2)
+              category = relativeParts.join('/')
+            } else if (folderName === 'products') {
               category = 'products'
             } else if (folderName === 'rfqs') {
               category = 'rfqs'
@@ -445,7 +473,7 @@ export function FilesContent() {
             } else if (folderName === 'quotations') {
               category = 'quotations'
             } else {
-              category = folderName
+              category = 'general'
             }
             
             console.log(`📁 文件夹节点上传: folder=${folderName}, scope=${scope}, category=${category}, refId=${refId}, path=${nodePath}`)

@@ -1,9 +1,9 @@
--- AluStartsCRM 供应商数据种子文件
+-- AluStars 供应商数据种子文件
 -- 简化版：2个供应商，每个供应商1个联系人
 
 -- ==================== 供应商数据 ====================
 INSERT INTO public.suppliers (
-    id, supplier_number, name, name_cn, type, country, city, address,
+    id, supplier_number, name, name_cn, short_name, type, country, city, address,
     website, tax_id, rating, payment_term, currency, email, phone,
     tags, notes, is_active, business_registration_no, industry,
     billing_address, shipping_address
@@ -12,7 +12,8 @@ INSERT INTO public.suppliers (
     'sup-001',
     'SUP001',
     'Shenzhen Electronics Co Ltd',
-    'Shenzhen Electronics Co Ltd',
+    '深圳电子有限公司',
+    '深圳电子',
     'Manufacturer',
     'China',
     'Shenzhen',
@@ -36,7 +37,8 @@ INSERT INTO public.suppliers (
     'sup-002',
     'SUP002',
     'Guangzhou Textile Trading Co Ltd',
-    'Guangzhou Textile Trading Co Ltd',
+    '广州纺织贸易有限公司',
+    '广州纺织',
     'Trading Company',
     'China',
     'Guangzhou',
@@ -66,30 +68,30 @@ INSERT INTO public.supplier_contacts (
 (
     'sc-001',
     'sup-001',
-    'Zhang Wei',
-    'Sales Manager',
-    'Sales Department',
-    'zhang.wei@szelectronics.com',
+    '张伟',
+    '销售经理',
+    '销售部',
+    '15023322360@163.com',
     '+86-755-12345678',
-    '+86-13800138001',
+    '+86-15023322360',
     'zhangwei_sz',
-    '+86-13800138001',
+    '+86-15023322360',
     true,
-    'Primary contact for electronics products'
+    '深圳电子主要联系人'
 ),
 (
     'sc-002',
     'sup-002',
-    'Li Ming',
-    'Export Manager',
-    'International Trade',
-    'li.ming@gztextile.com',
+    '李明',
+    '出口经理',
+    '国际贸易部',
+    '15023322360@163.com',
     '+86-20-87654321',
-    '+86-13900139002',
+    '+86-15023322360',
     'liming_gz',
-    '+86-13900139002',
+    '+86-15023322360',
     true,
-    'Primary contact for textile exports'
+    '广州纺织主要联系人'
 )
 ON CONFLICT (id) DO NOTHING;
 

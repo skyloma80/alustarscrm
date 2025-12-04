@@ -1,9 +1,9 @@
--- AluStartsCRM 客户数据种子文件
+-- AluStars 客户数据种子文件
 -- 简化版：2个客户，每个客户1个联系人
 
 -- ==================== 客户数据 ====================
 INSERT INTO public.customers (
-    id, customer_number, name, name_cn, type, industry, country, city, address,
+    id, customer_number, name, name_cn, short_name, type, industry, country, city, address,
     website, tax_id, rating, credit_limit, payment_term, currency, email, phone,
     tags, source, notes, owner_id, created_by
 ) VALUES
@@ -11,7 +11,8 @@ INSERT INTO public.customers (
     'cus-001',
     'CUS001',
     'American Import Solutions LLC',
-    'American Import Solutions LLC',
+    '美国进口解决方案公司',
+    '美国进口',
     'Customer',
     'Import & Distribution',
     'United States',
@@ -35,7 +36,8 @@ INSERT INTO public.customers (
     'cus-002',
     'CUS002',
     'European Electronics GmbH',
-    'European Electronics GmbH',
+    '欧洲电子公司',
+    '欧洲电子',
     'Prospect',
     'Electronics Retail',
     'Germany',
@@ -65,29 +67,29 @@ INSERT INTO public.customer_contacts (
 (
     'cc-001',
     'cus-001',
-    'John Smith',
-    'Purchasing Manager',
-    'Procurement',
-    'john.smith@americanimport.com',
+    '约翰·史密斯',
+    '采购经理',
+    '采购部',
+    '15023322360@163.com',
     '+1-213-555-0123',
     '+1-213-555-0124',
     null,
     '+1-213-555-0124',
     true,
-    'Primary purchasing contact, prefers email communication'
+    '主要采购联系人，偏好邮件沟通'
 ),
 (
     'cc-002',
     'cus-002',
-    'Hans Mueller',
-    'Business Development Manager',
-    'Sales',
-    'hans.mueller@euroelectronics.de',
+    '汉斯·穆勒',
+    '业务拓展经理',
+    '销售部',
+    '15023322360@163.com',
     '+49-40-123456',
     '+49-40-123457',
     null,
     '+49-40-123457',
     true,
-    'New business contact, exploring partnership opportunities'
+    '新业务联系人，探索合作机会'
 )
 ON CONFLICT (id) DO NOTHING;

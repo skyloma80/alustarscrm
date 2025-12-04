@@ -18,7 +18,7 @@ INSERT INTO logistics_providers (
 ) VALUES
 (
     '上海顺达物流有限公司', 'SD-LOGISTICS-001', '顺达物流',
-    '张经理', '业务经理', 'zhang@shundaexpress.com', '021-12345678', '13812345678', 'zhang_logistics',
+    '张经理', '业务经理', '15023322360@163.com', '021-12345678', '13812345678', 'zhang_logistics',
     '上海市浦东新区外高桥保税区',
     ARRAY['DOMESTIC_TRUCK', 'WAREHOUSE', 'LOADING', 'PORT_SERVICE'],
     ARRAY['Shanghai-Ningbo', 'Shanghai-Suzhou', 'Shanghai-Hangzhou'],
@@ -30,7 +30,7 @@ INSERT INTO logistics_providers (
 ),
 (
     '宁波港口物流集团', 'NB-PORT-LOGISTICS', '宁波港物流',
-    '李主管', '物流主管', 'li@nbport-logistics.com', '0574-87654321', '13698765432', 'li_nbport',
+    '李主管', '物流主管', '15023322360@163.com', '0574-87654321', '13698765432', 'li_nbport',
     '浙江省宁波市北仑区港口大道',
     ARRAY['PORT_SERVICE', 'DOMESTIC_TRUCK', 'WAREHOUSE'],
     ARRAY['Ningbo-Shanghai', 'Ningbo-Hangzhou'],
@@ -42,7 +42,7 @@ INSERT INTO logistics_providers (
 ),
 (
     '广州快捷运输公司', 'GZ-EXPRESS-TRANS', '广州快捷',
-    '王队长', '车队长', 'wang@gzexpress.com', '020-88888888', '13800138000', 'wang_express',
+    '王队长', '车队长', '15023322360@163.com', '020-88888888', '13800138000', 'wang_express',
     '广东省广州市黄埔区开发区',
     ARRAY['DOMESTIC_TRUCK', 'LOADING'],
     ARRAY['Guangzhou-Shenzhen', 'Guangzhou-Foshan', 'Guangzhou-Dongguan'],
@@ -69,7 +69,7 @@ INSERT INTO inspection_agencies (
 ) VALUES
 (
     'SGS通标标准技术服务有限公司', 'SGS-CHINA', 'SGS',
-    '陈工', '高级检验师', 'chen@sgs.com', '021-33333333', '13911111111', 'sgs_chen',
+    '陈工', '高级检验师', '15023322360@163.com', '021-33333333', '13911111111', 'sgs_chen',
     '上海市徐汇区漕溪北路', 'https://www.sgs.com.cn',
     ARRAY['ISO17020', 'ISO17025', 'CNAS', 'UKAS', 'ILAC'],
     '91310000607400000X', '2028-12-31',
@@ -85,7 +85,7 @@ INSERT INTO inspection_agencies (
 ),
 (
     '天祥质量技术服务有限公司', 'ITS-CHINA', 'ITS',
-    '刘工', '检验经理', 'liu@intertek.com', '0755-26666666', '13822222222', 'its_liu',
+    '刘工', '检验经理', '15023322360@163.com', '0755-26666666', '13822222222', 'its_liu',
     '深圳市南山区科技园', 'https://www.intertek.com.cn',
     ARRAY['ISO17020', 'CNAS', 'UKAS'],
     '914403001234567890', '2027-06-30',
@@ -101,7 +101,7 @@ INSERT INTO inspection_agencies (
 ),
 (
     '中国检验认证集团', 'CCIC-GROUP', 'CCIC',
-    '周主任', '检验主任', 'zhou@ccic.com', '010-88888888', '13900000000', 'ccic_zhou',
+    '周主任', '检验主任', '15023322360@163.com', '010-88888888', '13900000000', 'ccic_zhou',
     '北京市朝阳区西坝河东里', 'https://www.ccic.com',
     ARRAY['ISO17020', 'CNAS'],
     '911100007100000000', '2029-12-31',
@@ -131,7 +131,7 @@ INSERT INTO insurance_companies (
 ) VALUES
 (
     '中国人民财产保险股份有限公司', 'PICC-CARGO', '人保财险',
-    '赵经理', '货运险部经理', 'zhao@picc.com.cn', '021-95518', '13700000001', 'picc_zhao',
+    '赵经理', '货运险部经理', '15023322360@163.com', '021-95518', '13700000001', 'picc_zhao',
     '上海市黄浦区中山东一路', 'https://www.epicc.com.cn',
     '000000000001', 30618000000.00, 278.50,
     ARRAY['CARGO_INSURANCE', 'CREDIT_INSURANCE', 'LIABILITY_INSURANCE'],
@@ -144,7 +144,7 @@ INSERT INTO insurance_companies (
 ),
 (
     '中国太平洋财产保险股份有限公司', 'CPIC-CARGO', '太平洋保险',
-    '孙经理', '国际部经理', 'sun@cpic.com.cn', '021-95500', '13800000002', 'cpic_sun',
+    '孙经理', '国际部经理', '15023322360@163.com', '021-95500', '13800000002', 'cpic_sun',
     '上海市浦东新区银城中路', 'https://www.cpic.com.cn',
     '000000000002', 21253000000.00, 265.30,
     ARRAY['CARGO_INSURANCE', 'LIABILITY_INSURANCE'],
@@ -185,7 +185,7 @@ INSERT INTO customs_brokers (
 ) VALUES
 (
     '上海外港报关有限公司', 'SH-WG-CUSTOMS', '外港报关',
-    '胡经理', '报关经理', 'hu@waigangcustoms.com', '021-58888888', '13611111111', 'customs_hu',
+    '胡经理', '报关经理', '15023322360@163.com', '021-58888888', '13611111111', 'customs_hu',
     '上海市浦东新区外高桥保税区', 'https://www.waigangcustoms.com',
     '3122960000', '沪关证字第0001号', '2026-12-31', 'ADVANCED',
     ARRAY['Shanghai', 'Ningbo', 'Suzhou'],
@@ -200,7 +200,7 @@ INSERT INTO customs_brokers (
 ),
 (
     '深圳市华运报关行', 'SZ-HY-CUSTOMS', '华运报关',
-    '林经理', '业务经理', 'lin@huayun-customs.com', '0755-82888888', '13522222222', 'customs_lin',
+    '林经理', '业务经理', '15023322360@163.com', '0755-82888888', '13522222222', 'customs_lin',
     '深圳市罗湖区人民南路', NULL,
     '4403960000', '深关证字第0088号', '2027-06-30', 'GENERAL',
     ARRAY['Shenzhen', 'Guangzhou', 'Hongkong'],
@@ -215,7 +215,7 @@ INSERT INTO customs_brokers (
 ),
 (
     '宁波港报关有限公司', 'NB-PORT-CUSTOMS', '宁波港报关',
-    '徐主任', '报关主任', 'xu@nbport-customs.com', '0574-86666666', '13633333333', 'customs_xu',
+    '徐主任', '报关主任', '15023322360@163.com', '0574-86666666', '13633333333', 'customs_xu',
     '浙江省宁波市北仑区港口大道', NULL,
     '3302960000', '甬关证字第0023号', '2026-03-31', 'GENERAL',
     ARRAY['Ningbo', 'Shanghai'],
@@ -247,7 +247,7 @@ INSERT INTO freight_forwarders (
 ) VALUES
 (
     '中国外运股份有限公司', 'SINOTRANS', '中国外运',
-    '钱总', '业务总监', 'qian@sinotrans.com', '021-65666666', '13744444444', 'sinotrans_qian',
+    '钱总', '业务总监', '15023322360@163.com', '021-65666666', '13744444444', 'sinotrans_qian',
     '上海市虹口区东大名路', 'https://www.sinotrans.com',
     '货代字第001号', 'MOC-NV00001', NULL, 'FMC-000001',
     ARRAY['SEA_FCL', 'SEA_LCL', 'AIR', 'EXPRESS', 'RAIL', 'MULTIMODAL'],
@@ -265,7 +265,7 @@ INSERT INTO freight_forwarders (
 ),
 (
     '上海锦程国际物流集团股份有限公司', 'JCTRANS', '锦程物流',
-    '吴经理', '海运部经理', 'wu@jctrans.com', '021-61666666', '13855555555', 'jctrans_wu',
+    '吴经理', '海运部经理', '15023322360@163.com', '021-61666666', '13855555555', 'jctrans_wu',
     '上海市浦东新区世纪大道', 'https://www.jctrans.com',
     '货代字第128号', 'MOC-NV00128', NULL, 'FMC-000128',
     ARRAY['SEA_FCL', 'SEA_LCL', 'AIR'],
@@ -283,7 +283,7 @@ INSERT INTO freight_forwarders (
 ),
 (
     '深圳市嘉利国际货运代理有限公司', 'SZ-JIALI', '嘉利货代',
-    '郑经理', '操作经理', 'zheng@jiali-freight.com', '0755-83888888', '13966666666', 'jiali_zheng',
+    '郑经理', '操作经理', '15023322360@163.com', '0755-83888888', '13966666666', 'jiali_zheng',
     '深圳市福田区福华路', NULL,
     '货代字第568号', 'MOC-NV00568', 'JL8888', NULL,
     ARRAY['SEA_FCL', 'AIR', 'EXPRESS'],
@@ -316,21 +316,8 @@ INSERT INTO service_inquiry_records (
     (SELECT id FROM logistics_providers WHERE company_code = 'SD-LOGISTICS-001'),
     '上海顺达物流有限公司', '张经理',
     'DOMESTIC_TRANSPORT',
-    '{
-        "pickup_address": "上海市松江区XXX工厂",
-        "delivery_address": "上海港外高桥港区",
-        "cargo_info": {
-            "total_weight": 15000,
-            "total_volume": 28.5,
-            "package_count": 50,
-            "cargo_type": "GENERAL",
-            "special_requirements": ["需要尾板车", "工作日装货"]
-        },
-        "required_services": ["PICKUP", "DELIVERY", "LOADING"],
-        "preferred_date": "2024-12-01",
-        "urgency": "NORMAL"
-    }'::jsonb,
-    'EMAIL', 'zhang@shundaexpress.com', 'QUOTED',
+    '{"pickup_address":"上海市松江区XXX工厂","delivery_address":"上海港外高桥港区","cargo_info":{"total_weight":15000,"total_volume":28.5,"package_count":50,"cargo_type":"GENERAL","special_requirements":["需要尾板车","工作日装货"]},"required_services":["PICKUP","DELIVERY","LOADING"],"preferred_date":"2024-12-01","urgency":"NORMAL"}'::jsonb,
+    'EMAIL', '15023322360@163.com', 'QUOTED',
     3500.00, 'CNY', 3500.00, 7, '月结30天', 1
 );
 
@@ -346,23 +333,8 @@ INSERT INTO service_inquiry_records (
     (SELECT id FROM inspection_agencies WHERE agency_code = 'SGS-CHINA'),
     'SGS通标标准技术服务有限公司', '陈工',
     'PRE_SHIPMENT',
-    '{
-        "product_category": "ELECTRONICS",
-        "inspection_standards": ["IEC", "CE", "RoHS"],
-        "sample_quantity": 100,
-        "inspection_location": "广州市白云区XXX工厂",
-        "inspection_items": [
-            "外观检验",
-            "功能测试",
-            "包装检验",
-            "装箱检验",
-            "标识检查"
-        ],
-        "report_requirements": "中英文报告，带照片",
-        "inspection_date": "2024-12-05",
-        "product_details": "LED灯具，100箱，每箱50个"
-    }'::jsonb,
-    'EMAIL', 'chen@sgs.com', 'QUOTED',
+    '{"product_category":"ELECTRONICS","inspection_standards":["IEC","CE","RoHS"],"sample_quantity":100,"inspection_location":"广州市白云区XXX工厂","inspection_items":["外观检验","功能测试","包装检验","装箱检验","标识检查"],"report_requirements":"中英文报告，带照片","inspection_date":"2024-12-05","product_details":"LED灯具，100箱，每箱50个"}'::jsonb,
+    'EMAIL', '15023322360@163.com', 'QUOTED',
     4500.00, 'CNY', 4500.00, 30, '月结30天', 3
 );
 
@@ -378,20 +350,8 @@ INSERT INTO service_inquiry_records (
     (SELECT id FROM insurance_companies WHERE company_code = 'PICC-CARGO'),
     '中国人民财产保险股份有限公司', '赵经理',
     'CARGO_INSURANCE',
-    '{
-        "cargo_value": 50000,
-        "cargo_value_currency": "USD",
-        "cargo_description": "电子产品 - LED灯具",
-        "route": "Shanghai - Los Angeles",
-        "transport_mode": "SEA",
-        "incoterm": "CIF",
-        "required_coverage": ["ALL_RISKS", "WAR_RISK"],
-        "container_type": "40HQ",
-        "estimated_shipping_date": "2024-12-10",
-        "vessel_name": "COSCO SHIPPING",
-        "policy_requirements": "按发票金额110%投保"
-    }'::jsonb,
-    'EMAIL', 'zhao@picc.com.cn', 'QUOTED',
+    '{"cargo_value":50000,"cargo_value_currency":"USD","cargo_description":"电子产品 - LED灯具","route":"Shanghai - Los Angeles","transport_mode":"SEA","incoterm":"CIF","required_coverage":["ALL_RISKS","WAR_RISK"],"container_type":"40HQ","estimated_shipping_date":"2024-12-10","vessel_name":"COSCO SHIPPING","policy_requirements":"按发票金额110%投保"}'::jsonb,
+    'EMAIL', '15023322360@163.com', 'QUOTED',
     60.00, 'USD', 432.00, 7.2000, 30, '随单支付'
 );
 

@@ -93,24 +93,45 @@ export class EmailService {
       throw new Error('User not authenticated');
     }
 
-    const { data: settings } = await supabase
+    console.log('[EmailService] 正在加载用户 SMTP 配置:', user.id);
+
+    const { data: settings, error } = await supabase
       .from('user_settings')
       .select('smtp_host, smtp_port, smtp_user, smtp_pass, smtp_from, smtp_secure')
       .eq('user_id', user.id)
-      .single();
+      .maybeSingle();
 
-    if (!settings) {
-      throw new Error('SMTP settings not configured');
+    if (error) {
+      console.error('[EmailService] 查询 SMTP 配置失败:', error);
+      throw new Error(`Failed to load SMTP settings: ${error.message}`);
+    }
+
+    if (!settings || !settings.smtp_host || !settings.smtp_user || !settings.smtp_pass) {
+      console.error('[EmailService] SMTP 配置不完整:', {
+        hasSettings: !!settings,
+        hasHost: !!settings?.smtp_host,
+        hasUser: !!settings?.smtp_user,
+        hasPass: !!settings?.smtp_pass,
+      });
+      throw new Error('SMTP settings not configured. Please configure email settings in Settings page.');
     }
 
     this.settings = {
-      host: settings.smtp_host || '',
+      host: settings.smtp_host,
       port: settings.smtp_port || 587,
-      user: settings.smtp_user || '',
-      pass: settings.smtp_pass || '',
-      from: settings.smtp_from || '',
-      secure: settings.smtp_secure || false,
+      user: settings.smtp_user,
+      pass: settings.smtp_pass,
+      from: settings.smtp_from || settings.smtp_user,
+      secure: settings.smtp_secure !== false, // 默认 true
     };
+
+    console.log('[EmailService] SMTP 配置加载成功:', {
+      host: this.settings.host,
+      port: this.settings.port,
+      user: this.settings.user,
+      from: this.settings.from,
+      secure: this.settings.secure,
+    });
   }
 
   public async sendEmail(options: EmailOptions): Promise<{ success: boolean; error?: string }> {

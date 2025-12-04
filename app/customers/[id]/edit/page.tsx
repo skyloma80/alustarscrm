@@ -545,7 +545,7 @@ export default function EditCustomerPage() {
             </Button>
             <Button type="submit" disabled={saving}>
               <Save className="mr-2 h-4 w-4" />
-              {saving ? "Saving..." : "Save Changes"}
+              {saving ? "Saving..." : "Save"}
             </Button>
           </div>
         </form>

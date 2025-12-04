@@ -11,7 +11,7 @@ import { createClient } from '@/lib/supabase/client'
  */
 
 export type FileScope = 'customer' | 'project' | 'product' | 'rfq' | 'order' | 'quotation' | 'general'
-export type DocumentCategory = 'specification' | 'quotation' | 'pi' | 'po' | 'contract' | 'drawing' | 'photo' | 'general'
+export type DocumentCategory = 'specification' | 'quotation' | 'pi' | 'po' | 'contract' | 'drawing' | 'photo' | 'payment_receipt' | 'general'
 
 interface PathConfig {
   customerName: string
@@ -89,6 +89,7 @@ export function generateFilePath(config: PathConfig): string {
       if (category === 'pi') parts.push('PI')
       else if (category === 'po') parts.push('PO')
       else if (category === 'contract') parts.push('contracts')
+      else if (category === 'payment_receipt') parts.push('payment_receipts')
       break
       
     case 'quotation':
@@ -96,11 +97,16 @@ export function generateFilePath(config: PathConfig): string {
       break
       
     case 'project':
-      // 项目级文件直接放在项目目录下
-      console.log(`🔧 project scope 处理: category="${category}", 是否添加子目录: ${category && category !== 'general'}`)
+      // 项目级文件：根据 category 添加子目录（支持多级路径）
+      console.log(`🔧 project scope 处理: category="${category}"`)
       if (category && category !== 'general') {
-        console.log(`✅ 添加子目录: ${category}`)
-        parts.push(category)
+        // 处理多级 category（如 "rfqs/RFQ-2025-00001"）
+        const categoryParts = category.split('/').filter(Boolean)
+        categoryParts.forEach(part => {
+          const cleanedPart = cleanPathComponent(part)
+          console.log(`✅ 添加子目录: ${part} → ${cleanedPart}`)
+          parts.push(cleanedPart)
+        })
       } else {
         console.log(`⚠️ 不添加子目录 (category="${category}")`)
       }
@@ -230,20 +236,38 @@ export async function generateFilePathFromDB(params: {
       }
       
       case 'order': {
-        const { data: order } = await supabase
-          .from('purchase_orders')
-          .select('po_number, project_id, projects(name, customers(name, short_name))')
+        // 先尝试查询销售订单 (orders)
+        const { data: salesOrder } = await supabase
+          .from('orders')
+          .select('order_number, project_id, projects(name, customers(name, short_name))')
           .eq('id', refId)
           .single()
         
-        if (order) {
-          refName = order.po_number
-          const project = (order as any).projects
+        if (salesOrder) {
+          refName = salesOrder.order_number
+          const project = (salesOrder as any).projects
           if (project) {
             projectName = project.name
             const customer = project.customers
             // 优先使用 short_name，如果没有则使用完整 name
             customerName = customer?.short_name || customer?.name || customerName
+          }
+        } else {
+          // 如果不是销售订单，尝试查询采购订单 (purchase_orders)
+          const { data: purchaseOrder } = await supabase
+            .from('purchase_orders')
+            .select('po_number, project_id, projects(name, customers(name, short_name))')
+            .eq('id', refId)
+            .single()
+          
+          if (purchaseOrder) {
+            refName = purchaseOrder.po_number
+            const project = (purchaseOrder as any).projects
+            if (project) {
+              projectName = project.name
+              const customer = project.customers
+              customerName = customer?.short_name || customer?.name || customerName
+            }
           }
         }
         break

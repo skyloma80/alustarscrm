@@ -147,7 +147,7 @@ export function SupplierSelectDialog({
               <Button variant="outline">Cancel</Button>
             </DialogClose>
             <Button onClick={handleSave}>
-              Save Changes
+              Save
             </Button>
           </div>
         </div>

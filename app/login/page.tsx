@@ -70,7 +70,7 @@ function LoginForm() {
           <div className="flex items-center justify-center mb-4">
             <Building2 className="h-12 w-12 text-primary" />
           </div>
-          <CardTitle className="text-2xl font-bold">AluStartsCRM</CardTitle>
+          <CardTitle className="text-2xl font-bold">AluStars</CardTitle>
           <CardDescription>Welcome back</CardDescription>
         </CardHeader>
         <CardContent>

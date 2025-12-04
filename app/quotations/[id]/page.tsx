@@ -85,6 +85,9 @@ export default function QuotationDetailPage() {
   const [diskPDFs, setDiskPDFs] = useState<Array<{id: string, name: string, path: string, created_at: string, size: number}>>([])
   const [loadingDiskPDFs, setLoadingDiskPDFs] = useState(false)
   const [isConvertingToOrder, setIsConvertingToOrder] = useState(false)
+  const [showGeneratePIDialog, setShowGeneratePIDialog] = useState(false)
+  const [isGeneratingPI, setIsGeneratingPI] = useState(false)
+  const [relatedOrder, setRelatedOrder] = useState<any>(null)
 
   // 获取货币符号
   const getCurrencySymbol = (curr: string) => {
@@ -106,8 +109,26 @@ export default function QuotationDetailPage() {
   useEffect(() => {
     if (params?.id) {
       loadQuotation()
+      checkRelatedOrder()
     }
   }, [params?.id])
+
+  // 检查是否有关联的订单
+  const checkRelatedOrder = async () => {
+    if (!params?.id) return
+    
+    try {
+      const { data: orders } = await supabase
+        .from('orders')
+        .select('id, order_number, status')
+        .eq('quotation_id', params.id as string)
+        .maybeSingle()
+      
+      setRelatedOrder(orders)
+    } catch (error) {
+      console.error('检查关联订单失败:', error)
+    }
+  }
 
   // 加载港口列表
   useEffect(() => {
@@ -377,46 +398,8 @@ export default function QuotationDetailPage() {
     }
   }
 
-  // Handle download PDF (Chinese)
+  // Handle download PDF
   const handleDownloadPDF = async () => {
-    if (!quotation) return
-
-    setLoading(true)
-    try {
-      const response = await fetch(`/api/quotations/${quotation.id}/download?lang=zh`)
-      
-      if (!response.ok) {
-        throw new Error("生成PDF失败")
-      }
-
-      const blob = await response.blob()
-      const url = window.URL.createObjectURL(blob)
-      const a = document.createElement("a")
-      a.href = url
-      a.download = `Quotation-${quotationNumber}-CN.pdf`
-      document.body.appendChild(a)
-      a.click()
-      window.URL.revokeObjectURL(url)
-      document.body.removeChild(a)
-
-      toast({
-        title: "下载成功",
-        description: "PDF文件已开始下载",
-      })
-    } catch (error: any) {
-      console.error("Error downloading PDF:", error)
-      toast({
-        title: "下载失败",
-        description: error?.message || "无法下载PDF文件",
-        variant: "destructive",
-      })
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  // Handle download PDF (English)
-  const handleDownloadPDFEnglish = async () => {
     if (!quotation) return
 
     setLoading(true)
@@ -453,6 +436,74 @@ export default function QuotationDetailPage() {
     }
   }
 
+  // Handle generate PI
+  const handleGeneratePI = async () => {
+    if (!quotation) return
+    
+    // 检查是否已有关联订单
+    if (!relatedOrder) {
+      toast({
+        title: "无法生成PI",
+        description: "请先将报价单转换为销售订单",
+        variant: "destructive"
+      })
+      return
+    }
+    
+    setShowGeneratePIDialog(true)
+  }
+
+  const confirmGeneratePI = async () => {
+    if (!quotation || !relatedOrder) return
+    
+    setIsGeneratingPI(true)
+    try {
+      const response = await fetch(`/api/quotations/${quotation.id}/generate-pi`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          orderId: relatedOrder.id
+        })
+      })
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        if (data.existing_invoice) {
+          const confirmView = window.confirm(
+            `${data.error}\n发票号: ${data.existing_invoice.invoice_number}\n\n点击"确定"查看该发票`
+          )
+          
+          if (confirmView) {
+            router.push(`/invoices/${data.existing_invoice.id}`)
+          }
+          return
+        }
+        
+        throw new Error(data.error || "生成PI失败")
+      }
+
+      toast({
+        title: "生成成功",
+        description: data.message,
+      })
+      
+      setShowGeneratePIDialog(false)
+      
+      // 跳转到PI详情页
+      router.push(`/invoices/${data.invoice.id}`)
+    } catch (error: any) {
+      console.error("生成PI失败:", error)
+      toast({
+        title: "生成失败",
+        description: error?.message || "无法生成形式发票",
+        variant: "destructive",
+      })
+    } finally {
+      setIsGeneratingPI(false)
+    }
+  }
+
   // Handle convert to sales order
   const handleConvertToOrder = async () => {
     if (!quotation) return
@@ -466,6 +517,19 @@ export default function QuotationDetailPage() {
       const data = await response.json()
 
       if (!response.ok) {
+        // 如果报价单已转换，提供跳转选项
+        if (data.error === "Quotation already converted to order" && data.existing_order) {
+          const confirmJump = window.confirm(
+            `${data.message}\n\n点击"确定"查看该订单，点击"取消"留在当前页面`
+          )
+          
+          if (confirmJump) {
+            router.push(`/orders/${data.existing_order.id}`)
+          }
+          setRelatedOrder(data.existing_order)
+          return
+        }
+        
         throw new Error(data.error || "Failed to convert to order")
       }
 
@@ -473,6 +537,8 @@ export default function QuotationDetailPage() {
         title: "转换成功",
         description: `已创建销售订单 ${data.order.order_number}`,
       })
+      
+      setRelatedOrder(data.order)
 
       // 跳转到订单详情页
       router.push(`/orders/${data.order.id}`)
@@ -565,17 +631,17 @@ export default function QuotationDetailPage() {
                   <FileText className="mr-2 h-4 w-4" />
                   {isConvertingToOrder ? "转换中..." : "转销售订单"}
                 </Button>
-                <Button 
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    router.push(`/purchase-orders/new?from=quotation&quotation_id=${params?.id}`)
-                  }}
-                  disabled={loading}
-                >
-                  <FileText className="mr-2 h-4 w-4" />
-                  转采购订单
-                </Button>
+                {relatedOrder && (
+                  <Button 
+                    variant="outline" 
+                    size="sm"
+                    onClick={handleGeneratePI}
+                    disabled={loading || isGeneratingPI}
+                  >
+                    <FileText className="mr-2 h-4 w-4" />
+                    生成形式发票(PI)
+                  </Button>
+                )}
                 <Button 
                   variant="outline" 
                   size="sm"
@@ -583,16 +649,7 @@ export default function QuotationDetailPage() {
                   disabled={loading}
                 >
                   <Download className="mr-2 h-4 w-4" />
-                  PDF (中文)
-                </Button>
-                <Button 
-                  variant="outline" 
-                  size="sm"
-                  onClick={handleDownloadPDFEnglish}
-                  disabled={loading}
-                >
-                  <Download className="mr-2 h-4 w-4" />
-                  PDF (EN)
+                  下载 PDF
                 </Button>
               </div>
             </div>
@@ -800,6 +857,51 @@ export default function QuotationDetailPage() {
           </Card>
         </div>
       </MainLayout>
+
+      {/* Generate PI Confirmation Dialog */}
+      <Dialog open={showGeneratePIDialog} onOpenChange={setShowGeneratePIDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>生成形式发票(PI)</DialogTitle>
+            <DialogDescription>
+              确认要从此报价单生成形式发票吗？
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-4">
+            <div className="space-y-2">
+              <p className="text-sm text-muted-foreground">
+                <strong>报价单号:</strong> {quotationNumber}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                <strong>客户:</strong> {customerName}
+              </p>
+              {relatedOrder && (
+                <p className="text-sm text-muted-foreground">
+                  <strong>关联订单:</strong> {relatedOrder.order_number}
+                </p>
+              )}
+              <p className="text-sm text-muted-foreground">
+                <strong>金额:</strong> {getCurrencySymbol(currency)}{grandTotal.toFixed(2)}
+              </p>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setShowGeneratePIDialog(false)}
+              disabled={isGeneratingPI}
+            >
+              取消
+            </Button>
+            <Button
+              onClick={confirmGeneratePI}
+              disabled={isGeneratingPI}
+            >
+              {isGeneratingPI ? "生成中..." : "确认生成"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Send Confirmation Dialog */}
       <Dialog open={sendDialogOpen} onOpenChange={setSendDialogOpen}>

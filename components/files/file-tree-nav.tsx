@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { ChevronRight, ChevronDown, Folder, FolderOpen, Building2, Briefcase } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -28,9 +28,57 @@ export function FileTreeNav({ onSelectPath, selectedPath }: FileTreeNavProps) {
   const [loading, setLoading] = useState(true)
   const [expandedNodes, setExpandedNodes] = useState<Set<string>>(new Set())
 
+  // 展开到指定路径
+  const expandToPath = useCallback((targetPath: string) => {
+    const nodesToExpand: string[] = []
+    
+    // 标准化路径用于比较（将下划线转换为空格）
+    const normalizePath = (path: string): string => {
+      return path.replace(/_/g, ' ')
+    }
+    
+    const normalizedTargetPath = normalizePath(targetPath)
+    
+    // 递归查找路径对应的节点
+    const findNodeByPath = (nodes: TreeNode[], path: string): TreeNode | null => {
+      for (const node of nodes) {
+        const normalizedNodePath = normalizePath(node.path)
+        
+        if (normalizedNodePath === path) {
+          return node
+        }
+        if (node.children) {
+          const found = findNodeByPath(node.children, path)
+          if (found) {
+            // 找到了，把当前节点加入展开列表
+            nodesToExpand.push(node.id)
+            return found
+          }
+        }
+      }
+      return null
+    }
+    
+    const targetNode = findNodeByPath(tree, normalizedTargetPath)
+    if (targetNode) {
+      console.log('🌲 展开路径:', targetPath, '标准化:', normalizedTargetPath, '需要展开的节点:', nodesToExpand)
+      setExpandedNodes(new Set(nodesToExpand))
+    } else {
+      console.warn('⚠️ 未找到路径:', targetPath, '标准化:', normalizedTargetPath)
+    }
+  }, [tree])
+
   useEffect(() => {
     loadTree()
   }, [])
+
+  // 当 selectedPath 变化时，自动展开到该路径
+  useEffect(() => {
+    if (selectedPath && tree.length > 0) {
+      console.log('🔍 准备展开路径:', selectedPath, '树节点数:', tree.length)
+      expandToPath(selectedPath)
+    }
+  }, [selectedPath, tree, expandToPath])
 
   const loadTree = async () => {
     setLoading(true)
@@ -71,8 +119,14 @@ export function FileTreeNav({ onSelectPath, selectedPath }: FileTreeNavProps) {
         .select('id, rfq_number, project_id')
         .order('rfq_number')
 
-      // 加载所有订单
-      const { data: orders } = await supabase
+      // 加载所有销售订单
+      const { data: salesOrders } = await supabase
+        .from('orders')
+        .select('id, order_number, project_id')
+        .order('order_number')
+      
+      // 加载所有采购订单
+      const { data: purchaseOrders } = await supabase
         .from('purchase_orders')
         .select('id, po_number, project_id')
         .order('po_number')
@@ -144,16 +198,26 @@ export function FileTreeNav({ onSelectPath, selectedPath }: FileTreeNavProps) {
                 path: `${customerDisplayName}/${project.name}/orders`,
                 customerId: customer.id,
                 projectId: project.id,
-                children: (orders || [])
+                children: (salesOrders || [])
                   .filter((o: any) => o.project_id === project.id)
                   .map((order: any) => ({
                     id: `order-${order.id}`,
-                    name: order.po_number,
+                    name: order.order_number,
                     type: 'folder' as const,
-                    path: `${customerDisplayName}/${project.name}/orders/${order.po_number}`,
+                    path: `${customerDisplayName}/${project.name}/orders/${order.order_number}`,
                     customerId: customer.id,
                     projectId: project.id,
-                    children: [],
+                    children: [
+                      {
+                        id: `folder-order-${order.id}-payment_receipts`,
+                        name: 'payment_receipts',
+                        type: 'folder' as const,
+                        path: `${customerDisplayName}/${project.name}/orders/${order.order_number}/payment_receipts`,
+                        customerId: customer.id,
+                        projectId: project.id,
+                        children: [],
+                      }
+                    ],
                   })),
               },
               {
@@ -210,18 +274,29 @@ export function FileTreeNav({ onSelectPath, selectedPath }: FileTreeNavProps) {
   }
 
   const handleNodeClick = (node: TreeNode) => {
-    // 如果有子节点，切换展开状态
-    if (node.children && node.children.length > 0) {
-      toggleExpand(node.id)
-    }
     // 选中当前节点
     onSelectPath(node.path, node)
+    
+    // 如果有子节点且未展开，则展开它
+    if (node.children && node.children.length > 0) {
+      if (!expandedNodes.has(node.id)) {
+        setExpandedNodes(prev => new Set(prev).add(node.id))
+      }
+    }
+  }
+  
+  const handleToggleExpand = (e: React.MouseEvent, nodeId: string) => {
+    e.stopPropagation() // 阻止事件冒泡到父节点
+    toggleExpand(nodeId)
   }
 
   const renderNode = (node: TreeNode, level: number = 0) => {
     const isExpanded = expandedNodes.has(node.id)
     const hasChildren = node.children && node.children.length > 0
-    const isSelected = selectedPath === node.path
+    // 标准化路径比较（处理下划线 vs 空格）
+    const normalizedSelectedPath = selectedPath?.replace(/_/g, ' ') || ''
+    const normalizedNodePath = node.path.replace(/_/g, ' ')
+    const isSelected = normalizedSelectedPath === normalizedNodePath
 
     return (
       <div key={node.id}>
@@ -237,7 +312,10 @@ export function FileTreeNav({ onSelectPath, selectedPath }: FileTreeNavProps) {
         >
           {/* 展开/折叠图标 */}
           {hasChildren && (
-            <span className="mr-1 flex-shrink-0">
+            <span 
+              className="mr-1 flex-shrink-0 cursor-pointer hover:bg-accent/50 rounded p-0.5"
+              onClick={(e) => handleToggleExpand(e, node.id)}
+            >
               {isExpanded ? (
                 <ChevronDown className="h-4 w-4" />
               ) : (

@@ -71,6 +71,29 @@ export async function POST(
       )
     }
 
+    // 检查报价单是否已经转换为订单（通过 orders 表的 quotation_id 查询）
+    const { data: existingOrders } = await supabase
+      .from('orders')
+      .select('id, order_number, created_at, status')
+      .eq('quotation_id', quotation_id)
+      .order('created_at', { ascending: false })
+
+    if (existingOrders && existingOrders.length > 0) {
+      const latestOrder = existingOrders[0]
+      console.warn(`报价单 ${quotation.quotation_number} 已转换为订单，共 ${existingOrders.length} 个订单`)
+      
+      return NextResponse.json(
+        { 
+          error: "Quotation already converted to order",
+          message: `报价单 ${quotation.quotation_number} 已转换为订单 ${latestOrder.order_number}`,
+          existing_order: latestOrder,
+          all_orders: existingOrders,
+          suggestion: "如需查看订单，请点击下方链接"
+        },
+        { status: 400 }
+      )
+    }
+
     // 生成订单号
     const order_number = await generateOrderNumber(supabase)
 
@@ -146,6 +169,77 @@ export async function POST(
         { error: "Failed to create order items", details: createItemsError.message },
         { status: 500 }
       )
+    }
+
+    // 更新报价单状态为 converted
+    const { error: updateQuotationError } = await supabase
+      .from('quotations')
+      .update({ status: 'converted' })
+      .eq('id', quotation_id)
+
+    if (updateQuotationError) {
+      console.warn('警告：更新报价单状态失败，但订单已创建', updateQuotationError)
+    } else {
+      console.log(`✅ 报价单状态已更新为 converted`)
+    }
+
+    // 查询并复制成本明细到订单
+    const { data: quotationCostAllocations, error: costAllocError } = await supabase
+      .from('quotation_cost_allocations')
+      .select('*')
+      .eq('quotation_id', quotation_id)
+
+    if (costAllocError) {
+      console.warn('警告：查询报价单成本明细失败', costAllocError)
+    } else if (quotationCostAllocations && quotationCostAllocations.length > 0) {
+      // 创建订单成本明细映射（从报价单明细ID到订单明细ID）
+      const itemIdMap = new Map()
+      quotationItems.forEach((qItem, index) => {
+        if (createdItems && createdItems[index]) {
+          itemIdMap.set(qItem.id, createdItems[index].id)
+        }
+      })
+
+      // 准备订单成本明细数据
+      const orderCostAllocations = quotationCostAllocations.map(cost => ({
+        order_id: order.id,
+        quotation_id: quotation_id,
+        order_item_id: itemIdMap.get(cost.quotation_item_id) || null,
+        product_id: cost.product_id,
+        product_name: cost.product_name,
+        sku: null, // 从 quotation_items 中获取（如果有的话）
+        part_number: null,
+        quantity: cost.quantity,
+        product_cost: cost.product_cost,
+        domestic_transport_allocated: cost.domestic_transport_allocated || 0,
+        customs_clearance_allocated: cost.customs_clearance_allocated || 0,
+        port_charges_allocated: cost.port_charges_allocated || 0,
+        inspection_allocated: cost.inspection_allocated || 0,
+        international_freight_allocated: cost.international_freight_allocated || 0,
+        insurance_allocated: cost.insurance_allocated || 0,
+        import_duty_allocated: cost.import_duty_allocated || 0,
+        destination_clearance_allocated: cost.destination_clearance_allocated || 0,
+        destination_transport_allocated: cost.destination_transport_allocated || 0,
+        allocation_method: cost.allocation_method,
+        allocation_ratio: cost.allocation_ratio,
+        total_cost_per_unit: cost.total_cost_per_unit,
+        selling_price_per_unit: cost.selling_price_per_unit,
+        profit_margin: cost.profit_margin,
+        currency: quotation.currency || 'CNY'
+      }))
+
+      // 插入订单成本明细
+      const { error: insertCostError } = await supabase
+        .from('order_cost_allocations')
+        .insert(orderCostAllocations)
+
+      if (insertCostError) {
+        console.warn('警告：插入订单成本明细失败', insertCostError)
+      } else {
+        console.log(`✅ 成功复制 ${orderCostAllocations.length} 条成本明细到订单`)
+      }
+    } else {
+      console.log('ℹ️ 报价单没有成本明细数据')
     }
 
     console.log(`✅ 成功从报价单 ${quotation.quotation_number} 转换为订单 ${order_number}`)

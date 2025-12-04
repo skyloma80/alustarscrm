@@ -221,7 +221,7 @@ async function generateQuotationPDFHTML(quotation: any, customer: any, items: an
       </div>
       <div class="info-box">
         <h3>FROM</h3>
-        <p><strong>Company:</strong> AluStartsCRM</p>
+        <p><strong>Company:</strong> AluStars</p>
         <p><strong>Valid Until:</strong> ${quotation.valid_until ? formatDate(quotation.valid_until) : '-'}</p>
         <p><strong>Currency:</strong> ${quotation.currency || 'USD'}</p>
         <p><strong>Incoterm:</strong> ${quotation.incoterm || 'FOB'}</p>

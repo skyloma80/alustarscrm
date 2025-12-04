@@ -34,7 +34,7 @@ export async function POST(request: Request) {
 
     // Send mail
     const info = await transporter.sendMail({
-      from: `"${smtp.fromName || 'AluStartsCRM'}" <${smtp.from}>`,
+      from: `"${smtp.fromName || 'AluStars'}" <${smtp.from}>`,
       to: email.to,
       subject: email.subject,
       html: email.html,

@@ -1,5 +1,5 @@
 -- =====================================================
--- AluStartsCRM 用户种子数据
+-- AluStars 用户种子数据
 -- =====================================================
 -- 创建admin账号和测试用户
 -- 执行顺序：最先执行（文件名以00开头）
@@ -8,7 +8,7 @@
 -- 使用 extensions.gen_salt() 和 extensions.crypt() 调用函数
 
 -- 删除可能存在的旧用户（避免ID冲突）
-DELETE FROM auth.users WHERE email IN ('admin@alustars.com', 'test@alustars.com');
+DELETE FROM auth.users WHERE email IN ('271341794@qq.com', 'test@alustars.com');
 
 -- 创建admin账号
 INSERT INTO auth.users (
@@ -32,8 +32,8 @@ INSERT INTO auth.users (
     'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
     'authenticated',
     'authenticated',
-    'admin@alustars.com',
-    extensions.crypt('admin123456', extensions.gen_salt('bf')),
+    '271341794@qq.com',
+    extensions.crypt('123456', extensions.gen_salt('bf')),
     NOW(),
     '{"provider":"email","providers":["email"]}',
     '{"name":"Admin User","role":"admin"}',
@@ -83,8 +83,8 @@ INSERT INTO auth.users (
 DO $$
 BEGIN
     RAISE NOTICE '✅ Admin账号已创建';
-    RAISE NOTICE '   邮箱: admin@alustars.com';
-    RAISE NOTICE '   密码: admin123456';
+    RAISE NOTICE '   邮箱: 271341794@qq.com';
+    RAISE NOTICE '   密码: 123456';
     RAISE NOTICE '';
     RAISE NOTICE '✅ 测试用户已创建';
     RAISE NOTICE '   邮箱: test@alustars.com';
@@ -99,4 +99,4 @@ SELECT
     email_confirmed_at,
     created_at
 FROM auth.users
-WHERE email IN ('admin@alustars.com', 'test@alustars.com');
+WHERE email IN ('271341794@qq.com', 'test@alustars.com');

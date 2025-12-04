@@ -111,68 +111,128 @@ export async function POST(
 
     if (itemsError) throw itemsError
 
-    console.log(`\n📄 开始生成报价单PDF: ${quotation.quotation_number}`)
+    console.log(`\n📄 准备报价单PDF: ${quotation.quotation_number}`)
     console.log(`👤 客户: ${customer.name}`)
     console.log(`📧 收件人: ${customerEmail}\n`)
 
-    // Step 1: Generate PDF using Puppeteer (setContent方式，无需认证)
-    console.log('🔧 步骤1: 生成PDF...')
-    const browser = await puppeteer.launch({
-      headless: true,
-      args: ['--no-sandbox', '--disable-setuid-sandbox']
-    })
-    
-    const page = await browser.newPage()
-    
-    // 生成PDF HTML内容
-    const pdfHtml = generateQuotationPDFHTML(quotation, customer, items || [])
-    
-    // 直接设置HTML内容（无需访问URL，避免认证问题）
-    await page.setContent(pdfHtml, { waitUntil: 'networkidle0' })
-    
-    // Generate PDF
-    const pdfBuffer = await page.pdf({
-      format: 'A4',
-      printBackground: true,
-      margin: {
-        top: '20px',
-        right: '20px',
-        bottom: '20px',
-        left: '20px'
-      }
-    })
-    
-    await browser.close()
-    console.log('✅ 步骤1完成: PDF生成成功\n')
+    let pdfBuffer: Buffer | null = null
+    let storagePath = ''
 
-    // Step 2: 💾 保存PDF到Supabase Storage作为留底
-    console.log('💾 步骤2: 保存PDF到Storage...')
-    const pdfFileName = `${quotation.quotation_number}_${new Date().getTime()}.pdf`
-    const storagePath = `quotations/${quotation.quotation_number}/${pdfFileName}`
+    // Step 1: 检查网盘中是否已有PDF
+    console.log('🔍 步骤1: 检查网盘中是否已有PDF...')
     
-    console.log(`   文件路径: ${storagePath}`)
-    
-    const { data: uploadData, error: uploadError } = await supabase.storage
+    // 查找最新的PDF文件
+    const { data: existingFiles } = await supabase.storage
       .from('documents')
-      .upload(storagePath, pdfBuffer, {
-        contentType: 'application/pdf',
-        cacheControl: '3600',
-        upsert: false
+      .list(`quotations/${quotation.quotation_number}`, {
+        sortBy: { column: 'created_at', order: 'desc' }
       })
+
+    let useExistingPDF = false
     
-    if (uploadError) {
-      console.error('❌ PDF上传失败:', uploadError)
-      // 上传失败不影响发送，继续执行
+    if (existingFiles && existingFiles.length > 0) {
+      const latestPDF = existingFiles[0]
+      storagePath = `quotations/${quotation.quotation_number}/${latestPDF.name}`
+      
+      console.log(`   ✅ 找到已保存的PDF: ${storagePath}`)
+      
+      // 从网盘下载PDF
+      const { data: downloadData, error: downloadError } = await supabase.storage
+        .from('documents')
+        .download(storagePath)
+      
+      if (!downloadError && downloadData) {
+        const arrayBuffer = await downloadData.arrayBuffer()
+        pdfBuffer = Buffer.from(new Uint8Array(arrayBuffer))
+        useExistingPDF = true
+        console.log(`   ✅ 使用网盘中的PDF (${(pdfBuffer.length / 1024).toFixed(2)} KB)`)
+        console.log('✅ 步骤1完成: 使用现有PDF\n')
+      } else {
+        console.log(`   ⚠️  下载失败: ${downloadError?.message}，将重新生成`)
+      }
     } else {
-      console.log(`   ✅ PDF已保存: ${uploadData.path}`)
+      console.log('   📝 网盘中没有PDF，需要生成新的')
+    }
+
+    // Step 2: 如果网盘中没有PDF，则生成新的
+    if (!useExistingPDF) {
+      console.log('🔧 步骤2: 生成新的PDF...')
       
-      // 更新quotation记录，保存PDF路径
-      await supabase
-        .from('quotations')
-        .update({ pdf_file_path: storagePath })
-        .eq('id', id)
+      // 调用统一的 PDF 生成 API (pdf-en)，确保格式一致
+      const pdfApiUrl = `${request.nextUrl.origin}/api/quotations/${id}/pdf-en`
+      console.log(`   📡 调用 PDF API: ${pdfApiUrl}`)
       
-      console.log('✅ 步骤2完成: PDF已保存到Storage\n')
+      const pdfHtmlResponse = await fetch(pdfApiUrl, {
+        headers: {
+          cookie: request.headers.get('cookie') || ''
+        }
+      })
+      
+      if (!pdfHtmlResponse.ok) {
+        throw new Error(`Failed to fetch PDF HTML: ${pdfHtmlResponse.statusText}`)
+      }
+      
+      const pdfHtml = await pdfHtmlResponse.text()
+      
+      const browser = await puppeteer.launch({
+        headless: true,
+        args: ['--no-sandbox', '--disable-setuid-sandbox']
+      })
+      
+      const page = await browser.newPage()
+      
+      // 设置HTML内容
+      await page.setContent(pdfHtml, { waitUntil: 'networkidle0' })
+      
+      // Generate PDF
+      pdfBuffer = await page.pdf({
+        format: 'A4',
+        printBackground: true,
+        margin: {
+          top: '20px',
+          right: '20px',
+          bottom: '20px',
+          left: '20px'
+        }
+      })
+      
+      await browser.close()
+      console.log(`   ✅ PDF生成成功 (${(pdfBuffer.length / 1024).toFixed(2)} KB)`)
+
+      // 保存到网盘
+      console.log('💾 保存PDF到Storage...')
+      const pdfFileName = `${quotation.quotation_number}_${new Date().getTime()}.pdf`
+      storagePath = `quotations/${quotation.quotation_number}/${pdfFileName}`
+      
+      console.log(`   文件路径: ${storagePath}`)
+      
+      const { data: uploadData, error: uploadError } = await supabase.storage
+        .from('documents')
+        .upload(storagePath, pdfBuffer, {
+          contentType: 'application/pdf',
+          cacheControl: '3600',
+          upsert: false
+        })
+      
+      if (uploadError) {
+        console.error('   ❌ PDF上传失败:', uploadError)
+        // 上传失败不影响发送，继续执行
+      } else {
+        console.log(`   ✅ PDF已保存: ${uploadData.path}`)
+        
+        // 更新quotation记录，保存PDF路径
+        await supabase
+          .from('quotations')
+          .update({ pdf_file_path: storagePath })
+          .eq('id', id)
+      }
+      
+      console.log('✅ 步骤2完成: PDF已生成并保存\n')
+    }
+
+    // 确保 PDF 已准备好
+    if (!pdfBuffer) {
+      throw new Error('Failed to prepare PDF for sending')
     }
 
     // Step 3: Send email
@@ -189,12 +249,12 @@ export async function POST(
     try {
       const result = await emailService.sendEmail({
         to: customerEmail,
-        subject: `Quotation ${quotation.quotation_number} from AluStartsCRM`,
+        subject: `Quotation ${quotation.quotation_number} from AluStars`,
         html: emailHtml,
         attachments: [
           {
             filename: `Quotation-${quotation.quotation_number}.pdf`,
-            content: Buffer.from(pdfBuffer),
+            content: pdfBuffer,
             contentType: 'application/pdf'
           }
         ]
@@ -257,319 +317,14 @@ export async function POST(
   }
 }
 
-// 生成报价单PDF HTML（参考采购订单样式）
-function generateQuotationPDFHTML(quotation: any, customer: any, items: any[]): string {
-  const formatCurrency = (amount: number) => {
-    const currency = quotation.currency || 'USD'
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: currency,
-    }).format(amount)
-  }
-
-  const formatDate = (dateString: string) => {
-    if (!dateString) return '-'
-    return new Date(dateString).toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric'
-    })
-  }
-
-  const customerAddr = [customer.address, customer.city, customer.country].filter(Boolean).join(', ')
-  const costBreakdown = quotation.cost_breakdown || {}
-  const incotermTotal = Object.values(costBreakdown).reduce((sum: number, val: any) => sum + (parseFloat(val) || 0), 0)
-  
-  // 实时计算产品小计（不依赖可能错误的数据库值）
-  const calculatedSubtotal = items.reduce((sum, item) => sum + (parseFloat(item.total_price) || 0), 0)
-  // 实时计算总价
-  const calculatedTotal = calculatedSubtotal + incotermTotal
-  
-  return `
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-    }
-    body {
-      font-family: 'Arial', 'Helvetica', sans-serif;
-      font-size: 11px;
-      line-height: 1.6;
-      color: #333;
-    }
-    .container {
-      max-width: 100%;
-      padding: 20px;
-    }
-    .header {
-      text-align: center;
-      margin-bottom: 30px;
-      border-bottom: 3px solid #667eea;
-      padding-bottom: 20px;
-    }
-    .header h1 {
-      font-size: 32px;
-      font-weight: bold;
-      margin-bottom: 5px;
-      color: #667eea;
-    }
-    .header .subtitle {
-      font-size: 14px;
-      color: #666;
-    }
-    .header .quotation-number {
-      font-size: 20px;
-      font-weight: bold;
-      margin-top: 10px;
-      color: #333;
-    }
-    .info-section {
-      display: flex;
-      justify-content: space-between;
-      margin-bottom: 25px;
-    }
-    .info-box {
-      flex: 1;
-      padding: 15px;
-      border: 1px solid #ddd;
-      margin: 0 10px;
-      background-color: #f9fafb;
-    }
-    .info-box:first-child {
-      margin-left: 0;
-    }
-    .info-box:last-child {
-      margin-right: 0;
-    }
-    .info-box h3 {
-      font-size: 13px;
-      font-weight: bold;
-      margin-bottom: 10px;
-      color: #667eea;
-      border-bottom: 1px solid #667eea;
-      padding-bottom: 5px;
-    }
-    .info-box p {
-      margin: 5px 0;
-      font-size: 11px;
-    }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      margin-bottom: 20px;
-    }
-    table th,
-    table td {
-      border: 1px solid #ddd;
-      padding: 10px 8px;
-      text-align: left;
-    }
-    table th {
-      background-color: #667eea;
-      color: white;
-      font-weight: bold;
-      font-size: 11px;
-    }
-    table td {
-      font-size: 10px;
-    }
-    .text-right {
-      text-align: right;
-    }
-    .text-center {
-      text-align: center;
-    }
-    .summary {
-      margin-top: 20px;
-      margin-left: auto;
-      width: 350px;
-    }
-    .summary-row {
-      display: flex;
-      justify-content: space-between;
-      padding: 8px 0;
-      border-bottom: 1px solid #eee;
-      font-size: 12px;
-    }
-    .summary-row.subtotal {
-      font-weight: 600;
-      border-top: 2px solid #ddd;
-      margin-top: 5px;
-      padding-top: 10px;
-    }
-    .summary-row.total {
-      font-weight: bold;
-      font-size: 15px;
-      color: #667eea;
-      border-top: 3px solid #667eea;
-      border-bottom: 3px solid #667eea;
-      padding: 12px 0;
-      margin-top: 10px;
-    }
-    .terms {
-      margin-top: 25px;
-      padding: 15px;
-      background-color: #f9fafb;
-      border-left: 4px solid #667eea;
-    }
-    .terms h4 {
-      font-size: 12px;
-      margin-bottom: 8px;
-      color: #667eea;
-    }
-    .terms p {
-      font-size: 10px;
-      margin: 4px 0;
-      line-height: 1.5;
-    }
-    .footer {
-      margin-top: 40px;
-      padding-top: 20px;
-      border-top: 2px solid #ddd;
-      text-align: center;
-    }
-    .footer p {
-      margin: 5px 0;
-      font-size: 10px;
-      color: #666;
-    }
-    .incoterm-costs {
-      margin: 15px 0;
-      padding: 12px;
-      background-color: #f0f4ff;
-      border: 1px solid #c7d2fe;
-      border-radius: 4px;
-    }
-    .incoterm-costs h4 {
-      font-size: 11px;
-      margin-bottom: 8px;
-      color: #667eea;
-    }
-    .cost-item {
-      display: flex;
-      justify-content: space-between;
-      padding: 4px 0;
-      font-size: 10px;
-    }
-  </style>
-</head>
-<body>
-  <div class="container">
-    <div class="header">
-      <h1>QUOTATION</h1>
-      <div class="quotation-number">No. ${quotation.quotation_number}</div>
-      <div class="subtitle">Date: ${formatDate(quotation.created_at)}</div>
-    </div>
-
-    <div class="info-section">
-      <div class="info-box">
-        <h3>TO</h3>
-        <p><strong>Company:</strong> ${customer.name || '-'}</p>
-        <p><strong>Address:</strong> ${customerAddr || '-'}</p>
-        <p><strong>Phone:</strong> ${customer.phone || '-'}</p>
-        <p><strong>Email:</strong> ${customer.email || '-'}</p>
-      </div>
-      <div class="info-box">
-        <h3>FROM</h3>
-        <p><strong>Company:</strong> AluStartsCRM</p>
-        <p><strong>Valid Until:</strong> ${quotation.valid_until ? formatDate(quotation.valid_until) : '-'}</p>
-        <p><strong>Currency:</strong> ${quotation.currency || 'USD'}</p>
-        <p><strong>Incoterm:</strong> ${quotation.incoterm || 'FOB'}</p>
-      </div>
-    </div>
-
-    ${quotation.port_of_loading || quotation.port_of_destination ? `
-    <div class="info-section">
-      <div class="info-box">
-        <h3>Shipping Information</h3>
-        ${quotation.port_of_loading ? `<p><strong>Port of Loading:</strong> ${quotation.port_of_loading}</p>` : ''}
-        ${quotation.port_of_destination ? `<p><strong>Port of Destination:</strong> ${quotation.port_of_destination}</p>` : ''}
-        ${quotation.total_weight ? `<p><strong>Total Weight:</strong> ${quotation.total_weight} kg</p>` : ''}
-        ${quotation.total_volume ? `<p><strong>Total Volume:</strong> ${quotation.total_volume} m³</p>` : ''}
-      </div>
-    </div>
-    ` : ''}
-
-    <table>
-      <thead>
-        <tr>
-          <th style="width: 5%;">No.</th>
-          <th style="width: 25%;">Product Name</th>
-          <th style="width: 12%;">SKU / Part#</th>
-          <th style="width: 8%;">Qty</th>
-          <th style="width: 8%;">Unit</th>
-          <th style="width: 12%;">Unit Price</th>
-          <th style="width: 15%;">Amount</th>
-          <th style="width: 15%;">Remarks</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${items.map((item: any, index: number) => `
-          <tr>
-            <td class="text-center">${index + 1}</td>
-            <td>${item.product_name || '-'}</td>
-            <td style="font-family: monospace;">${item.products?.sku || '-'}${item.products?.part_number ? '<br/><span style="font-size: 9px; color: #666;">' + item.products.part_number + '</span>' : ''}</td>
-            <td class="text-right">${item.quantity || 0}</td>
-            <td>${item.unit || 'pcs'}</td>
-            <td class="text-right">${formatCurrency(parseFloat(item.unit_price) || 0)}</td>
-            <td class="text-right">${formatCurrency(parseFloat(item.total_price) || 0)}</td>
-            <td style="font-size: 9px;">${item.notes || '-'}</td>
-          </tr>
-        `).join('')}
-      </tbody>
-    </table>
-
-    ${incotermTotal > 0 ? `
-    <div class="incoterm-costs">
-      <h4>Additional Costs (${quotation.incoterm || 'FOB'})</h4>
-      ${Object.entries(costBreakdown).map(([key, value]: [string, any]) => {
-        if (!value || parseFloat(value) === 0) return ''
-        const label = key.replace(/_/g, ' ').replace(/\b\w/g, (l: string) => l.toUpperCase())
-        return `<div class="cost-item"><span>${label}:</span><span>${formatCurrency(parseFloat(value))}</span></div>`
-      }).join('')}
-    </div>
-    ` : ''}
-
-    <div class="summary">
-      <div class="summary-row">
-        <span>Subtotal (Products):</span>
-        <span>${formatCurrency(calculatedSubtotal)}</span>
-      </div>
-      ${incotermTotal > 0 ? `
-      <div class="summary-row">
-        <span>Additional Costs:</span>
-        <span>${formatCurrency(incotermTotal)}</span>
-      </div>
-      ` : ''}
-      <div class="summary-row total">
-        <span>GRAND TOTAL:</span>
-        <span>${formatCurrency(calculatedTotal)}</span>
-      </div>
-    </div>
-
-    ${quotation.payment_terms || quotation.delivery_terms || quotation.notes ? `
-    <div class="terms">
-      <h4>Terms & Conditions</h4>
-      ${quotation.payment_terms ? `<p><strong>Payment Terms:</strong> ${quotation.payment_terms}</p>` : ''}
-      ${quotation.delivery_terms ? `<p><strong>Delivery Terms:</strong> ${quotation.delivery_terms}</p>` : ''}
-      ${quotation.notes ? `<p><strong>Notes:</strong> ${quotation.notes}</p>` : ''}
-    </div>
-    ` : ''}
-
-    <div class="footer">
-      <p><strong>Thank you for your business!</strong></p>
-      <p>Generated on ${new Date().toLocaleString('en-US')} | This is a system-generated quotation</p>
-    </div>
-  </div>
-</body>
-</html>
-  `
-}
+// ❌ 已删除旧的 generateQuotationPDFHTML 函数
+// ✅ 现在统一使用 /api/quotations/[id]/pdf-en API 生成 PDF
+// 这样确保下载和发送的 PDF 格式完全一致
+//
+// 📊 架构说明:
+// - 下载 PDF: /download → 调用 /pdf-en → Puppeteer → 保存到网盘
+// - 发送 PDF: /send → 检查网盘 → 有则用，无则调用 /pdf-en 生成
+// - 结果: 两个地方使用完全相同的模板和格式 ✅
 
 function generateQuotationEmail(quotation: any, customer: any): string {
   return `
@@ -677,7 +432,7 @@ function generateQuotationEmail(quotation: any, customer: any): string {
     <p>We look forward to working with you!</p>
     
     <div class="footer">
-      <p><strong>AluStartsCRM</strong></p>
+      <p><strong>AluStars</strong></p>
       <p>This is an automated email. Please do not reply directly to this message.</p>
     </div>
   </div>

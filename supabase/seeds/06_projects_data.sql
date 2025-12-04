@@ -1,4 +1,4 @@
--- AluStartsCRM Project Seed Data
+-- AluStars Project Seed Data
 -- 2 test projects with different stages and types
 -- Based on database structure in 06_project_tables.sql
 
