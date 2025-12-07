@@ -11,7 +11,21 @@ import { createClient } from '@/lib/supabase/client'
  */
 
 export type FileScope = 'customer' | 'project' | 'product' | 'rfq' | 'order' | 'quotation' | 'general'
-export type DocumentCategory = 'specification' | 'quotation' | 'pi' | 'po' | 'contract' | 'drawing' | 'photo' | 'payment_receipt' | 'general'
+export type DocumentCategory = 
+  | 'specification' 
+  | 'quotation' 
+  | 'pi' 
+  | 'proforma_invoice'     // 形式发票（与pi相同，用于兼容）
+  | 'po' 
+  | 'contract' 
+  | 'drawing' 
+  | 'photo' 
+  | 'payment_receipt' 
+  | 'deposit_receipt'      // 定金凭证
+  | 'progress_receipt'     // 进度款凭证
+  | 'final_receipt'        // 尾款凭证
+  | 'full_payment_receipt' // 全款凭证
+  | 'general'
 
 interface PathConfig {
   customerName: string
@@ -86,14 +100,19 @@ export function generateFilePath(config: PathConfig): string {
       
     case 'order':
       parts.push('orders', cleanPathComponent(refName || 'unknown'))
-      if (category === 'pi') parts.push('PI')
-      else if (category === 'po') parts.push('PO')
+      if (category === 'pi' || category === 'proforma_invoice') parts.push('pi')
+      else if (category === 'po') parts.push('po')
       else if (category === 'contract') parts.push('contracts')
       else if (category === 'payment_receipt') parts.push('payment_receipts')
+      else if (category === 'deposit_receipt') parts.push('deposit_receipts')
+      else if (category === 'progress_receipt') parts.push('progress_receipts')
+      else if (category === 'final_receipt') parts.push('final_receipts')
+      else if (category === 'full_payment_receipt') parts.push('full_payment_receipts')
       break
       
     case 'quotation':
-      parts.push('quotations', cleanPathComponent(refName || 'unknown'))
+      parts.push('quotations')
+      // 报价单文件直接存储在quotations文件夹下，不需要报价单编号子目录
       break
       
     case 'project':

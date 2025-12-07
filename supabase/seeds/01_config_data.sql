@@ -33,42 +33,10 @@ INSERT INTO public.ports (code, name, name_cn, country, country_cn, city, type, 
 ON CONFLICT (code) DO NOTHING;
 
 -- ==================== 贸易术语数据 ====================
-INSERT INTO public.incoterms (code, name, name_cn, version, is_active, sort_order) VALUES
--- 常用贸易术语
-('EXW', 'Ex Works', '工厂交货', '2020', true, 1),
-('FCA', 'Free Carrier', '货交承运人', '2020', true, 2),
-('CPT', 'Carriage Paid To', '运费付至', '2020', true, 3),
-('CIP', 'Carriage and Insurance Paid to', '运费保险费付至', '2020', true, 4),
-('DAT', 'Delivered At Terminal', '终点站交货', '2020', true, 5),
-('DAP', 'Delivered At Place', '目的地交货', '2020', true, 6),
-('DDP', 'Delivered Duty Paid', '完税后交货', '2020', true, 7),
-('FAS', 'Free Alongside Ship', '船边交货', '2020', true, 8),
-('FOB', 'Free On Board', '船上交货', '2020', true, 9),
-('CFR', 'Cost and Freight', '成本加运费', '2020', true, 10),
-('CIF', 'Cost, Insurance and Freight', '成本保险费加运费', '2020', true, 11)
-ON CONFLICT (code) DO NOTHING;
+-- 注意：incoterms 表已迁移到常量 (lib/constants/trade-standards.ts)
 
 -- ==================== 运输方式数据 ====================
-INSERT INTO public.shipping_methods (code, name, name_cn, type, is_active, sort_order) VALUES
--- 海运
-('SEA_FCL', 'Sea Freight - FCL', '海运整箱', 'sea', true, 1),
-('SEA_LCL', 'Sea Freight - LCL', '海运拼箱', 'sea', true, 2),
-('SEA_BULK', 'Sea Freight - Bulk', '海运散货', 'sea', true, 3),
-
--- 空运
-('AIR_EXPRESS', 'Air Express', '航空快递', 'air', true, 11),
-('AIR_CARGO', 'Air Cargo', '航空货运', 'air', true, 12),
-
--- 陆运
-('TRUCK', 'Truck Transport', '卡车运输', 'land', true, 21),
-('RAIL', 'Railway Transport', '铁路运输', 'land', true, 22),
-
--- 快递
-('DHL', 'DHL Express', 'DHL快递', 'courier', true, 31),
-('FEDEX', 'FedEx Express', 'FedEx快递', 'courier', true, 32),
-('UPS', 'UPS Express', 'UPS快递', 'courier', true, 33),
-('TNT', 'TNT Express', 'TNT快递', 'courier', true, 34)
-ON CONFLICT (code) DO NOTHING;
+-- 注意：shipping_methods 表已迁移到常量 (lib/constants/trade-standards.ts)
 
 -- ==================== 付款条款数据 ====================
 INSERT INTO public.payment_terms (code, name, name_cn, type, days, is_active, sort_order) VALUES
@@ -98,65 +66,13 @@ INSERT INTO public.payment_terms (code, name, name_cn, type, days, is_active, so
 ON CONFLICT (code) DO NOTHING;
 
 -- ==================== 包装类型数据 ====================
-INSERT INTO public.packing_types (code, name, name_cn, is_active, sort_order) VALUES
-('CARTON', 'Carton Box', '纸箱', true, 1),
-('PALLET', 'Wooden Pallet', '木托盘', true, 2),
-('CASE', 'Wooden Case', '木箱', true, 3),
-('CRATE', 'Wooden Crate', '木条箱', true, 4),
-('BAG', 'Woven Bag', '编织袋', true, 5),
-('DRUM', 'Steel Drum', '铁桶', true, 6),
-('BARREL', 'Plastic Barrel', '塑料桶', true, 7),
-('BUNDLE', 'Bundle', '捆装', true, 8),
-('ROLL', 'Roll Packing', '卷装', true, 9),
-('BULK', 'Bulk Cargo', '散装', true, 10)
-ON CONFLICT (code) DO NOTHING;
+-- 注意：packing_types 表已迁移到常量 (lib/constants/trade-standards.ts)
 
 -- ==================== 集装箱类型数据 ====================
-INSERT INTO public.container_types (code, name, name_cn, size, capacity, is_active, sort_order) VALUES
-('20GP', '20ft General Purpose', '20英尺普通柜', '20ft', '28 CBM', true, 1),
-('40GP', '40ft General Purpose', '40英尺普通柜', '40ft', '58 CBM', true, 2),
-('40HQ', '40ft High Cube', '40英尺高柜', '40ft', '68 CBM', true, 3),
-('45HQ', '45ft High Cube', '45英尺高柜', '45ft', '76 CBM', true, 4),
-('20RF', '20ft Reefer', '20英尺冷藏柜', '20ft', '26 CBM', true, 5),
-('40RF', '40ft Reefer', '40英尺冷藏柜', '40ft', '56 CBM', true, 6),
-('20OT', '20ft Open Top', '20英尺开顶柜', '20ft', '28 CBM', true, 7),
-('40OT', '40ft Open Top', '40英尺开顶柜', '40ft', '58 CBM', true, 8),
-('20FR', '20ft Flat Rack', '20英尺框架柜', '20ft', 'N/A', true, 9),
-('40FR', '40ft Flat Rack', '40英尺框架柜', '40ft', 'N/A', true, 10)
-ON CONFLICT (code) DO NOTHING;
+-- 注意：container_types 表已迁移到常量 (lib/constants/trade-standards.ts)
 
 -- ==================== 计量单位数据 ====================
-INSERT INTO public.units_of_measurement (code, name, name_cn, type, is_active, sort_order) VALUES
--- 数量单位
-('PCS', 'Pieces', '件', 'quantity', true, 1),
-('SET', 'Sets', '套', 'quantity', true, 2),
-('PAIR', 'Pairs', '对', 'quantity', true, 3),
-('DOZ', 'Dozen', '打', 'quantity', true, 4),
-('CTN', 'Cartons', '箱', 'quantity', true, 5),
-('PKG', 'Packages', '包', 'quantity', true, 6),
-
--- 重量单位
-('KG', 'Kilograms', '千克', 'weight', true, 11),
-('G', 'Grams', '克', 'weight', true, 12),
-('MT', 'Metric Tons', '公吨', 'weight', true, 13),
-('LB', 'Pounds', '磅', 'weight', true, 14),
-
--- 长度单位
-('M', 'Meters', '米', 'length', true, 21),
-('CM', 'Centimeters', '厘米', 'length', true, 22),
-('MM', 'Millimeters', '毫米', 'length', true, 23),
-('FT', 'Feet', '英尺', 'length', true, 24),
-('IN', 'Inches', '英寸', 'length', true, 25),
-
--- 面积单位
-('SQM', 'Square Meters', '平方米', 'area', true, 31),
-('SQFT', 'Square Feet', '平方英尺', 'area', true, 32),
-
--- 体积单位
-('CBM', 'Cubic Meters', '立方米', 'volume', true, 41),
-('L', 'Liters', '升', 'volume', true, 42),
-('CUFT', 'Cubic Feet', '立方英尺', 'volume', true, 43)
-ON CONFLICT (code) DO NOTHING;
+-- 注意：units_of_measurement 表已迁移到常量 (lib/constants/trade-standards.ts)
 
 -- ==================== 证书认证数据 ====================
 INSERT INTO public.certifications (code, name, name_cn, issuer, is_active, sort_order) VALUES
@@ -186,37 +102,10 @@ INSERT INTO public.certifications (code, name, name_cn, issuer, is_active, sort_
 ON CONFLICT (code) DO NOTHING;
 
 -- ==================== 贸易类型数据 ====================
-INSERT INTO public.trade_types (code, name, name_cn, is_active, sort_order) VALUES
-('EXPORT', 'Export Trade', '出口贸易', true, 1),
-('IMPORT', 'Import Trade', '进口贸易', true, 2),
-('TRANSIT', 'Transit Trade', '转口贸易', true, 3),
-('RE_EXPORT', 'Re-export Trade', '转口贸易', true, 4),
-('ENTREPOT', 'Entrepot Trade', '中转贸易', true, 5),
-('PROCESSING', 'Processing Trade', '加工贸易', true, 6),
-('COMPENSATION', 'Compensation Trade', '补偿贸易', true, 7),
-('BARTER', 'Barter Trade', '易货贸易', true, 8)
-ON CONFLICT (code) DO NOTHING;
+-- 注意：trade_types 表已迁移到常量 (lib/constants/trade-standards.ts)
 
 -- ==================== 保险类型数据 ====================
-INSERT INTO public.insurance_types (code, name, name_cn, coverage, is_active, sort_order) VALUES
--- 基本险
-('FPA', 'Free from Particular Average', '平安险', '基本险种，承保全损和共同海损', true, 1),
-('WPA', 'With Particular Average', '水渍险', '承保单独海损、全损和共同海损', true, 2),
-('ALL_RISKS', 'All Risks', '一切险', '最全面的保险，承保所有外来风险', true, 3),
-
--- 附加险
-('TPND', 'Theft, Pilferage and Non-delivery', '盗窃提货不着险', '承保盗窃、偿失和交货不着风险', true, 11),
-('RAIN', 'Rain and Fresh Water Damage', '淡水雨淋险', '承保淡水、雨水造成的损失', true, 12),
-('HOOK', 'Hook Damage', '钩损险', '承保钩子、吸盘等装卸工具损坏', true, 13),
-('BREAKAGE', 'Breakage', '破碎险', '承保易碎物品的破碎风险', true, 14),
-('CONTAMINATION', 'Contamination', '污染险', '承保因污染造成的损失', true, 15),
-('LEAKAGE', 'Leakage', '渗漏险', '承保液体类货物的渗漏风险', true, 16),
-
--- 特殊险种
-('STRIKE', 'Strike Risk', '罢工险', '承保罢工、骚乱造成的损失', true, 21),
-('WAR', 'War Risk', '战争险', '承保战争、类似战争行为造成的损失', true, 22),
-('MLWS', 'Malicious Damage & Shortage', '恶意损害短量险', '承保恶意损害和短量风险', true, 23)
-ON CONFLICT (code) DO NOTHING;
+-- 注意：insurance_types 表已迁移到常量 (lib/constants/trade-standards.ts)
 
 -- ==================== 承运人数据 ====================
 INSERT INTO public.shipping_lines (code, name, name_cn, type, is_active, sort_order) VALUES
@@ -247,30 +136,5 @@ INSERT INTO public.shipping_lines (code, name, name_cn, type, is_active, sort_or
 ON CONFLICT (code) DO NOTHING;
 
 -- ==================== 报关文件类型数据 ====================
-INSERT INTO public.customs_documents (code, name, name_cn, required, is_active, sort_order) VALUES
--- 必需文件
-('INVOICE', 'Commercial Invoice', '商业发票', true, true, 1),
-('PACKING_LIST', 'Packing List', '装箱单', true, true, 2),
-('B_L', 'Bill of Lading', '提单', true, true, 3),
-('DECLARATION', 'Customs Declaration', '报关单', true, true, 4),
-
--- 常用文件
-('COO', 'Certificate of Origin', '原产地证书', false, true, 11),
-('INSURANCE', 'Insurance Policy', '保险单', false, true, 12),
-('QUALITY_CERT', 'Quality Certificate', '质量证书', false, true, 13),
-('HEALTH_CERT', 'Health Certificate', '健康证书', false, true, 14),
-('PHYTO_CERT', 'Phytosanitary Certificate', '植物检疫证书', false, true, 15),
-('FUMIGATION', 'Fumigation Certificate', '熏蒸证书', false, true, 16),
-
--- 特殊文件
-('LICENCE', 'Import/Export Licence', '进出口许可证', false, true, 21),
-('QUOTA', 'Import Quota', '进口配额证', false, true, 22),
-('INSPECTION', 'Inspection Certificate', '检验证书', false, true, 23),
-('BENEFICIARY_CERT', 'Beneficiary Certificate', '受益人证书', false, true, 24),
-('EMBASSY_CERT', 'Embassy Certification', '大使馆认证', false, true, 25),
-
--- 金融文件
-('L_C', 'Letter of Credit', '信用证', false, true, 31),
-('BANK_GUARANTEE', 'Bank Guarantee', '银行保函', false, true, 32),
-('SWIFT', 'SWIFT Message', 'SWIFT电文', false, true, 33)
-ON CONFLICT (code) DO NOTHING;
+-- 注意：customs_documents 表已删除（未使用）
+-- 如需报关文件配置，建议使用常量或 app_config

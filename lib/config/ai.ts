@@ -57,6 +57,8 @@ export async function isAIServiceAvailable(): Promise<boolean> {
 /**
  * 获取 RFQ 的 Agent 配置
  * 直接使用全局配置（已简化，不再支持 RFQ 实例级别配置）
+ * 
+ * 如果返回的 prompt 为 undefined，API 会提示用户去设置页面配置提示词
  */
 export async function getRFQAgentConfig(rfqId: string): Promise<AIConfig & { 
   prompt?: string;
@@ -67,14 +69,14 @@ export async function getRFQAgentConfig(rfqId: string): Promise<AIConfig & {
   const globalPrompt = (globalConfig as any).rfq_analysis_prompt;
   
   if (globalPrompt) {
-    console.log('✅ 使用全局 Agent 配置');
+    console.log('✅ 使用数据库配置的 AI 分析提示词');
     return {
       ...globalConfig,
       prompt: globalPrompt,
     };
   }
   
-  console.log('✅ 使用全局 AI 配置（将使用 API 内置默认提示词）');
+  console.log('⚠️ 未配置 AI 分析提示词，将提示用户前往设置');
   return {
     ...globalConfig,
     prompt: undefined,

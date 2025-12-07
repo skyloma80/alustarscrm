@@ -1,29 +1,10 @@
 -- Create products storage bucket for product images and attachments
 
 -- Create the products bucket if it doesn't exist
-INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+INSERT INTO storage.buckets (id, name)
 VALUES (
   'products',
-  'products',
-  true, -- Public access for easy display
-  10485760, -- 10MB limit
-  ARRAY[
-    'image/png', 
-    'image/jpeg', 
-    'image/jpg',
-    'image/gif', 
-    'image/bmp', 
-    'image/webp', 
-    'image/svg+xml',
-    'image/tiff',
-    'application/pdf',
-    'application/msword',
-    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    'application/vnd.ms-excel',
-    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    'text/plain',
-    'text/csv'
-  ]
+  'products'
 )
 ON CONFLICT (id) DO NOTHING;
 

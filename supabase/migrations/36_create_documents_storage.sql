@@ -1,14 +1,8 @@
 -- Create documents storage bucket for quotations, purchase orders, etc.
 
 -- Create the documents bucket if it doesn't exist
-INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-VALUES (
-  'documents',
-  'documents',
-  true, -- Public access for easy sharing
-  52428800, -- 50MB limit
-  ARRAY['application/pdf', 'image/png', 'image/jpeg', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']
-)
+INSERT INTO storage.buckets (id, name)
+VALUES ('documents', 'documents')
 ON CONFLICT (id) DO NOTHING;
 
 -- Drop existing policies if they exist (to make migration idempotent)
