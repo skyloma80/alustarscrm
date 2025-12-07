@@ -4,16 +4,14 @@ import { useState, useEffect } from 'react';
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogFooter,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Badge } from '@/components/ui/badge';
-import { Search, Package, Info } from 'lucide-react';
+import { Search, Package } from 'lucide-react';
 
 interface Product {
   id: string;
@@ -145,34 +143,37 @@ export function ProductImportDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-4xl max-h-[85vh]">
+      <DialogContent className="max-w-4xl max-h-[85vh] flex flex-col">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Package className="h-5 w-5" />
-            Import Products from Library
+            Import Products
           </DialogTitle>
-          <DialogDescription>
-            Select products from your library to add to this project. Selected products will be linked to the project.
-          </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
-          {/* Info Banner */}
-          <div className="flex items-start gap-2 p-3 bg-blue-50 dark:bg-blue-950 rounded-lg border border-blue-200 dark:border-blue-800">
-            <Info className="h-4 w-4 text-blue-600 dark:text-blue-400 mt-0.5" />
-            <div className="text-sm text-blue-900 dark:text-blue-100">
-              <p className="font-medium mb-1">Import from Product Library</p>
-              <p className="text-xs text-blue-700 dark:text-blue-300">
-                Products already linked to this project are not shown. A product can belong to multiple projects simultaneously.
-              </p>
-            </div>
-          </div>
+        {/* Action Button - Fixed at top */}
+        <div className="flex items-center justify-end pb-4 border-b">
+          <Button
+            onClick={handleImport}
+            disabled={selectedProducts.size === 0 || importing}
+          >
+            {importing ? (
+              <>
+                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                Importing...
+              </>
+            ) : (
+              <>Import {selectedProducts.size} Product{selectedProducts.size !== 1 ? 's' : ''}</>
+            )}
+          </Button>
+        </div>
 
+        <div className="space-y-4 flex-1 overflow-hidden flex flex-col px-1">
           {/* Search */}
           <div className="relative">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-slate-400" />
             <Input
-              placeholder="Search by product name, SKU, or part number..."
+              placeholder="Search products..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="pl-10"
@@ -180,7 +181,7 @@ export function ProductImportDialog({
           </div>
 
           {/* Product List */}
-          <div className="border rounded-lg max-h-96 overflow-y-auto">
+          <div className="border rounded-lg flex-1 overflow-y-auto">
             {loading ? (
               <div className="flex items-center justify-center py-12">
                 <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
@@ -193,8 +194,8 @@ export function ProductImportDialog({
                 </p>
                 <p className="text-sm">
                   {searchTerm 
-                    ? 'Try adjusting your search terms' 
-                    : 'All products are already linked to this project or create new products first'
+                    ? 'Try different search terms' 
+                    : 'Create new products or check if all are already added'
                   }
                 </p>
               </div>
@@ -250,25 +251,6 @@ export function ProductImportDialog({
             )}
           </div>
         </div>
-
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={importing}>
-            Cancel
-          </Button>
-          <Button
-            onClick={handleImport}
-            disabled={selectedProducts.size === 0 || importing}
-          >
-            {importing ? (
-              <>
-                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                Importing...
-              </>
-            ) : (
-              <>Import {selectedProducts.size} Product{selectedProducts.size !== 1 ? 's' : ''}</>
-            )}
-          </Button>
-        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

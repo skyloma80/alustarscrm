@@ -24,6 +24,7 @@ import { SupplierSingleSelectDialog, type Supplier } from "@/components/purchase
 import { ProductSelectDialog, type Product, type ProductSelectItem } from "@/components/product/product-select-dialog"
 import { ProjectSelectDialog, type Project as ProjectType } from "@/components/project/project-select-dialog"
 import { TermsSelectDialog } from "@/components/quotation/terms-select-dialog"
+import { OrderSelectDialog, type Order } from "@/components/purchase-order/order-select-dialog"
 
 interface ProductItem {
   id: string
@@ -50,11 +51,13 @@ function NewPurchaseOrderContent() {
   const [selectedProjectId, setSelectedProjectId] = useState<string>(urlProjectId)
   const [selectedProject, setSelectedProject] = useState<ProjectType | null>(null)
   const [selectedSupplier, setSelectedSupplier] = useState<Supplier | null>(null)
+  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null)
   
   const [projectDialogOpen, setProjectDialogOpen] = useState(false)
   const [supplierDialogOpen, setSupplierDialogOpen] = useState(false)
   const [productDialogOpen, setProductDialogOpen] = useState(false)
   const [termsDialogOpen, setTermsDialogOpen] = useState(false)
+  const [orderDialogOpen, setOrderDialogOpen] = useState(false)
   
   const [orderDate, setOrderDate] = useState<string>(
     new Date().toISOString().split("T")[0]
@@ -358,6 +361,7 @@ function NewPurchaseOrderContent() {
           grand_total: grandTotal,
           status: "Draft",
           created_by: user.id,
+          sales_order_id: selectedOrder?.id || null,
           notes: notes,
           terms_and_conditions: terms,
         })
@@ -456,6 +460,7 @@ function NewPurchaseOrderContent() {
           grand_total: grandTotal,
           status: "Sent",
           created_by: user.id,
+          sales_order_id: selectedOrder?.id || null,
           notes: notes,
           terms_and_conditions: terms,
         })
@@ -619,6 +624,57 @@ function NewPurchaseOrderContent() {
                           </div>
                         </div>
                       )}
+                    </div>
+                  )}
+                </div>
+              </section>
+
+              {/* Sales Order (Optional) */}
+              <section>
+                <div className="space-y-4">
+                  <div className="flex flex-col">
+                    <Label className="text-sm font-medium pb-2 text-foreground">
+                      关联销售订单 <span className="text-muted-foreground">(可选)</span>
+                    </Label>
+                    <p className="text-xs text-muted-foreground mb-2">
+                      💡 提示：可以先保存为草稿，稍后在采购订单详情页或销售订单的采购管理Tab中关联
+                    </p>
+                    
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setOrderDialogOpen(true)}
+                      disabled={loading || !selectedProjectId}
+                      className="w-full justify-start"
+                    >
+                      <FileText className="mr-2 h-4 w-4" />
+                      {selectedOrder ? selectedOrder.order_number : "选择销售订单"}
+                    </Button>
+                    {!selectedProjectId && (
+                      <p className="text-xs text-muted-foreground mt-1">
+                        请先选择项目
+                      </p>
+                    )}
+                  </div>
+
+                  {selectedOrder && (
+                    <div className="p-4 bg-muted/20 rounded-md">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <h4 className="font-medium">{selectedOrder.order_number}</h4>
+                          <p className="text-sm text-muted-foreground">
+                            金额: {selectedOrder.currency} {selectedOrder.total_amount.toFixed(2)}
+                          </p>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setSelectedOrder(null)}
+                        >
+                          取消关联
+                        </Button>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -903,6 +959,14 @@ function NewPurchaseOrderContent() {
         open={termsDialogOpen}
         onOpenChange={setTermsDialogOpen}
         onSelectTerms={handleSelectTerms}
+      />
+
+      {/* Order Selection Dialog */}
+      <OrderSelectDialog
+        open={orderDialogOpen}
+        onOpenChange={setOrderDialogOpen}
+        onSelect={setSelectedOrder}
+        projectId={selectedProjectId}
       />
     </>
   )

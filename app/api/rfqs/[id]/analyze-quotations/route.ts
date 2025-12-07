@@ -243,82 +243,26 @@ async function analyzeQuotationsWithAI(supabase: any, data: any) {
   let finalPrompt = '';
   
   if (aiConfig.prompt) {
-    // 使用 RFQ 自定义提示词，并替换变量
-    console.log('✅ 使用 RFQ 自定义提示词');
+    // 使用数据库配置的提示词
+    console.log('✅ 使用数据库配置的提示词');
+    console.log('\n' + '='.repeat(80));
+    console.log('📄 提示词内容：');
+    console.log('='.repeat(80));
+    console.log(aiConfig.prompt);
+    console.log('='.repeat(80) + '\n');
     finalPrompt = aiConfig.prompt;
   } else {
-    // 使用默认提示词
-    console.log('ℹ️ 使用默认提示词');
-    finalPrompt = `你是一个专业的采购分析师，擅长比较供应商报价并提供最优采购建议。
-
-# 分析以下RFQ报价：
-
-RFQ编号：{{rfq_number}}
-RFQ标题：{{rfq_title}}
-
-## 产品清单：
-{{rfq_items}}
-
-## 供应商报价：
-{{quotations}}
-
-# 分析要求：
-1. 为每个产品推荐最优供应商（综合考虑价格、交期、质量）
-2. 如果不同产品的最优供应商不同，推荐混合采购方案
-3. **计算推荐方案的总成本**：将每个产品的（推荐单价 × 数量）相加得到总价
-4. 计算单一供应商方案的最低总价，并计算节省金额
-5. 评估多供应商采购的风险
-
-# 成本计算示例：
-假设有2个产品：
-- 产品A：100件，供应商1报价10元/件，供应商2报价8元/件 → 推荐供应商2，小计=8×100=800
-- 产品B：50件，供应商1报价20元/件，供应商2报价25元/件 → 推荐供应商1，小计=20×50=1000
-- **推荐方案总价** = 800 + 1000 = 1800
-- 单一供应商最低总价 = min(供应商1总价, 供应商2总价)
-- 节省金额 = 单一供应商最低总价 - 推荐方案总价
-
-# 输出JSON格式：
-{
-  "overall_recommendation": {
-    "best_supplier_id": "供应商ID或mixed（从输入中获取）",
-    "best_supplier_name": "供应商名称或混合采购方案",
-    "reason": "选择理由"
-  },
-  "item_recommendations": [
-    {
-      "item_name": "产品名称",
-      "rfq_item_id": "RFQ产品项ID（从输入中获取）",
-      "sku": "SKU（从输入中获取）",
-      "best_supplier_id": "最优供应商ID（从输入中获取）",
-      "best_supplier_name": "最优供应商名称",
-      "best_quotation_id": "最优报价单ID（从输入中获取）",
-      "best_quotation_item_id": "最优报价项ID（从输入中获取）",
-      "unit_price": 最优单价数字,
-      "quantity": 采购数量,
-      "subtotal": 小计金额（单价×数量）,
-      "reason": "选择理由",
-      "alternatives": []
-    }
-  ],
-  "cost_analysis": {
-    "recommended_plan_total": 推荐方案总价（所有产品小计之和）,
-    "single_supplier_min_total": 单一供应商最低总价,
-    "savings": 节省金额,
-    "savings_percentage": 节省百分比
-  },
-  "risk_assessment": {
-    "multi_supplier_complexity": "多供应商管理复杂度评估",
-    "recommendation": "综合建议"
-  }
-}
-
-**重要约束：**
-1. 所有ID字段（supplier_id, rfq_item_id, quotation_id等）必须从输入数据中原样复制，不要创造或翻译！
-2. 所有价格必须从输入数据中原样复制，不要更改或计算错误！
-3. recommended_plan_total 必须等于所有 item_recommendations 中 subtotal 的总和！`;
+    // 没有配置提示词，提示用户去设置
+    console.error('❌ 未配置 AI 分析提示词');
+    throw new Error('请先在【系统设置 → 全局 RFQ Agent】中配置 AI 分析提示词');
   }
 
   // 准备变量替换（精简格式）
+  console.log('📦 输入数据结构：');
+  console.log('RFQ Items:', JSON.stringify(data.rfq_items, null, 2));
+  console.log('Quotations:', JSON.stringify(data.quotations, null, 2));
+  console.log('\n');
+
   const rfqItemsText = data.rfq_items.map((item: any, index: number) => 
     `${index + 1}. ${item.product_name} (SKU: ${item.sku || 'N/A'}, 数量: ${item.quantity} ${item.unit})`
   ).join('\n');
@@ -338,6 +282,11 @@ RFQ标题：{{rfq_title}}
     .replace(/{{quotations}}/g, quotationsText);
   
   console.log('📝 提示词长度:', processedPrompt.length, '字符');
+  console.log('\n' + '='.repeat(80));
+  console.log('📄 完整提示词：');
+  console.log('='.repeat(80));
+  console.log(processedPrompt);
+  console.log('='.repeat(80) + '\n');
 
   try {
     const startTime = Date.now();
@@ -375,7 +324,19 @@ RFQ标题：{{rfq_title}}
       throw new Error('No content in AI response');
     }
 
-    return JSON.parse(content);
+    console.log('\n' + '='.repeat(80));
+    console.log('🤖 AI 原始响应内容：');
+    console.log('='.repeat(80));
+    console.log(content);
+    console.log('='.repeat(80) + '\n');
+
+    const parsedResult = JSON.parse(content);
+    
+    console.log('📊 AI 解析后的JSON结果：');
+    console.log(JSON.stringify(parsedResult, null, 2));
+    console.log('\n');
+
+    return parsedResult;
 
   } catch (error) {
     console.error('AI Analysis Error:', error);

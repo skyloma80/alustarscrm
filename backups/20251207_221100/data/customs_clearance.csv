@@ -1,0 +1,1 @@
+id,shipment_id,customs_declaration_number,customs_date,customs_office,customs_broker,commercial_invoice_number,status,submitted_at,cleared_at,documents,notes,created_by,created_at,updated_at

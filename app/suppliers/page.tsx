@@ -228,15 +228,13 @@ export default function SuppliersPage() {
                   <TableHead className="font-semibold">Company</TableHead>
                   <TableHead className="font-semibold">Type</TableHead>
                   <TableHead className="font-semibold">Location</TableHead>
-                  <TableHead className="font-semibold">Contact</TableHead>
                   <TableHead className="font-semibold">Rating</TableHead>
-                  <TableHead className="text-right sticky right-0 bg-muted/50 font-semibold">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {loading ? (
                   <TableRow>
-                    <TableCell colSpan={7} className="text-center py-12">
+                    <TableCell colSpan={5} className="text-center py-12">
                       <div className="flex flex-col items-center gap-2">
                         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
                         <p className="text-muted-foreground">Loading suppliers...</p>
@@ -245,7 +243,7 @@ export default function SuppliersPage() {
                   </TableRow>
                 ) : data.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={7} className="text-center py-12">
+                    <TableCell colSpan={5} className="text-center py-12">
                       <div className="flex flex-col items-center gap-2">
                         <Building2 className="h-12 w-12 text-muted-foreground/50" />
                         <p className="text-lg font-medium">No suppliers found</p>
@@ -259,7 +257,11 @@ export default function SuppliersPage() {
                   </TableRow>
                 ) : (
                   data.map((row) => (
-                    <TableRow key={row.id} className="hover:bg-muted/50">
+                    <TableRow 
+                      key={row.id} 
+                      className="hover:bg-muted/50 cursor-pointer"
+                      onClick={() => router.push(`/suppliers/${row.id}`)}
+                    >
                       {/* Supplier Number */}
                       <TableCell className="font-medium">
                         <div className="text-sm">{row.supplier_number || "-"}</div>
@@ -294,24 +296,6 @@ export default function SuppliersPage() {
                         </div>
                       </TableCell>
                       
-                      {/* Contact */}
-                      <TableCell>
-                        <div className="space-y-1">
-                          {row.email && (
-                            <div className="flex items-center gap-1.5 text-sm">
-                              <Mail className="h-3.5 w-3.5 text-muted-foreground" />
-                              <span className="truncate max-w-[200px]">{row.email}</span>
-                            </div>
-                          )}
-                          {row.phone && (
-                            <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
-                              <Phone className="h-3.5 w-3.5" />
-                              <span>{row.phone}</span>
-                            </div>
-                          )}
-                        </div>
-                      </TableCell>
-                      
                       {/* Rating */}
                       <TableCell>
                         {row.rating !== null && row.rating !== undefined ? (
@@ -319,28 +303,6 @@ export default function SuppliersPage() {
                         ) : (
                           <span className="text-muted-foreground text-sm">-</span>
                         )}
-                      </TableCell>
-                      
-                      {/* Actions */}
-                      <TableCell className="text-right sticky right-0 bg-inherit shadow-[-4px_0_6px_-1px_rgba(0,0,0,0.1)]">
-                        <div className="flex justify-end gap-2">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => router.push(`/suppliers/${row.id}`)}
-                            title="View Details"
-                          >
-                            <Eye className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => router.push(`/suppliers/${row.id}/edit`)}
-                            title="Edit"
-                          >
-                            <Edit className="h-4 w-4" />
-                          </Button>
-                        </div>
                       </TableCell>
                     </TableRow>
                   ))

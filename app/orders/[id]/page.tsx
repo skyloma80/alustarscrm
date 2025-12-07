@@ -15,7 +15,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { ArrowLeft, Edit, Download, FileText, ArrowRight } from "lucide-react"
+import { ArrowLeft, Edit, Download, FileText, ArrowRight, Trash2, Copy, ChevronDown } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { format } from "date-fns"
 import { StatusProgress } from "@/components/orders/status-progress"
@@ -27,6 +27,23 @@ import { ProcurementTab } from "@/components/orders/procurement-tab"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import type { OrderStatus } from "@/lib/types/order-management"
 import { getNextStatus } from "@/lib/types/order-management"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 
 interface CostAllocation {
   id: string
@@ -98,6 +115,26 @@ export default function OrderDetailPage() {
   const [costAllocations, setCostAllocations] = useState<CostAllocation[]>([])
   const [showAdvanceDialog, setShowAdvanceDialog] = useState(false)
   const [missingDocuments, setMissingDocuments] = useState<any[]>([])
+  const [documentRefreshKey, setDocumentRefreshKey] = useState(0)
+  
+  // Tab状态管理
+  const [activeTab, setActiveTab] = useState<string>(() => {
+    // 从URL参数中读取tab，如果没有则默认为"basic"
+    if (typeof window !== 'undefined') {
+      const searchParams = new URLSearchParams(window.location.search)
+      return searchParams.get('tab') || 'basic'
+    }
+    return 'basic'
+  })
+
+  // 处理Tab切换
+  const handleTabChange = (value: string) => {
+    setActiveTab(value)
+    // 更新URL参数但不刷新页面
+    const url = new URL(window.location.href)
+    url.searchParams.set('tab', value)
+    window.history.replaceState({}, '', url.toString())
+  }
 
   // 获取货币符号
   const getCurrencySymbol = (curr: string) => {
@@ -157,6 +194,13 @@ export default function OrderDetailPage() {
     }
   }
 
+  // 处理收款更新（同时刷新文档管理）
+  const handlePaymentUpdate = async () => {
+    await loadOrder()
+    // 触发文档管理Tab刷新
+    setDocumentRefreshKey(prev => prev + 1)
+  }
+
   const handleBack = () => {
     router.back()
   }
@@ -167,6 +211,51 @@ export default function OrderDetailPage() {
 
   const handleDownloadPDFEn = () => {
     window.open(`/api/orders/${params?.id}/pdf-en`, '_blank')
+  }
+
+  // 删除订单
+  const handleDelete = async () => {
+    if (!order?.id) return
+    
+    const confirmed = confirm(
+      `确定要删除订单 ${order.order_number} 吗？\n\n此操作将同时删除：\n- 订单的所有产品明细\n- 相关的成本分配信息\n- 关联的形式发票\n\n此操作无法撤销！`
+    )
+    
+    if (!confirmed) return
+    
+    try {
+      const response = await fetch(`/api/orders/${order.id}`, {
+        method: 'DELETE'
+      })
+      
+      const data = await response.json()
+      
+      if (!response.ok) {
+        throw new Error(data.error || '删除订单失败')
+      }
+      
+      toast({
+        title: "成功",
+        description: "订单已删除",
+      })
+      
+      // 跳转回订单列表
+      router.push('/orders')
+    } catch (error: any) {
+      toast({
+        title: "错误",
+        description: error.message || "删除订单失败",
+        variant: "destructive",
+      })
+    }
+  }
+
+  // 复制订单
+  const handleCopy = () => {
+    if (!order?.id) return
+    
+    // 跳转到创建页面，带上当前订单ID作为复制源
+    router.push(`/orders/new?copyFrom=${order.id}`)
   }
 
   // 处理推进状态
@@ -244,17 +333,17 @@ export default function OrderDetailPage() {
 
   return (
     <MainLayout>
-      <div className="container mx-auto py-6 space-y-6">
-        <div className="flex flex-col gap-6">
+      <div className="container mx-auto py-6">
+        <div className="space-y-6">
           {/* Header */}
-          <div className="flex items-start justify-between mb-6">
-            <div className="flex items-center gap-4">
-              <Button variant="ghost" size="icon" onClick={handleBack}>
+          <div className="flex items-start justify-between">
+            <div className="flex items-start gap-3">
+              <Button variant="ghost" size="icon" onClick={handleBack} className="mt-1">
                 <ArrowLeft className="h-5 w-5" />
               </Button>
               <div>
-                <h1 className="text-3xl font-bold">销售订单 #{order.order_number}</h1>
-                <div className="flex items-center gap-4 mt-2">
+                <h1 className="text-2xl font-bold mb-2">销售订单 #{order.order_number}</h1>
+                <div className="flex items-center gap-3">
                   <Badge className={statusColors[status] || "bg-gray-500"}>
                     {statusLabels[status] || status}
                   </Badge>
@@ -264,7 +353,7 @@ export default function OrderDetailPage() {
                 </div>
               </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap justify-end">
               {status === "draft" && (
                 <Button size="sm" onClick={handleEdit}>
                   <Edit className="mr-2 h-4 w-4" />
@@ -277,68 +366,99 @@ export default function OrderDetailPage() {
                   推进到下一阶段
                 </Button>
               )}
-              <Button variant="outline" size="sm" onClick={handleDownloadPDFEn}>
-                <Download className="mr-2 h-4 w-4" />
-                Download PDF
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" size="sm">
+                    <Download className="mr-2 h-4 w-4" />
+                    下载文档
+                    <ChevronDown className="ml-2 h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuLabel>选择文档类型</DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={handleDownloadPDFEn}>
+                    <FileText className="mr-2 h-4 w-4" />
+                    订单PDF (英文)
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => window.open(`/api/orders/${params?.id}/pdf`, '_blank')}>
+                    <FileText className="mr-2 h-4 w-4" />
+                    订单PDF (中文)
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem disabled className="text-muted-foreground">
+                    <FileText className="mr-2 h-4 w-4" />
+                    下载所有文档 (开发中)
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <Button variant="outline" size="sm" onClick={handleCopy}>
+                <Copy className="mr-2 h-4 w-4" />
+                复制
               </Button>
+              {status === "draft" && (
+                <Button variant="destructive" size="sm" onClick={handleDelete}>
+                  <Trash2 className="mr-2 h-4 w-4" />
+                  删除
+                </Button>
+              )}
             </div>
           </div>
 
           {/* 状态进度条 */}
-          <Card className="mb-6">
+          <Card className="border-none shadow-sm">
             <CardContent className="p-6">
-              <h2 className="text-lg font-semibold mb-4">订单进度</h2>
               <StatusProgress currentStatus={status as OrderStatus} />
             </CardContent>
           </Card>
 
-          <Card>
-            <CardContent className="p-0">
-              <Tabs defaultValue="basic" className="w-full">
-                <TabsList className="grid w-full grid-cols-6 h-auto bg-muted/30 border-b-2 border-border p-0 sticky top-0 z-10">
-                  <TabsTrigger 
-                    value="basic" 
-                    className="rounded-none relative data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:text-primary hover:text-primary/80 transition-colors py-3 after:absolute after:bottom-0 after:left-1/2 after:-translate-x-1/2 after:h-1 after:w-16 after:bg-transparent data-[state=active]:after:bg-primary after:rounded-t-full after:transition-all"
-                  >
-                    基本信息
-                  </TabsTrigger>
-                  <TabsTrigger 
-                    value="finance" 
-                    className="rounded-none relative data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:text-primary hover:text-primary/80 transition-colors py-3 after:absolute after:bottom-0 after:left-1/2 after:-translate-x-1/2 after:h-1 after:w-16 after:bg-transparent data-[state=active]:after:bg-primary after:rounded-t-full after:transition-all"
-                  >
-                    财务管理
-                  </TabsTrigger>
-                  <TabsTrigger 
-                    value="procurement" 
-                    className="rounded-none relative data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:text-primary hover:text-primary/80 transition-colors py-3 after:absolute after:bottom-0 after:left-1/2 after:-translate-x-1/2 after:h-1 after:w-16 after:bg-transparent data-[state=active]:after:bg-primary after:rounded-t-full after:transition-all"
-                  >
-                    采购管理
-                  </TabsTrigger>
-                  <TabsTrigger 
-                    value="shipments" 
-                    className="rounded-none relative data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:text-primary hover:text-primary/80 transition-colors py-3 after:absolute after:bottom-0 after:left-1/2 after:-translate-x-1/2 after:h-1 after:w-16 after:bg-transparent data-[state=active]:after:bg-primary after:rounded-t-full after:transition-all"
-                  >
-                    发货管理
-                  </TabsTrigger>
-                  <TabsTrigger 
-                    value="documents" 
-                    className="rounded-none relative data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:text-primary hover:text-primary/80 transition-colors py-3 after:absolute after:bottom-0 after:left-1/2 after:-translate-x-1/2 after:h-1 after:w-16 after:bg-transparent data-[state=active]:after:bg-primary after:rounded-t-full after:transition-all"
-                  >
-                    文档管理
-                  </TabsTrigger>
-                  <TabsTrigger 
-                    value="costs" 
-                    className="rounded-none relative data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:text-primary hover:text-primary/80 transition-colors py-3 after:absolute after:bottom-0 after:left-1/2 after:-translate-x-1/2 after:h-1 after:w-16 after:bg-transparent data-[state=active]:after:bg-primary after:rounded-t-full after:transition-all"
-                  >
-                    成本分析
-                  </TabsTrigger>
-                </TabsList>
+          <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
+            <TabsList className="w-full h-auto bg-transparent border-b-2 border-gray-300 rounded-none p-0 justify-start gap-0">
+              <TabsTrigger 
+                value="basic" 
+                className="rounded-none border-b-[3px] border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-4 py-3 text-base font-semibold text-gray-700 data-[state=active]:text-primary"
+              >
+                基本信息
+              </TabsTrigger>
+              <TabsTrigger 
+                value="finance" 
+                className="rounded-none border-b-[3px] border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-4 py-3 text-base font-semibold text-gray-700 data-[state=active]:text-primary"
+              >
+                财务管理
+              </TabsTrigger>
+              <TabsTrigger 
+                value="procurement" 
+                className="rounded-none border-b-[3px] border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-4 py-3 text-base font-semibold text-gray-700 data-[state=active]:text-primary"
+              >
+                采购管理
+              </TabsTrigger>
+              <TabsTrigger 
+                value="shipments" 
+                className="rounded-none border-b-[3px] border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-4 py-3 text-base font-semibold text-gray-700 data-[state=active]:text-primary"
+              >
+                发货管理
+              </TabsTrigger>
+              <TabsTrigger 
+                value="documents" 
+                className="rounded-none border-b-[3px] border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-4 py-3 text-base font-semibold text-gray-700 data-[state=active]:text-primary"
+              >
+                文档管理
+              </TabsTrigger>
+              <TabsTrigger 
+                value="costs" 
+                className="rounded-none border-b-[3px] border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-4 py-3 text-base font-semibold text-gray-700 data-[state=active]:text-primary"
+              >
+                成本分析
+              </TabsTrigger>
+            </TabsList>
 
+            <Card className="border-none shadow-sm mt-4">
+              <CardContent className="p-0">
                 {/* 基本信息 Tab */}
-                <TabsContent value="basic" className="space-y-8 p-6">
+                <TabsContent value="basic" className="p-6">
               {/* 基本信息 */}
-              <section>
-                <h2 className="text-xl font-semibold mb-4">订单信息</h2>
+              <section className="mb-8">
+                <h3 className="text-lg font-semibold mb-4 pb-2 border-b">订单信息</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                   <div>
                     <label className="text-sm text-muted-foreground">订单号</label>
@@ -390,8 +510,8 @@ export default function OrderDetailPage() {
               </section>
 
               {/* 贸易条款 */}
-              <section>
-                <h2 className="text-xl font-semibold mb-4">贸易条款</h2>
+              <section className="mb-8">
+                <h3 className="text-lg font-semibold mb-4 pb-2 border-b">贸易条款</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                   <div>
                     <label className="text-sm text-muted-foreground">Incoterm</label>
@@ -422,17 +542,17 @@ export default function OrderDetailPage() {
 
               {/* 产品明细 */}
               <section>
-                <h2 className="text-xl font-semibold mb-4">产品明细</h2>
-                <div className="border rounded-lg overflow-hidden">
+                <h3 className="text-lg font-semibold mb-4 pb-2 border-b">产品明细</h3>
+                <div className="border rounded-lg overflow-hidden bg-muted/10">
                   <Table>
                     <TableHeader>
-                      <TableRow>
-                        <TableHead>产品名称</TableHead>
-                        <TableHead>SKU</TableHead>
-                        <TableHead>型号</TableHead>
-                        <TableHead className="text-right">数量</TableHead>
-                        <TableHead className="text-right">单价</TableHead>
-                        <TableHead className="text-right">小计</TableHead>
+                      <TableRow className="bg-muted/30">
+                        <TableHead className="font-semibold">产品名称</TableHead>
+                        <TableHead className="font-semibold">SKU</TableHead>
+                        <TableHead className="font-semibold">型号</TableHead>
+                        <TableHead className="text-right font-semibold">数量</TableHead>
+                        <TableHead className="text-right font-semibold">单价</TableHead>
+                        <TableHead className="text-right font-semibold">小计</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -465,22 +585,134 @@ export default function OrderDetailPage() {
                     </TableBody>
                   </Table>
                 </div>
-                <div className="flex justify-end mt-4 space-y-2">
-                  <div className="text-right space-y-1">
-                    <p className="text-sm text-muted-foreground">
-                      小计: {currencySymbol}{subtotal.toFixed(2)}
-                    </p>
-                    <p className="text-lg font-bold">
-                      总计: {currencySymbol}{order.total_amount?.toFixed(2) || "0.00"} {currency}
-                    </p>
+                <div className="flex justify-end mt-6">
+                  <div className="min-w-[280px] space-y-2">
+                    <div className="flex justify-between text-sm text-muted-foreground">
+                      <span>产品小计:</span>
+                      <span className="font-medium">{currencySymbol}{subtotal.toFixed(2)}</span>
+                    </div>
+                    {order.tax_amount > 0 && (
+                      <div className="flex justify-between text-sm text-muted-foreground">
+                        <span>税费:</span>
+                        <span className="font-medium">{currencySymbol}{order.tax_amount.toFixed(2)}</span>
+                      </div>
+                    )}
+                    {/* 显示贸易条款费用汇总 */}
+                    {costAllocations.length > 0 && (() => {
+                      const totalTradeTermsCost = costAllocations.reduce((sum, cost) => {
+                        return sum + 
+                          (cost.domestic_transport_allocated || 0) +
+                          (cost.customs_clearance_allocated || 0) +
+                          (cost.port_charges_allocated || 0) +
+                          (cost.inspection_allocated || 0) +
+                          (cost.international_freight_allocated || 0) +
+                          (cost.insurance_allocated || 0) +
+                          (cost.import_duty_allocated || 0) +
+                          (cost.destination_clearance_allocated || 0) +
+                          (cost.destination_transport_allocated || 0)
+                      }, 0)
+                      
+                      if (totalTradeTermsCost > 0) {
+                        return (
+                          <div className="flex justify-between text-sm text-muted-foreground">
+                            <span>贸易条款费用:</span>
+                            <span className="font-medium">{currencySymbol}{totalTradeTermsCost.toFixed(2)}</span>
+                          </div>
+                        )
+                      }
+                      return null
+                    })()}
+                    <div className="border-t pt-2">
+                      <div className="flex justify-between text-lg font-bold">
+                        <span>总计:</span>
+                        <span>{currencySymbol}{order.total_amount?.toFixed(2) || "0.00"} {currency}</span>
+                      </div>
+                    </div>
                     {order.paid_amount > 0 && (
-                      <p className="text-sm text-green-600">
-                        已付: {currencySymbol}{order.paid_amount.toFixed(2)}
-                      </p>
+                      <div className="flex justify-between text-sm text-green-600">
+                        <span>已付:</span>
+                        <span className="font-medium">{currencySymbol}{order.paid_amount.toFixed(2)}</span>
+                      </div>
                     )}
                   </div>
                 </div>
               </section>
+
+              {/* 贸易条款费用明细 */}
+              {costAllocations.length > 0 && (() => {
+                const totalTradeTermsCost = costAllocations.reduce((sum, cost) => {
+                  return sum + 
+                    (cost.domestic_transport_allocated || 0) +
+                    (cost.customs_clearance_allocated || 0) +
+                    (cost.port_charges_allocated || 0) +
+                    (cost.inspection_allocated || 0) +
+                    (cost.international_freight_allocated || 0) +
+                    (cost.insurance_allocated || 0) +
+                    (cost.import_duty_allocated || 0) +
+                    (cost.destination_clearance_allocated || 0) +
+                    (cost.destination_transport_allocated || 0)
+                }, 0)
+                
+                if (totalTradeTermsCost > 0) {
+                  return (
+                    <section className="mt-8">
+                      <h3 className="text-lg font-semibold mb-4 pb-2 border-b">贸易条款费用明细</h3>
+                      <div className="border rounded-lg overflow-hidden bg-muted/10">
+                        <Table>
+                          <TableHeader>
+                            <TableRow className="bg-muted/30">
+                              <TableHead className="font-semibold">费用项目</TableHead>
+                              <TableHead className="text-right font-semibold">金额</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {costAllocations.reduce((acc: any[], cost) => {
+                              const feeItems = [
+                                { name: '国内运输', amount: cost.domestic_transport_allocated },
+                                { name: '出口报关', amount: cost.customs_clearance_allocated },
+                                { name: '港口费用', amount: cost.port_charges_allocated },
+                                { name: '商检费', amount: cost.inspection_allocated },
+                                { name: '国际运费', amount: cost.international_freight_allocated },
+                                { name: '保险费', amount: cost.insurance_allocated },
+                                { name: '进口关税', amount: cost.import_duty_allocated },
+                                { name: '目的港清关', amount: cost.destination_clearance_allocated },
+                                { name: '目的港运输', amount: cost.destination_transport_allocated },
+                              ]
+                              
+                              feeItems.forEach(item => {
+                                if (item.amount && item.amount > 0) {
+                                  const existing = acc.find(a => a.name === item.name)
+                                  if (existing) {
+                                    existing.amount += item.amount
+                                  } else {
+                                    acc.push({ name: item.name, amount: item.amount })
+                                  }
+                                }
+                              })
+                              
+                              return acc
+                            }, []).map((fee, index) => (
+                              <TableRow key={index}>
+                                <TableCell>{fee.name}</TableCell>
+                                <TableCell className="text-right">
+                                  {currencySymbol}{fee.amount.toFixed(2)}
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                            <TableRow className="font-bold border-t">
+                              <TableCell>合计</TableCell>
+                              <TableCell className="text-right">
+                                {currencySymbol}{totalTradeTermsCost.toFixed(2)}
+                              </TableCell>
+                            </TableRow>
+                          </TableBody>
+                        </Table>
+                      </div>
+                    </section>
+                  )
+                }
+                return null
+              })()}
 
               {/* 备注 */}
               {order.notes && (
@@ -497,7 +729,7 @@ export default function OrderDetailPage() {
                     orderId={order.id}
                     orderNumber={order.order_number}
                     orderCurrency={order.currency || 'USD'}
-                    onPaymentUpdate={loadOrder}
+                    onPaymentUpdate={handlePaymentUpdate}
                   />
                 </TabsContent>
 
@@ -520,10 +752,12 @@ export default function OrderDetailPage() {
                 {/* 文档管理 Tab */}
                 <TabsContent value="documents" className="p-6">
                   <DocumentManagerTab
+                    key={`documents-${documentRefreshKey}`}
                     orderId={order.id}
                     orderNumber={order.order_number}
                     currentStatus={status as OrderStatus}
                     onDocumentUpload={loadOrder}
+                    onSwitchToFinance={() => handleTabChange('finance')}
                   />
                 </TabsContent>
 
@@ -590,9 +824,9 @@ export default function OrderDetailPage() {
                     </div>
                   )}
                 </TabsContent>
-              </Tabs>
-            </CardContent>
-          </Card>
+              </CardContent>
+            </Card>
+          </Tabs>
         </div>
       </div>
 
@@ -609,6 +843,7 @@ export default function OrderDetailPage() {
           onSuccess={handleStatusAdvanceSuccess}
         />
       )}
+
     </MainLayout>
   )
 }

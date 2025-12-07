@@ -1,0 +1,1 @@
+id,job_number,project_id,file_ids,agent_name,agent_version,processing_config,status,progress,total_files_processed,successful_extractions,failed_extractions,total_records_created,total_records_updated,processing_summary,error_details,execution_logs,started_by,started_at,completed_at,created_at,updated_at

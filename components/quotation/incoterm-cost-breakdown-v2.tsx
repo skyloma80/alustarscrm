@@ -180,7 +180,7 @@ export function IncotermCostBreakdownV2({
     if (groups.freight.length > 0) {
       serviceGroups.push({
         type: 'freight',
-        label: '物流服务',
+        label: 'Freight Services',
         icon: Ship,
         items: groups.freight
       })
@@ -189,7 +189,7 @@ export function IncotermCostBreakdownV2({
     if (groups.customs.length > 0) {
       serviceGroups.push({
         type: 'customs',
-        label: '报关服务',
+        label: 'Customs Services',
         icon: FileCheck,
         items: groups.customs
       })
@@ -198,7 +198,7 @@ export function IncotermCostBreakdownV2({
     if (groups.insurance.length > 0) {
       serviceGroups.push({
         type: 'insurance',
-        label: '保险服务',
+        label: 'Insurance Services',
         icon: Ship,
         items: groups.insurance
       })
@@ -227,10 +227,10 @@ export function IncotermCostBreakdownV2({
       <CardHeader>
         <div className="flex items-center justify-between">
           <div>
-            <CardTitle>贸易条款与费用明细</CardTitle>
+            <CardTitle>Incoterm & Cost Breakdown</CardTitle>
           </div>
           <div className="text-right">
-            <div className="text-sm text-muted-foreground">总费用</div>
+            <div className="text-sm text-muted-foreground">Total Fees</div>
             <div className="text-2xl font-bold text-primary">
               {getCurrencySymbol(currency)}{calculateTotal().toFixed(2)}
             </div>
@@ -240,7 +240,7 @@ export function IncotermCostBreakdownV2({
       <CardContent className="space-y-6">
         {/* Incoterm 选择器 */}
         <div>
-          <Label className="text-sm font-medium">贸易条款 (Incoterm)</Label>
+          <Label className="text-sm font-medium">Trade Terms (Incoterm)</Label>
           <Select value={incoterm} onValueChange={onIncotermChange} disabled={disabled}>
             <SelectTrigger className="mt-2">
               <SelectValue />
@@ -259,7 +259,7 @@ export function IncotermCostBreakdownV2({
 
         {loading ? (
           <div className="text-center py-8 text-muted-foreground">
-            加载费用项模板...
+            Loading cost items template...
           </div>
         ) : template && serviceGroups.length > 0 ? (
           <div className="space-y-6">
@@ -270,7 +270,7 @@ export function IncotermCostBreakdownV2({
                   <div className="flex items-center gap-2">
                     <group.icon className="h-5 w-5 text-primary" />
                     <h4 className="font-semibold">{group.label}</h4>
-                    <Badge variant="outline">{group.items.length} 项</Badge>
+                    <Badge variant="outline">{group.items.length} items</Badge>
                   </div>
                   {showInquiryButton && (
                     <Button
@@ -281,7 +281,7 @@ export function IncotermCostBreakdownV2({
                       disabled={disabled}
                     >
                       <MessageSquare className="mr-2 h-4 w-4" />
-                      询价
+                      Request Quote
                     </Button>
                   )}
                 </div>
@@ -291,7 +291,7 @@ export function IncotermCostBreakdownV2({
                   {group.items.map((item) => (
                     <div key={item.key} className="space-y-2">
                       <Label htmlFor={item.key} className="text-sm">
-                        {item.label}
+                        {item.label_en || item.label}
                         {item.required && <span className="text-destructive ml-1">*</span>}
                       </Label>
                       <div className="relative">
@@ -310,7 +310,6 @@ export function IncotermCostBreakdownV2({
                           disabled={disabled}
                         />
                       </div>
-                      <p className="text-xs text-muted-foreground">{item.label_en}</p>
                     </div>
                   ))}
                 </div>
@@ -319,22 +318,22 @@ export function IncotermCostBreakdownV2({
           </div>
         ) : (
           <div className="text-center py-8 text-muted-foreground">
-            请选择Incoterm以加载费用项模板
+            Please select an Incoterm to load cost items template
           </div>
         )}
 
         {/* 费用说明 */}
         {template && (
           <div className="bg-muted/50 p-4 rounded-lg">
-            <h4 className="text-sm font-semibold mb-2">💡 {incoterm} 费用说明</h4>
+            <h4 className="text-sm font-semibold mb-2">💡 {incoterm} Cost Description</h4>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              {incoterm === 'EXW' && '卖方仅需在工厂交货，买方承担所有运输费用和风险'}
-              {incoterm === 'FOB' && '卖方负责到装运港并装船，买方承担海运及后续费用'}
-              {incoterm === 'CFR' && '卖方支付到目的港的运费，但风险在装船时转移'}
-              {incoterm === 'CIF' && '卖方支付运费和保险费，最常用的海运贸易术语'}
-              {incoterm === 'CIP' && '适用于任何运输方式，卖方支付运费和保险费'}
-              {incoterm === 'DAP' && '卖方负责到目的地交货，不包括卸货和进口清关'}
-              {incoterm === 'DDP' && '卖方承担最大责任，包括关税和所有费用'}
+              {incoterm === 'EXW' && 'Seller delivers at factory, buyer bears all transport costs and risks'}
+              {incoterm === 'FOB' && 'Seller delivers to port and loads vessel, buyer bears ocean freight and subsequent costs'}
+              {incoterm === 'CFR' && 'Seller pays freight to destination port, but risk transfers at loading'}
+              {incoterm === 'CIF' && 'Seller pays freight and insurance, most common maritime trade term'}
+              {incoterm === 'CIP' && 'Applicable to any transport mode, seller pays freight and insurance'}
+              {incoterm === 'DAP' && 'Seller delivers to destination, excluding unloading and import clearance'}
+              {incoterm === 'DDP' && 'Seller bears maximum responsibility, including duties and all costs'}
             </p>
           </div>
         )}

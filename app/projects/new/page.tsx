@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import { MainLayout } from "@/components/layout/main-layout"
 import { Button } from "@/components/ui/button"
@@ -21,6 +21,7 @@ import { PROJECT_STAGES, PROJECT_STATUSES, getStagePercent } from "@/components/
 
 export default function NewProjectPage() {
 	const router = useRouter()
+	const searchParams = useSearchParams()
 	const supabase = createClient()
 	const { user } = useAuth()
 
@@ -39,6 +40,33 @@ export default function NewProjectPage() {
 	const [notes, setNotes] = useState("")
 
 	const [customers, setCustomers] = useState<{ id: string; name: string }[]>([])
+
+	// 从URL参数加载客户信息
+	useEffect(() => {
+		const urlCustomerId = searchParams?.get('customer_id')
+		if (urlCustomerId) {
+			loadCustomerFromUrl(urlCustomerId)
+		}
+	}, [searchParams])
+
+	const loadCustomerFromUrl = async (urlCustomerId: string) => {
+		try {
+			const { data: customer, error } = await supabase
+				.from('customers')
+				.select('id, name')
+				.eq('id', urlCustomerId)
+				.single()
+
+			if (error) throw error
+
+			if (customer) {
+				setCustomerId(customer.id)
+				setCustomerName(customer.name)
+			}
+		} catch (error) {
+			console.error('Error loading customer:', error)
+		}
+	}
 
 	useEffect(() => {
 		const loadCustomers = async () => {
@@ -111,25 +139,31 @@ export default function NewProjectPage() {
 						</div>
 						<div className="space-y-2">
 							<label className="text-sm font-medium">Customer</label>
-							<Select
-								value={customerId}
-								onValueChange={(val) => {
-									setCustomerId(val)
-									const found = customers.find((c) => c.id === val)
-									setCustomerName(found?.name || "")
-								}}
-							>
-								<SelectTrigger>
-									<SelectValue placeholder="Select customer" />
-								</SelectTrigger>
-								<SelectContent>
-									{customers.map((c) => (
-										<SelectItem key={c.id} value={c.id}>
-											{c.name}
-										</SelectItem>
-									))}
-								</SelectContent>
-							</Select>
+							{searchParams?.get('customer_id') && customerName ? (
+								<div className="flex h-10 w-full items-center rounded-md border border-input bg-muted px-3 py-2 text-sm">
+									{customerName}
+								</div>
+							) : (
+								<Select
+									value={customerId}
+									onValueChange={(val) => {
+										setCustomerId(val)
+										const found = customers.find((c) => c.id === val)
+										setCustomerName(found?.name || "")
+									}}
+								>
+									<SelectTrigger>
+										<SelectValue placeholder="Select customer" />
+									</SelectTrigger>
+									<SelectContent>
+										{customers.map((c) => (
+											<SelectItem key={c.id} value={c.id}>
+												{c.name}
+											</SelectItem>
+										))}
+									</SelectContent>
+								</Select>
+							)}
 						</div>
 					</div>
 

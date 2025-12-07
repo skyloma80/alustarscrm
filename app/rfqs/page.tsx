@@ -133,13 +133,12 @@ export default function RFQsPage() {
                       <TableHead>Response Deadline</TableHead>
                       <TableHead>Suppliers</TableHead>
                       <TableHead>Status</TableHead>
-                      <TableHead>Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {filteredRFQs.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={7} className="text-center py-12 text-slate-500">
+                        <TableCell colSpan={6} className="text-center py-12 text-slate-500">
                           <FileText className="h-12 w-12 mx-auto mb-4 text-slate-300" />
                           <p className="text-lg font-medium mb-1">No RFQs found</p>
                           <p className="text-sm">Get started by creating your first RFQ</p>
@@ -179,18 +178,6 @@ export default function RFQsPage() {
                             <Badge className={statusColors[rfq.status]}>
                               {rfq.status}
                             </Badge>
-                          </TableCell>
-                          <TableCell>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                router.push(`/rfqs/${rfq.id}`);
-                              }}
-                            >
-                              View
-                            </Button>
                           </TableCell>
                         </TableRow>
                       ))

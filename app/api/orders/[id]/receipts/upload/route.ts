@@ -15,10 +15,20 @@ export async function POST(
     const formData = await request.formData()
     const files = formData.getAll('files') as File[]
     const paymentId = formData.get('payment_id') as string
+    const paymentType = formData.get('payment_type') as string || 'deposit'
     
     if (!files || files.length === 0) {
       return NextResponse.json({ error: '没有文件上传' }, { status: 400 })
     }
+    
+    // 根据付款类型确定document_type，以便与文档管理联动
+    const documentTypeMap: Record<string, string> = {
+      'deposit': 'deposit_receipt',      // 定金凭证
+      'progress': 'progress_receipt',     // 进度款凭证
+      'final': 'final_receipt',          // 尾款凭证
+      'full': 'full_payment_receipt'     // 全款凭证
+    }
+    const documentType = documentTypeMap[paymentType] || 'payment_receipt'
 
     // 上传文件并记录到 files 表
     const uploadedFileIds: string[] = []
@@ -46,13 +56,13 @@ export async function POST(
         const cleanFileName = file.name.replace(/[^a-zA-Z0-9.-]/g, '_')
         const fileName = `receipt-${timestamp}-${cleanFileName}`
 
-        console.log('📋 生成文件路径...', { orderId, fileName })
+        console.log('📋 生成文件路径...', { orderId, fileName, documentType })
 
-        // 使用统一的路径生成函数
+        // 使用统一的路径生成函数，根据付款类型使用不同的category
         const { path: filePath, error: pathError } = await generateFilePathFromDB({
           scope: 'order',
           refId: orderId,
-          category: 'payment_receipt',
+          category: documentType as any,  // 使用根据付款类型确定的documentType
           fileName: fileName,
           supabase: supabase
         })
@@ -117,7 +127,7 @@ export async function POST(
           fileId = existingFile.id
         } else {
           // 插入新记录
-          console.log('📝 创建新文件记录')
+          console.log('📝 创建新文件记录，document_type:', documentType)
           const { data: fileRecord, error: fileError } = await supabase
             .from('files')
             .insert({
@@ -127,11 +137,12 @@ export async function POST(
               type: file.type,
               scope: 'order',
               ref_id: orderId,
-              document_type: 'payment_receipt',
+              document_type: documentType,  // 使用根据付款类型确定的document_type
               uploaded_by: user?.id,
               tags: [
                 'receipt',
                 'payment',
+                paymentType,  // 添加付款类型标签
                 file.type.split('/')[0],
                 `order:${orderId}`,
                 ...(paymentId ? [`payment:${paymentId}`] : [])

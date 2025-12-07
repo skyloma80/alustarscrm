@@ -1,0 +1,1 @@
+id,supplier_id,quotation_number,quoted_by,quoted_at,currency,incoterm,payment_terms,delivery_terms,lead_time_days,valid_from,valid_until,total_amount,status,quality_score,price_score,delivery_score,overall_score,notes,ai_analysis,created_at,updated_at,rfq_id

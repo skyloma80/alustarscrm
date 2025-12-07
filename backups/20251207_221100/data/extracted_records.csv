@@ -1,0 +1,1 @@
+id,job_id,source_file_id,source_location,extraction_method,record_type,raw_data,mapped_data,confidence_score,validation_status,validation_errors,ai_suggestions,processing_status,target_table,target_record_id,user_reviewed,user_approved,user_feedback,created_at,updated_at

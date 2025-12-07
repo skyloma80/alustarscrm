@@ -191,6 +191,7 @@ export async function POST(
           tax_rate: taxRate,
           tax_amount: taxAmount,
           grand_total: grandTotal,
+          currency: 'CNY', // ✅ 固定使用人民币（国内采购）
           status: 'draft',
           notes: planType === 'single'
             ? `由RFQ ${rfq.rfq_number} 自动生成\n\n采购方案：单一供应商方案\n供应商：${supplier.name}\n\n采购所有RFQ中的产品。`
@@ -243,7 +244,8 @@ export async function POST(
         purchaseOrder.id,
         supplierId,
         purchaseOrder.order_date,
-        user.id
+        user.id,
+        'CNY' // ✅ 固定使用人民币（产品成本统一CNY）
       );
 
       createdOrders.push({
@@ -313,7 +315,8 @@ async function recordProductCostHistory(
   purchaseOrderId: string,
   supplierId: string,
   orderDate: string,
-  userId: string
+  userId: string,
+  currency: string = 'CNY' // ✅ 添加货币参数
 ) {
   try {
     console.log(`📊 开始记录成本历史，共 ${purchaseOrderItems.length} 个明细`);
@@ -352,7 +355,7 @@ async function recordProductCostHistory(
           purchase_order_id: purchaseOrderId,
           purchase_order_item_id: item.id,
           unit_cost: item.unit_cost,
-          currency: 'CNY', // 可以从采购订单获取
+          currency: currency, // ✅ 使用传入的货币
           quantity: item.quantity,
           total_cost: item.total,
           tax_included: true, // 默认含税

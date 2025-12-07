@@ -163,8 +163,8 @@ function NewRFQPageContent() {
         const res = await fetch('/api/projects');
         if (res.ok) {
           const data = await res.json();
-          console.log('Projects loaded:', data.length, data);
-          setProjects(data);
+          console.log('Projects loaded:', data.projects?.length || 0, data);
+          setProjects(data.projects || data); // 兼容新旧格式
         } else {
           const error = await res.json();
           console.error('Failed to load projects:', error);
@@ -563,12 +563,8 @@ function NewRFQPageContent() {
         }
       }
       
-      // 如果来自项目页面，返回项目页面；否则跳转到 RFQ 详情页
-      if (urlProjectId) {
-        router.push(`/projects/${urlProjectId}?tab=rfqs`);
-      } else {
-        router.push(`/rfqs/${data.id}`);
-      }
+      // 创建成功后跳转到 RFQ 详情页
+      router.push(`/rfqs/${data.id}`);
     } catch (error) {
       console.error('创建RFQ时出错:', error);
       alert(error instanceof Error ? error.message : '创建RFQ失败');
@@ -1048,7 +1044,13 @@ function NewRFQPageContent() {
             <Button
               type="button"
               variant="outline"
-              onClick={() => router.push('/rfqs')}
+              onClick={() => {
+                if (selectedProjectId) {
+                  router.push(`/projects/${selectedProjectId}?tab=rfqs`)
+                } else {
+                  router.push('/rfqs')
+                }
+              }}
               disabled={loading}
             >
               Cancel

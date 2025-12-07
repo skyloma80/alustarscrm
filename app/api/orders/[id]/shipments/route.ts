@@ -39,10 +39,36 @@ export async function POST(
 
     const {
       items,
-      shipping_method,
-      carrier,
-      tracking_number,
+      transport_mode,
+      shipment_date,
       estimated_delivery_date,
+      // 海运信息
+      carrier,
+      vessel_name,
+      voyage_number,
+      container_number,
+      container_type,
+      seal_number,
+      // 空运信息
+      flight_number,
+      awb_number,
+      // 港口/机场
+      port_of_loading,
+      port_of_discharge,
+      // 提单信息
+      bl_number,
+      bl_type,
+      bl_date,
+      // 货代信息
+      freight_forwarder,
+      booking_number,
+      // 日期
+      etd,
+      atd,
+      eta,
+      ata,
+      // 物流追踪
+      tracking_url,
       notes
     } = body
 
@@ -80,11 +106,37 @@ export async function POST(
         shipment_number: shipmentNumber,
         batch_number: nextBatch,
         items,
-        shipping_method,
-        carrier,
-        tracking_number,
+        transport_mode,
+        shipment_date,
         estimated_delivery_date,
-        shipment_status: 'preparing',
+        // 海运信息
+        carrier,
+        vessel_name,
+        voyage_number,
+        container_number,
+        container_type,
+        seal_number,
+        // 空运信息
+        flight_number,
+        awb_number,
+        // 港口/机场
+        port_of_loading,
+        port_of_discharge,
+        // 提单信息
+        bl_number,
+        bl_type,
+        bl_date,
+        // 货代信息
+        freight_forwarder,
+        booking_number,
+        // 日期
+        etd,
+        atd,
+        eta,
+        ata,
+        // 物流追踪
+        tracking_url,
+        status: 'preparing',
         notes,
         created_by: user?.id
       })

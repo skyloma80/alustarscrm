@@ -103,7 +103,7 @@ export async function POST(request: Request) {
           quantity: parseInt(formData.get(`items[${index}][quantity]`) as string) || 0,
           unit: formData.get(`items[${index}][unit]`) || 'PCS',
           target_price: targetPrice ? parseFloat(targetPrice as string) : null,
-          currency: formData.get(`items[${index}][currency]`) || 'USD',
+          currency: 'CNY', // 固定使用人民币
           remarks: formData.get(`items[${index}][remarks]`) || ''
         });
         index++;
@@ -304,7 +304,7 @@ export async function POST(request: Request) {
       required_by_date: body.required_by_date,
       expected_delivery_date: body.expected_delivery_date,
       // items 字段已移除，产品明细存储在 rfq_items 表中
-      currency: body.currency || 'USD',
+      currency: 'CNY', // 固定使用人民币（国内采购）
       incoterm: body.incoterm,
       payment_terms: body.payment_terms,
       port_of_loading: body.port_of_loading,
@@ -349,7 +349,7 @@ export async function POST(request: Request) {
         quantity: item.quantity,
         unit: item.unit || 'PCS',
         target_price: item.target_price || null,
-        currency: item.currency || body.currency || 'USD',
+        currency: 'CNY', // 固定使用人民币
         required_specs: item.required_specs || null,
         sort_order: index,
         remarks: item.remarks || null,

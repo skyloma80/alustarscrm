@@ -1,0 +1,1 @@
+id,supplier_id,bank_name,account_number,account_holder_name,swift_code,iban,currency,is_primary,notes,created_at,updated_at

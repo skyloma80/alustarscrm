@@ -1,0 +1,1 @@
+id,product_id,supplier_id,purchase_order_id,purchase_order_item_id,unit_cost,currency,quantity,total_cost,tax_included,tax_rate,cost_without_tax,order_date,incoterm,lead_time_days,is_active,notes,created_by,created_at,product_sku,product_name

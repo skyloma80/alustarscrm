@@ -206,11 +206,31 @@ export default async function SupplierDetailPage({
 
         {/* Tabs */}
         <Tabs defaultValue="overview" className="w-full">
-          <TabsList>
-            <TabsTrigger value="overview">概览</TabsTrigger>
-            <TabsTrigger value="products">产品</TabsTrigger>
-            <TabsTrigger value="purchase-orders">采购订单</TabsTrigger>
-            <TabsTrigger value="notes">备注</TabsTrigger>
+          <TabsList className="w-full h-auto bg-transparent border-b-2 border-gray-300 rounded-none p-0 justify-start gap-0">
+            <TabsTrigger 
+              value="overview"
+              className="rounded-none border-b-[3px] border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-4 py-3 text-base font-semibold text-gray-700 data-[state=active]:text-primary"
+            >
+              概览
+            </TabsTrigger>
+            <TabsTrigger 
+              value="products"
+              className="rounded-none border-b-[3px] border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-4 py-3 text-base font-semibold text-gray-700 data-[state=active]:text-primary"
+            >
+              产品
+            </TabsTrigger>
+            <TabsTrigger 
+              value="purchase-orders"
+              className="rounded-none border-b-[3px] border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-4 py-3 text-base font-semibold text-gray-700 data-[state=active]:text-primary"
+            >
+              采购订单
+            </TabsTrigger>
+            <TabsTrigger 
+              value="notes"
+              className="rounded-none border-b-[3px] border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-4 py-3 text-base font-semibold text-gray-700 data-[state=active]:text-primary"
+            >
+              备注
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="overview" className="mt-6">

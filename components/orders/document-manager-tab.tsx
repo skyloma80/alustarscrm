@@ -1,12 +1,14 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import { useRouter } from "next/navigation"
+import { createClient } from "@/lib/supabase/client"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
-// import FileManager from "@/components/files/file-manager"
+import { DocumentUploadDialog } from "./document-upload-dialog"
 import { 
   CheckCircle2, 
   Circle, 
@@ -14,7 +16,10 @@ import {
   Upload, 
   FileText,
   Download,
-  Eye
+  Eye,
+  FileCheck,
+  Edit,
+  ExternalLink
 } from "lucide-react"
 import { ORDER_STATUS_LABELS, type OrderStatus } from "@/lib/types/order-management"
 import { cn } from "@/lib/utils"
@@ -54,14 +59,18 @@ interface DocumentManagerTabProps {
   orderNumber: string
   currentStatus: OrderStatus
   onDocumentUpload?: () => void
+  onSwitchToFinance?: () => void  // 切换到财务管理Tab的回调
 }
 
 export function DocumentManagerTab({ 
   orderId, 
   orderNumber, 
   currentStatus,
-  onDocumentUpload 
+  onDocumentUpload,
+  onSwitchToFinance
 }: DocumentManagerTabProps) {
+  const router = useRouter()
+  const supabase = createClient()
   const { toast } = useToast()
   const [loading, setLoading] = useState(true)
   const [requirementsByStatus, setRequirementsByStatus] = useState<Record<string, DocumentRequirement[]>>({})
@@ -69,10 +78,17 @@ export function DocumentManagerTab({
   const [selectedStatus, setSelectedStatus] = useState<OrderStatus>(currentStatus)
   const [showUploadDialog, setShowUploadDialog] = useState(false)
   const [uploadDocType, setUploadDocType] = useState<string>("")
+  const [uploadDocName, setUploadDocName] = useState<string>("")
+  
+  // PI相关状态
+  const [piInfo, setPiInfo] = useState<any>(null)
+  const [loadingPI, setLoadingPI] = useState(false)
+  const [generatingPI, setGeneratingPI] = useState(false)
 
-  // 加载文档要求
+  // 加载文档要求和PI信息
   useEffect(() => {
     fetchDocumentRequirements()
+    fetchPIInfo()
   }, [orderId])
 
   const fetchDocumentRequirements = async () => {
@@ -99,6 +115,82 @@ export function DocumentManagerTab({
     }
   }
 
+  // 获取PI信息
+  const fetchPIInfo = async () => {
+    try {
+      setLoadingPI(true)
+      // 直接查询 invoices 表，查找该订单的PI
+      const { data, error } = await supabase
+        .from('invoices')
+        .select('*')
+        .eq('order_id', orderId)
+        .eq('invoice_type', 'proforma')
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle()
+      
+      if (error) {
+        console.error('查询PI失败:', error)
+        return
+      }
+      
+      if (data) {
+        setPiInfo(data)
+      }
+    } catch (error) {
+      console.error('获取PI信息失败:', error)
+    } finally {
+      setLoadingPI(false)
+    }
+  }
+
+  // 生成或查看PI
+  const handleGeneratePI = async () => {
+    setGeneratingPI(true)
+    try {
+      const response = await fetch(`/api/orders/${orderId}/generate-pi`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({})
+      })
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        if (response.status === 409 && data.existing_invoice) {
+          // 已有PI，直接跳转
+          router.push(`/invoices/${data.existing_invoice.id}`)
+          return
+        }
+        throw new Error(data.error || '生成PI失败')
+      }
+
+      toast({
+        title: "成功",
+        description: `形式发票 ${data.invoice.invoice_number} 已准备就绪`,
+      })
+
+      // 跳转到PI详情页
+      router.push(`/invoices/${data.invoice.id}`)
+    } catch (error: any) {
+      console.error('生成PI失败:', error)
+      toast({
+        title: "生成PI失败",
+        description: error.message || "操作失败",
+        variant: "destructive",
+      })
+    } finally {
+      setGeneratingPI(false)
+    }
+  }
+
+  // 查看PI详情
+  const handleViewPI = () => {
+    if (piInfo?.id) {
+      router.push(`/invoices/${piInfo.id}`)
+    }
+  }
+
   // 处理文档上传成功
   const handleUploadSuccess = () => {
     fetchDocumentRequirements()
@@ -112,14 +204,49 @@ export function DocumentManagerTab({
   }
 
   // 处理文件预览
-  const handlePreview = (file: any) => {
-    // TODO: 实现文件预览
-    window.open(file.path, '_blank')
+  const handlePreview = async (file: any) => {
+    try {
+      const { data } = supabase.storage
+        .from('documents')
+        .getPublicUrl(file.path)
+      
+      if (data?.publicUrl) {
+        window.open(data.publicUrl, '_blank')
+      }
+    } catch (error) {
+      console.error('预览文件失败:', error)
+      toast({
+        title: "预览失败",
+        description: "无法打开文件预览",
+        variant: "destructive"
+      })
+    }
   }
 
   // 处理文件下载
-  const handleDownload = (file: any) => {
-    window.open(file.path, '_blank')
+  const handleDownload = async (file: any) => {
+    try {
+      const { data } = supabase.storage
+        .from('documents')
+        .getPublicUrl(file.path)
+      
+      if (data?.publicUrl) {
+        // 创建隐藏的 a 标签触发下载
+        const link = document.createElement('a')
+        link.href = data.publicUrl
+        link.download = file.file_name
+        document.body.appendChild(link)
+        link.click()
+        document.body.removeChild(link)
+      }
+    } catch (error) {
+      console.error('下载文件失败:', error)
+      toast({
+        title: "下载失败",
+        description: "无法下载文件",
+        variant: "destructive"
+      })
+    }
   }
 
   if (loading) {
@@ -248,70 +375,157 @@ export function DocumentManagerTab({
                   </AccordionTrigger>
                   <AccordionContent>
                     <div className="space-y-4 pt-4">
-                      {requirements.map(req => (
-                        <div key={req.id} className="border rounded-lg p-4">
-                          <div className="flex items-start justify-between">
-                            <div className="flex-1">
-                              <div className="flex items-center gap-2 mb-2">
-                                <h4 className="font-medium">{req.document_name}</h4>
-                                <Badge variant={req.is_required ? "destructive" : "secondary"}>
-                                  {req.is_required ? "必需" : "可选"}
-                                </Badge>
-                                {req.uploaded && (
-                                  <Badge variant="outline" className="text-green-600 border-green-600">
-                                    <CheckCircle2 className="h-3 w-3 mr-1" />
-                                    已上传 ({req.uploaded_count})
+                      {requirements.map(req => {
+                        // 检查是否为PI文档
+                        const isPI = req.document_type === 'proforma_invoice'
+                        
+                        return (
+                          <div key={req.id} className="border rounded-lg p-4">
+                            <div className="flex items-start justify-between">
+                              <div className="flex-1">
+                                <div className="flex items-center gap-2 mb-2">
+                                  <h4 className="font-medium">{req.document_name}</h4>
+                                  <Badge variant={req.is_required ? "destructive" : "secondary"}>
+                                    {req.is_required ? "必需" : "可选"}
                                   </Badge>
+                                  {req.uploaded && (
+                                    <Badge variant="outline" className="text-green-600 border-green-600">
+                                      <CheckCircle2 className="h-3 w-3 mr-1" />
+                                      已上传 ({req.uploaded_count})
+                                    </Badge>
+                                  )}
+                                  {isPI && piInfo && (
+                                    <Badge variant="outline" className="text-blue-600 border-blue-600">
+                                      <FileCheck className="h-3 w-3 mr-1" />
+                                      已生成
+                                    </Badge>
+                                  )}
+                                </div>
+                                {req.description && (
+                                  <p className="text-sm text-muted-foreground mb-3">{req.description}</p>
                                 )}
-                              </div>
-                              {req.description && (
-                                <p className="text-sm text-muted-foreground mb-3">{req.description}</p>
-                              )}
-                              
-                              {/* 已上传的文件列表 */}
-                              {req.files.length > 0 && (
-                                <div className="space-y-2 mb-3">
-                                  {req.files.map(file => (
-                                    <div key={file.id} className="flex items-center gap-2 p-2 bg-gray-50 rounded">
-                                      <FileText className="h-4 w-4 text-gray-500" />
-                                      <span className="text-sm flex-1">{file.file_name}</span>
-                                      <div className="flex items-center gap-1">
-                                        <Button
-                                          variant="ghost"
-                                          size="sm"
-                                          onClick={() => handlePreview(file)}
-                                        >
-                                          <Eye className="h-4 w-4" />
-                                        </Button>
-                                        <Button
-                                          variant="ghost"
-                                          size="sm"
-                                          onClick={() => handleDownload(file)}
-                                        >
-                                          <Download className="h-4 w-4" />
-                                        </Button>
+                                
+                                {/* PI信息展示 */}
+                                {isPI && piInfo && (
+                                  <div className="mb-3 p-3 bg-blue-50 rounded-lg border border-blue-200">
+                                    <div className="grid grid-cols-3 gap-3 text-sm">
+                                      <div>
+                                        <span className="text-muted-foreground">PI编号：</span>
+                                        <span className="font-medium">{piInfo.invoice_number}</span>
+                                      </div>
+                                      <div>
+                                        <span className="text-muted-foreground">日期：</span>
+                                        <span className="font-medium">{piInfo.invoice_date}</span>
+                                      </div>
+                                      <div>
+                                        <span className="text-muted-foreground">金额：</span>
+                                        <span className="font-medium">${piInfo.total_amount?.toFixed(2)}</span>
                                       </div>
                                     </div>
-                                  ))}
-                                </div>
+                                  </div>
+                                )}
+                                
+                                {/* 已上传的文件列表 */}
+                                {req.files.length > 0 && (
+                                  <div className="space-y-2 mb-3">
+                                    {req.files.map(file => (
+                                      <div key={file.id} className="flex items-center gap-2 p-2 bg-gray-50 rounded">
+                                        <FileText className="h-4 w-4 text-gray-500" />
+                                        <span className="text-sm flex-1">{file.file_name}</span>
+                                        <div className="flex items-center gap-1">
+                                          <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            onClick={() => handlePreview(file)}
+                                          >
+                                            <Eye className="h-4 w-4" />
+                                          </Button>
+                                          <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            onClick={() => handleDownload(file)}
+                                          >
+                                            <Download className="h-4 w-4" />
+                                          </Button>
+                                        </div>
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                            
+                            {/* 操作按钮 */}
+                            <div className="flex gap-2 flex-wrap">
+                              {isPI && (
+                                <>
+                                  {piInfo ? (
+                                    <Button
+                                      variant="default"
+                                      size="sm"
+                                      onClick={handleViewPI}
+                                    >
+                                      <Eye className="h-4 w-4 mr-2" />
+                                      查看详情
+                                    </Button>
+                                  ) : (
+                                    <Button
+                                      variant="default"
+                                      size="sm"
+                                      onClick={handleGeneratePI}
+                                      disabled={generatingPI}
+                                    >
+                                      <FileCheck className="h-4 w-4 mr-2" />
+                                      {generatingPI ? '生成中...' : '生成PI'}
+                                    </Button>
+                                  )}
+                                </>
+                              )}
+                              
+                              {/* 财务相关文档：引导去财务管理 */}
+                              {(req.document_type === 'deposit_receipt' || 
+                                req.document_type === 'progress_receipt' || 
+                                req.document_type === 'final_receipt' ||
+                                req.document_type === 'full_payment_receipt') ? (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => {
+                                    if (onSwitchToFinance) {
+                                      onSwitchToFinance()
+                                      toast({
+                                        title: "已切换",
+                                        description: "请在财务管理标签页记录收款并上传凭证",
+                                      })
+                                    } else {
+                                      toast({
+                                        title: "提示",
+                                        description: "请前往【财务管理】标签页记录收款并上传凭证，可以同时填写金额、银行等财务信息",
+                                      })
+                                    }
+                                  }}
+                                >
+                                  <ExternalLink className="h-4 w-4 mr-2" />
+                                  前往财务管理
+                                </Button>
+                              ) : (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => {
+                                    setUploadDocType(req.document_type)
+                                    setUploadDocName(req.document_name)
+                                    setShowUploadDialog(true)
+                                  }}
+                                >
+                                  <Upload className="h-4 w-4 mr-2" />
+                                  上传文档
+                                </Button>
                               )}
                             </div>
                           </div>
-                          
-                          {/* 上传按钮 */}
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => {
-                              setUploadDocType(req.document_type)
-                              setShowUploadDialog(true)
-                            }}
-                          >
-                            <Upload className="h-4 w-4 mr-2" />
-                            {req.uploaded ? "继续上传" : "上传文档"}
-                          </Button>
-                        </div>
-                      ))}
+                        )
+                      })}
                     </div>
                   </AccordionContent>
                 </AccordionItem>
@@ -321,24 +535,20 @@ export function DocumentManagerTab({
         </CardContent>
       </Card>
 
-      {/* 文件上传对话框 - 待实现 */}
-      {showUploadDialog && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <Card className="w-full max-w-md">
-            <CardHeader>
-              <CardTitle>上传文档</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground mb-4">
-                文件上传功能待实现
-              </p>
-              <Button onClick={() => setShowUploadDialog(false)} className="w-full">
-                关闭
-              </Button>
-            </CardContent>
-          </Card>
-        </div>
-      )}
+      {/* 文档上传对话框 */}
+      <DocumentUploadDialog
+        open={showUploadDialog}
+        onOpenChange={setShowUploadDialog}
+        orderId={orderId}
+        documentType={uploadDocType}
+        documentName={uploadDocName}
+        onSuccess={() => {
+          fetchDocumentRequirements()
+          if (onDocumentUpload) {
+            onDocumentUpload()
+          }
+        }}
+      />
     </div>
   )
 }

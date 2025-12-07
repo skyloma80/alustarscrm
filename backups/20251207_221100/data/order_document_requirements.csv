@@ -1,0 +1,25 @@
+id,order_status,document_type,document_name,is_required,sort_order,description,created_at
+5fe8017e-e77c-435a-ae38-1c78d6f348b8,confirmed,proforma_invoice,形式发票（PI）,t,1,客户申请信用证、外汇审批用,2025-12-07 13:42:00.922766+00
+34572206-2be0-42ff-b2e1-21d4c278ce7a,confirmed,customer_po,客户采购订单,t,2,客户正式采购订单,2025-12-07 13:42:00.922766+00
+4ec00bdb-0332-4fcd-9afb-9c240873685c,confirmed,deposit_receipt,预付款凭证,t,3,定金收款凭证,2025-12-07 13:42:00.922766+00
+1c29b155-0cd6-4161-924f-ef7f0ca98e1a,confirmed,sales_contract,销售合同,f,4,与客户签订的合同,2025-12-07 13:42:00.922766+00
+bd4c3597-c5b6-432c-be97-1e709f1927aa,confirmed,customer_email,客户确认邮件,f,5,客户确认订单的邮件,2025-12-07 13:42:00.922766+00
+1dd7e224-b4d0-4b6b-b0df-986591517573,procurement,supplier_purchase_order,供应商采购订单,t,1,向供应商下达的采购订单,2025-12-07 13:42:00.922766+00
+8459c3f6-0dc7-4ff3-bccb-52cbdeb2fb5b,procurement,supplier_contract,供应商合同,f,2,与供应商签订的合同,2025-12-07 13:42:00.922766+00
+56419cb3-54c3-4128-9bff-b1a6b300274b,procurement,payment_voucher,付款凭证,f,3,支付给供应商的款项凭证,2025-12-07 13:42:00.922766+00
+cd65f041-f2da-4862-8dd6-f0a179ca41b8,ready_to_ship,inspection_report,第三方验货报告,t,1,第三方验货机构出具的报告,2025-12-07 13:42:00.922766+00
+632ecde8-72fb-4a4b-865d-857f456538d4,ready_to_ship,quality_report,供应商质检报告,f,2,供应商提供的质检报告,2025-12-07 13:42:00.922766+00
+78f9236f-6959-4410-b8ef-2004806b3ffa,ready_to_ship,product_photos,成品照片,f,3,验货合格的产品照片,2025-12-07 13:42:00.922766+00
+c57d491e-9e6b-4fad-9f59-7ed3f67ab383,shipped,commercial_invoice,商业发票（CI）,t,1,报关和收汇用,2025-12-07 13:42:00.922766+00
+2f6027eb-704c-40cb-86ab-fd6e759b5c07,shipped,packing_list,装箱单,t,2,详细的包装清单,2025-12-07 13:42:00.922766+00
+2be1b565-aa95-41ab-84c7-6d3444b99c4b,shipped,bill_of_lading,提单（B/L或AWB）,t,3,运输单据,2025-12-07 13:42:00.922766+00
+04758a24-b6e8-427d-a485-7a803ccd24a7,shipped,customs_declaration,报关单,t,4,海关报关文件,2025-12-07 13:42:00.922766+00
+802ac343-9aa4-4156-9120-624c83bd41f7,shipped,certificate_of_origin,原产地证,f,5,CO、FTA等原产地证明,2025-12-07 13:42:00.922766+00
+76715b1c-dfaf-4508-ad58-4647f5219edf,shipped,insurance_policy,保险单,f,6,CIF条款需要,2025-12-07 13:42:00.922766+00
+5d935c10-8581-4899-8d2b-80a69a7c495d,shipped,fumigation_certificate,熏蒸证书,f,7,木质包装需要,2025-12-07 13:42:00.922766+00
+fd21ae66-c2c4-49c1-b1a2-1d4320767a8d,shipped,quality_certificate,质检证书,f,8,特定产品需要,2025-12-07 13:42:00.922766+00
+a5f3aadb-f72f-493b-99ec-cff3ff44c4e9,delivered,proof_of_delivery,客户签收单（POD）,t,1,客户签收确认,2025-12-07 13:42:00.922766+00
+b851966b-05fd-46f8-9995-a5339be1da4e,delivered,delivery_photos,到货照片,f,2,货物到达现场照片,2025-12-07 13:42:00.922766+00
+39cc5339-af05-4bf0-8fdc-07d5ea295bc2,delivered,customer_acceptance,客户验收报告,f,3,客户验收确认,2025-12-07 13:42:00.922766+00
+6531e435-8740-4d0f-aa29-87484b996aa0,delivered,final_payment_receipt,尾款凭证,f,4,尾款收款凭证,2025-12-07 13:42:00.922766+00
+52bce97f-4e4b-4e51-8d91-c7a5a610f131,completed,full_payment_receipt,全款收齐凭证,t,1,确认全部款项已收齐,2025-12-07 13:42:00.922766+00

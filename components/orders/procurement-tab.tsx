@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import { useRouter } from "next/navigation"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -12,7 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { ShoppingCart, Link as LinkIcon, Eye } from "lucide-react"
+import { ShoppingCart, Link as LinkIcon, Eye, Unlink } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { format } from "date-fns"
 
@@ -21,8 +22,10 @@ interface PurchaseOrder {
   po_number: string
   supplier_id: string
   suppliers?: { name: string }
-  total_amount: number
-  currency: string
+  subtotal?: number
+  tax_amount?: number
+  grand_total: number
+  currency?: string
   status: string
   created_at: string
 }
@@ -43,15 +46,14 @@ const STATUS_LABELS: Record<string, string> = {
 }
 
 export function ProcurementTab({ orderId, orderNumber }: ProcurementTabProps) {
+  const router = useRouter()
   const { toast } = useToast()
-  const [loading, setLoading] = useState(false)  // 临时改为 false
+  const [loading, setLoading] = useState(true)
   const [linkedPOs, setLinkedPOs] = useState<PurchaseOrder[]>([])
   const [availablePOs, setAvailablePOs] = useState<PurchaseOrder[]>([])
 
   useEffect(() => {
-    // TODO: 实现采购订单 API
-    // fetchPurchaseOrders()
-    // 临时显示空状态
+    fetchPurchaseOrders()
   }, [orderId])
 
   const fetchPurchaseOrders = async () => {
@@ -61,7 +63,7 @@ export function ProcurementTab({ orderId, orderNumber }: ProcurementTabProps) {
       // 获取已关联的采购订单
       const linkedRes = await fetch(`/api/purchase-orders?sales_order_id=${orderId}`)
       const linkedData = await linkedRes.json()
-      setLinkedPOs(linkedData.purchaseOrders || [])
+      setLinkedPOs(Array.isArray(linkedData) ? linkedData : [])
 
       // 获取可关联的采购订单
       const availRes = await fetch(`/api/orders/${orderId}/link-po`)
@@ -97,6 +99,31 @@ export function ProcurementTab({ orderId, orderNumber }: ProcurementTabProps) {
     } catch (error: any) {
       toast({
         title: "关联失败",
+        description: error.message,
+        variant: "destructive"
+      })
+    }
+  }
+
+  const handleUnlink = async (poId: string) => {
+    try {
+      const response = await fetch(`/api/orders/${orderId}/link-po`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ purchase_order_ids: [poId] })
+      })
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.error || '取消关联失败')
+      }
+
+      toast({ title: "已取消关联" })
+      fetchPurchaseOrders()
+    } catch (error: any) {
+      toast({
+        title: "取消关联失败",
         description: error.message,
         variant: "destructive"
       })
@@ -152,7 +179,7 @@ export function ProcurementTab({ orderId, orderNumber }: ProcurementTabProps) {
                     <TableCell className="font-mono">{po.po_number}</TableCell>
                     <TableCell>{po.suppliers?.name || '-'}</TableCell>
                     <TableCell>
-                      {getCurrencySymbol(po.currency)}{po.total_amount.toFixed(2)}
+                      {getCurrencySymbol(po.currency || 'USD')}{(po.grand_total || 0).toFixed(2)}
                     </TableCell>
                     <TableCell>
                       <Badge>{STATUS_LABELS[po.status] || po.status}</Badge>
@@ -161,9 +188,39 @@ export function ProcurementTab({ orderId, orderNumber }: ProcurementTabProps) {
                       {format(new Date(po.created_at), 'yyyy-MM-dd')}
                     </TableCell>
                     <TableCell className="text-right">
-                      <Button variant="ghost" size="sm">
-                        <Eye className="h-4 w-4" />
-                      </Button>
+                      <div className="flex items-center justify-end gap-2">
+                        <Button 
+                          variant="ghost" 
+                          size="sm" 
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            console.log('查看采购订单:', po.id, po.po_number)
+                            if (!po.id) {
+                              toast({
+                                title: "错误",
+                                description: "采购订单ID不存在",
+                                variant: "destructive"
+                              })
+                              return
+                            }
+                            router.push(`/purchase-orders/${po.id}`)
+                          }}
+                          title="查看采购订单"
+                        >
+                          <Eye className="h-4 w-4" />
+                        </Button>
+                        <Button 
+                          variant="ghost" 
+                          size="sm" 
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            handleUnlink(po.id)
+                          }}
+                          title="取消关联"
+                        >
+                          <Unlink className="h-4 w-4 text-destructive" />
+                        </Button>
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -199,20 +256,45 @@ export function ProcurementTab({ orderId, orderNumber }: ProcurementTabProps) {
                     <TableCell className="font-mono">{po.po_number}</TableCell>
                     <TableCell>{po.suppliers?.name || '-'}</TableCell>
                     <TableCell>
-                      {getCurrencySymbol(po.currency)}{po.total_amount.toFixed(2)}
+                      {getCurrencySymbol(po.currency || 'USD')}{(po.grand_total || 0).toFixed(2)}
                     </TableCell>
                     <TableCell>
                       <Badge variant="outline">{STATUS_LABELS[po.status] || po.status}</Badge>
                     </TableCell>
                     <TableCell className="text-right">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleLink(po.id)}
-                      >
-                        <LinkIcon className="h-4 w-4 mr-1" />
-                        关联
-                      </Button>
+                      <div className="flex items-center justify-end gap-2">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            console.log('查看可关联采购订单:', po.id, po.po_number)
+                            if (!po.id) {
+                              toast({
+                                title: "错误",
+                                description: "采购订单ID不存在",
+                                variant: "destructive"
+                              })
+                              return
+                            }
+                            router.push(`/purchase-orders/${po.id}`)
+                          }}
+                          title="查看采购订单"
+                        >
+                          <Eye className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            handleLink(po.id)
+                          }}
+                        >
+                          <LinkIcon className="h-4 w-4 mr-1" />
+                          关联
+                        </Button>
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}

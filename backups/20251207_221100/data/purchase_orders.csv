@@ -1,0 +1,1 @@
+id,po_number,rfq_id,project_id,supplier_id,order_date,expected_delivery_date,buyer_details,supplier_name,supplier_address,supplier_contact,subtotal,tax_rate,tax_amount,grand_total,status,notes,created_by,created_at,updated_at,purpose,currency,paid_amount,payment_terms,payment_due_date,sales_order_id

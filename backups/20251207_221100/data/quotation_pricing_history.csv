@@ -1,0 +1,1 @@
+id,product_id,product_name,product_sku,customer_id,customer_name,quotation_id,unit_price,quantity,currency,cost_at_time,effective_cost,profit_margin,quotation_status,was_accepted,negotiated_price,final_order_value,quoted_at,decision_date,created_at

@@ -1,0 +1,1 @@
+id,order_number,project_id,customer_id,customer_name,quotation_id,status,currency,exchange_rate,incoterm,port_of_loading,port_of_destination,shipping_method,payment_term,total_amount,paid_amount,notes,created_by,order_date,expected_delivery_date,actual_delivery_date,created_at,updated_at,business_model

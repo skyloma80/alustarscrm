@@ -224,7 +224,7 @@ function EditRFQPageContent() {
         const res = await fetch('/api/projects');
         if (res.ok) {
           const data = await res.json();
-          setProjects(data);
+          setProjects(data.projects || data); // 兼容新旧格式
         }
       } catch (error) {
         console.error('Error loading projects:', error);

@@ -131,24 +131,42 @@ export function FileTreeNav({ onSelectPath, selectedPath }: FileTreeNavProps) {
         .select('id, po_number, project_id')
         .order('po_number')
 
+      // 路径清理函数（与文件上传时保持一致）
+      const cleanPathComponent = (str: string): string => {
+        if (!str) return 'unknown'
+        return str
+          .replace(/[/\\?*:|"<>]/g, '-')
+          .replace(/\s+/g, '_')
+          .replace(/[\u4e00-\u9fa5]/g, '')
+          .replace(/[^\w.-]/g, '_')
+          .replace(/_+/g, '_')
+          .replace(/^[._-]+|[._-]+$/g, '')
+          .trim() || 'unknown'
+      }
+
       // 构建树形结构
       const treeData: TreeNode[] = (customers || []).map((customer) => {
         // 优先使用简称，如果没有则使用完整名称
         const customerDisplayName = customer.short_name || customer.name
+        // 清理后的路径（用于匹配存储路径）
+        const customerPathName = cleanPathComponent(customerDisplayName)
         
         const customerProjects = (projects || [])
           .filter((p) => p.customer_id === customer.id)
           .map((project) => {
+            const projectPathName = cleanPathComponent(project.name)
+            
             // 获取该项目的所有产品
             const projectProducts = (productProjectRelations || [])
               .filter((rel: any) => rel.project_id === project.id && rel.products)
               .map((rel: any) => {
                 const product = rel.products
+                const productPathName = cleanPathComponent(product.name)
                 return {
                   id: `product-${product.id}`,
                   name: product.name,
                   type: 'folder' as const,
-                  path: `${customerDisplayName}/${project.name}/products/${product.name}`,
+                  path: `${customerPathName}/${projectPathName}/products/${productPathName}`,
                   customerId: customer.id,
                   projectId: project.id,
                   children: [],
@@ -159,7 +177,7 @@ export function FileTreeNav({ onSelectPath, selectedPath }: FileTreeNavProps) {
               id: `project-${project.id}`,
               name: project.name,
               type: 'project' as const,
-              path: `${customerDisplayName}/${project.name}`,
+              path: `${customerPathName}/${projectPathName}`,
               customerId: customer.id,
               projectId: project.id,
               children: [
@@ -167,7 +185,7 @@ export function FileTreeNav({ onSelectPath, selectedPath }: FileTreeNavProps) {
                   id: `folder-${project.id}-products`,
                   name: 'products',
                   type: 'folder' as const,
-                  path: `${customerDisplayName}/${project.name}/products`,
+                  path: `${customerPathName}/${projectPathName}/products`,
                   customerId: customer.id,
                   projectId: project.id,
                   children: projectProducts, // 添加产品子节点
@@ -176,7 +194,7 @@ export function FileTreeNav({ onSelectPath, selectedPath }: FileTreeNavProps) {
                 id: `folder-${project.id}-rfqs`,
                 name: 'rfqs',
                 type: 'folder' as const,
-                path: `${customerDisplayName}/${project.name}/rfqs`,
+                path: `${customerPathName}/${projectPathName}/rfqs`,
                 customerId: customer.id,
                 projectId: project.id,
                 children: (rfqs || [])
@@ -185,7 +203,7 @@ export function FileTreeNav({ onSelectPath, selectedPath }: FileTreeNavProps) {
                     id: `rfq-${rfq.id}`,
                     name: rfq.rfq_number,
                     type: 'folder' as const,
-                    path: `${customerDisplayName}/${project.name}/rfqs/${rfq.rfq_number}`,
+                    path: `${customerPathName}/${projectPathName}/rfqs/${rfq.rfq_number}`,
                     customerId: customer.id,
                     projectId: project.id,
                     children: [],
@@ -195,7 +213,7 @@ export function FileTreeNav({ onSelectPath, selectedPath }: FileTreeNavProps) {
                 id: `folder-${project.id}-orders`,
                 name: 'orders',
                 type: 'folder' as const,
-                path: `${customerDisplayName}/${project.name}/orders`,
+                path: `${customerPathName}/${projectPathName}/orders`,
                 customerId: customer.id,
                 projectId: project.id,
                 children: (salesOrders || [])
@@ -204,15 +222,24 @@ export function FileTreeNav({ onSelectPath, selectedPath }: FileTreeNavProps) {
                     id: `order-${order.id}`,
                     name: order.order_number,
                     type: 'folder' as const,
-                    path: `${customerDisplayName}/${project.name}/orders/${order.order_number}`,
+                    path: `${customerPathName}/${projectPathName}/orders/${order.order_number}`,
                     customerId: customer.id,
                     projectId: project.id,
                     children: [
                       {
+                        id: `folder-order-${order.id}-pi`,
+                        name: 'pi',
+                        type: 'folder' as const,
+                        path: `${customerPathName}/${projectPathName}/orders/${order.order_number}/pi`,
+                        customerId: customer.id,
+                        projectId: project.id,
+                        children: [],
+                      },
+                      {
                         id: `folder-order-${order.id}-payment_receipts`,
                         name: 'payment_receipts',
                         type: 'folder' as const,
-                        path: `${customerDisplayName}/${project.name}/orders/${order.order_number}/payment_receipts`,
+                        path: `${customerPathName}/${projectPathName}/orders/${order.order_number}/payment_receipts`,
                         customerId: customer.id,
                         projectId: project.id,
                         children: [],
@@ -224,7 +251,7 @@ export function FileTreeNav({ onSelectPath, selectedPath }: FileTreeNavProps) {
                 id: `folder-${project.id}-quotations`,
                 name: 'quotations',
                 type: 'folder' as const,
-                path: `${customerDisplayName}/${project.name}/quotations`,
+                path: `${customerPathName}/${projectPathName}/quotations`,
                 customerId: customer.id,
                 projectId: project.id,
                 children: (quotations || [])
@@ -233,7 +260,7 @@ export function FileTreeNav({ onSelectPath, selectedPath }: FileTreeNavProps) {
                     id: `quotation-${quotation.id}`,
                     name: quotation.quotation_number,
                     type: 'folder' as const,
-                    path: `${customerDisplayName}/${project.name}/quotations/${quotation.quotation_number}`,
+                    path: `${customerPathName}/${projectPathName}/quotations/${quotation.quotation_number}`,
                     customerId: customer.id,
                     projectId: project.id,
                     children: [],
@@ -247,7 +274,7 @@ export function FileTreeNav({ onSelectPath, selectedPath }: FileTreeNavProps) {
           id: `customer-${customer.id}`,
           name: customer.short_name || customer.name, // 优先显示简称
           type: 'customer' as const,
-          path: customerDisplayName, // 路径也使用简称
+          path: customerPathName, // 使用清理后的路径
           customerId: customer.id,
           children: customerProjects,
         }

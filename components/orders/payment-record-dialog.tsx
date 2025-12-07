@@ -78,6 +78,8 @@ export function PaymentRecordDialog({
         uploadedFiles.forEach(file => {
           uploadFormData.append('files', file)
         })
+        // 传递付款类型，以便API设置正确的document_type
+        uploadFormData.append('payment_type', formData.payment_type)
 
         const uploadResponse = await fetch(`/api/orders/${orderId}/receipts/upload`, {
           method: 'POST',

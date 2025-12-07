@@ -40,7 +40,6 @@ import {
 import { useToast } from "@/hooks/use-toast"
 import { format } from "date-fns"
 import { PaymentRecordDialog } from "./payment-record-dialog"
-import { InvoiceListDialog } from "./invoice-list-dialog"
 
 interface Payment {
   id: string
@@ -108,7 +107,6 @@ export function FinanceManagerTab({
   const [statistics, setStatistics] = useState<Statistics | null>(null)
   const [showRecordDialog, setShowRecordDialog] = useState(false)
   const [showVerifyDialog, setShowVerifyDialog] = useState(false)
-  const [showInvoiceDialog, setShowInvoiceDialog] = useState(false)
   const [selectedPayment, setSelectedPayment] = useState<Payment | null>(null)
   const [verifyAction, setVerifyAction] = useState<'approve' | 'reject'>('approve')
   const [rejectReason, setRejectReason] = useState('')
@@ -148,33 +146,6 @@ export function FinanceManagerTab({
     fetchPayments()
     if (onPaymentUpdate) {
       onPaymentUpdate()
-    }
-  }
-
-  const handleGeneratePI = async () => {
-    try {
-      const response = await fetch(`/api/orders/${orderId}/generate-pi`, {
-        method: 'POST'
-      })
-
-      const data = await response.json()
-
-      if (!response.ok) {
-        throw new Error(data.error || '生成失败')
-      }
-
-      toast({
-        title: "生成成功",
-        description: `形式发票 ${data.invoice.invoice_number} 已创建`
-      })
-
-      setShowInvoiceDialog(false)
-    } catch (error: any) {
-      toast({
-        title: "生成失败",
-        description: error.message,
-        variant: "destructive"
-      })
     }
   }
 
@@ -427,16 +398,10 @@ export function FinanceManagerTab({
                 管理订单的收款记录和凭证
               </CardDescription>
             </div>
-            <div className="flex gap-2">
-              <Button variant="outline" onClick={() => setShowInvoiceDialog(true)}>
-                <FileText className="h-4 w-4 mr-2" />
-                发票管理
-              </Button>
-              <Button onClick={() => setShowRecordDialog(true)}>
-                <Plus className="h-4 w-4 mr-2" />
-                记录收款
-              </Button>
-            </div>
+            <Button onClick={() => setShowRecordDialog(true)}>
+              <Plus className="h-4 w-4 mr-2" />
+              记录收款
+            </Button>
           </div>
         </CardHeader>
         <CardContent>
@@ -575,15 +540,6 @@ export function FinanceManagerTab({
         orderNumber={orderNumber}
         orderCurrency={orderCurrency}
         onSuccess={handleRecordSuccess}
-      />
-
-      {/* 发票管理对话框 */}
-      <InvoiceListDialog
-        open={showInvoiceDialog}
-        onOpenChange={setShowInvoiceDialog}
-        orderId={orderId}
-        orderNumber={orderNumber}
-        onGeneratePI={handleGeneratePI}
       />
 
       {/* 审核对话框 */}

@@ -1,0 +1,1 @@
+id,purchase_order_id,payment_type,amount,currency,payment_date,payment_method,bank_name,account_number,transaction_reference,receipt_file_id,receipt_file_path,verification_status,verified_by,verified_at,rejection_reason,notes,created_at,created_by,updated_at

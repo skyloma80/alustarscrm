@@ -22,7 +22,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { Search, Plus, Eye, Edit, ChevronLeft, ChevronRight, FileText, Trash2 } from "lucide-react"
+import { Search, Plus, Eye, Edit, ChevronLeft, ChevronRight, FileText, Trash2, Download } from "lucide-react"
 import { format } from "date-fns"
 import Link from "next/link"
 import { useToast } from "@/hooks/use-toast"

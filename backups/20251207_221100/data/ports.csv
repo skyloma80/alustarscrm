@@ -1,0 +1,35 @@
+id,code,name,name_cn,country,country_cn,city,type,is_active,sort_order,description,created_at,updated_at
+1de91170-0745-48dc-904a-6c96f4082d28,CNSHA,Shanghai,上海港,China,中国,Shanghai,Sea Port,t,1,,2025-12-07 13:37:11.666557+00,2025-12-07 13:37:11.666557+00
+f681ca40-45c0-4d53-98b9-6ef5fa08b249,CNNGB,Ningbo,宁波港,China,中国,Ningbo,Sea Port,t,2,,2025-12-07 13:37:11.666557+00,2025-12-07 13:37:11.666557+00
+42194985-458b-431a-9815-4c00f35ae4e4,CNLYG,Lianyungang,连云港,China,中国,Lianyungang,Sea Port,t,3,,2025-12-07 13:37:11.666557+00,2025-12-07 13:37:11.666557+00
+6d2a42d0-395b-429e-b59d-63304bfc6375,CNSHK,Shenzhen/Shekou,深圳/蛇口,China,中国,Shenzhen,Sea Port,t,4,,2025-12-07 13:37:11.666557+00,2025-12-07 13:37:11.666557+00
+9e6b5f75-695f-4a76-8fb2-6c0cd21bc4ac,CNCAN,Guangzhou,广州港,China,中国,Guangzhou,Sea Port,t,5,,2025-12-07 13:37:11.666557+00,2025-12-07 13:37:11.666557+00
+0e6ae135-8522-459a-8a50-7624a4e3e1ba,CNFOC,Fuzhou,福州港,China,中国,Fuzhou,Sea Port,t,6,,2025-12-07 13:37:11.666557+00,2025-12-07 13:37:11.666557+00
+b21f9f9d-365f-4041-b1a1-dde3edebab6e,CNXMN,Xiamen,厦门港,China,中国,Xiamen,Sea Port,t,7,,2025-12-07 13:37:11.666557+00,2025-12-07 13:37:11.666557+00
+05a4547a-9347-4165-9b7c-130fb9b6a258,CNTXG,Tianjin,天津港,China,中国,Tianjin,Sea Port,t,8,,2025-12-07 13:37:11.666557+00,2025-12-07 13:37:11.666557+00
+e78b386f-ef37-415f-8304-7ff33a91ff99,CNTAO,Qingdao,青岛港,China,中国,Qingdao,Sea Port,t,9,,2025-12-07 13:37:11.666557+00,2025-12-07 13:37:11.666557+00
+5e152f00-b92d-4472-a03a-51b3fedabf65,CNDLC,Dalian,大连港,China,中国,Dalian,Sea Port,t,10,,2025-12-07 13:37:11.666557+00,2025-12-07 13:37:11.666557+00
+c7408b07-d20c-42d1-b4df-a8e4054aa133,USLAX,Los Angeles,洛杉矶港,United States,美国,Los Angeles,Sea Port,t,20,,2025-12-07 13:37:11.666557+00,2025-12-07 13:37:11.666557+00
+8e5d94e3-9f54-4073-b9bb-9c91eb2bd9c8,USLGB,Long Beach,长滩港,United States,美国,Long Beach,Sea Port,t,21,,2025-12-07 13:37:11.666557+00,2025-12-07 13:37:11.666557+00
+6cb501a4-8ec8-4c34-93f6-cb66da5f122e,USNYC,New York,纽约港,United States,美国,New York,Sea Port,t,22,,2025-12-07 13:37:11.666557+00,2025-12-07 13:37:11.666557+00
+094fb5b3-a7b7-401d-86b0-472a01242b83,USSEA,Seattle,西雅图港,United States,美国,Seattle,Sea Port,t,23,,2025-12-07 13:37:11.666557+00,2025-12-07 13:37:11.666557+00
+658329ef-de66-4afd-ab21-465a1e79d0a1,USOAK,Oakland,奥克兰港,United States,美国,Oakland,Sea Port,t,24,,2025-12-07 13:37:11.666557+00,2025-12-07 13:37:11.666557+00
+ae481b20-422c-4d1b-b98b-bf1b09565256,USSAV,Savannah,萨凡纳港,United States,美国,Savannah,Sea Port,t,25,,2025-12-07 13:37:11.666557+00,2025-12-07 13:37:11.666557+00
+4297650f-1dc6-436f-8fb6-2fa143997847,NLRTM,Rotterdam,鹿特丹港,Netherlands,荷兰,Rotterdam,Sea Port,t,30,,2025-12-07 13:37:11.666557+00,2025-12-07 13:37:11.666557+00
+9421e6a1-7da4-4802-9907-bd66a34111ff,DEHAM,Hamburg,汉堡港,Germany,德国,Hamburg,Sea Port,t,31,,2025-12-07 13:37:11.666557+00,2025-12-07 13:37:11.666557+00
+0eea3599-4880-4078-b30e-d0f7ee506538,BEANR,Antwerp,安特卫普港,Belgium,比利时,Antwerp,Sea Port,t,32,,2025-12-07 13:37:11.666557+00,2025-12-07 13:37:11.666557+00
+0c603ddb-1778-4685-901c-0c9a83ba1062,GBFXT,Felixstowe,费利克斯托港,United Kingdom,英国,Felixstowe,Sea Port,t,33,,2025-12-07 13:37:11.666557+00,2025-12-07 13:37:11.666557+00
+628b6c9d-fec2-472f-af4d-77bad665f324,GBLGP,London Gateway,伦敦门户港,United Kingdom,英国,London,Sea Port,t,34,,2025-12-07 13:37:11.666557+00,2025-12-07 13:37:11.666557+00
+33715990-6093-406a-a4d5-f21ba07ecbe4,SGSIN,Singapore,新加坡港,Singapore,新加坡,Singapore,Sea Port,t,40,,2025-12-07 13:37:11.666557+00,2025-12-07 13:37:11.666557+00
+a6f8b475-aff6-4c5e-80d2-298f22333b59,MYPKG,Port Klang,巴生港,Malaysia,马来西亚,Port Klang,Sea Port,t,41,,2025-12-07 13:37:11.666557+00,2025-12-07 13:37:11.666557+00
+f0cc3627-4a24-4275-9338-59011efe0197,THBKK,Bangkok,曼谷港,Thailand,泰国,Bangkok,Sea Port,t,42,,2025-12-07 13:37:11.666557+00,2025-12-07 13:37:11.666557+00
+32ba4f1a-a5eb-48e3-b0c9-18bd596bc007,VNCLI,Haiphong,海防港,Vietnam,越南,Haiphong,Sea Port,t,43,,2025-12-07 13:37:11.666557+00,2025-12-07 13:37:11.666557+00
+6a385720-b696-4232-b707-ec16c5da5fc1,VNSGN,Ho Chi Minh,胡志明港,Vietnam,越南,Ho Chi Minh,Sea Port,t,44,,2025-12-07 13:37:11.666557+00,2025-12-07 13:37:11.666557+00
+76eed80e-97f1-4a54-9d20-aafcca008175,JPYOK,Yokohama,横滨港,Japan,日本,Yokohama,Sea Port,t,50,,2025-12-07 13:37:11.666557+00,2025-12-07 13:37:11.666557+00
+b248167f-6a4d-4386-86ee-30fa45e9a3c9,JPTYO,Tokyo,东京港,Japan,日本,Tokyo,Sea Port,t,51,,2025-12-07 13:37:11.666557+00,2025-12-07 13:37:11.666557+00
+fa6fb386-b25d-4aba-a5be-eefc127ce56d,KRPUS,Busan,釜山港,South Korea,韩国,Busan,Sea Port,t,52,,2025-12-07 13:37:11.666557+00,2025-12-07 13:37:11.666557+00
+afd3a7ea-3dd6-453a-a9c5-dad7abd7640d,KRINC,Incheon,仁川港,South Korea,韩国,Incheon,Sea Port,t,53,,2025-12-07 13:37:11.666557+00,2025-12-07 13:37:11.666557+00
+0cee48c4-a272-4381-a100-99eb0875d33e,AEJEA,Jebel Ali,杰贝阿里港,United Arab Emirates,阿联酋,Dubai,Sea Port,t,60,,2025-12-07 13:37:11.666557+00,2025-12-07 13:37:11.666557+00
+8473583b-03a1-41cb-8f3c-b9217f572f00,AEDXB,Dubai,迪拜港,United Arab Emirates,阿联酋,Dubai,Sea Port,t,61,,2025-12-07 13:37:11.666557+00,2025-12-07 13:37:11.666557+00
+0aeb3e19-4f6c-4d98-8a48-b7948a3782af,AUSYD,Sydney,悉尼港,Australia,澳大利亚,Sydney,Sea Port,t,70,,2025-12-07 13:37:11.666557+00,2025-12-07 13:37:11.666557+00
+9865f720-fa3f-48b8-99ce-093b4cb1479a,AUMEL,Melbourne,墨尔本港,Australia,澳大利亚,Melbourne,Sea Port,t,71,,2025-12-07 13:37:11.666557+00,2025-12-07 13:37:11.666557+00

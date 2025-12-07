@@ -1,0 +1,1 @@
+id,invoice_type,invoice_number,order_id,shipment_id,invoice_date,due_date,customer_info,items,subtotal,tax_amount,total_amount,currency,payment_terms,incoterm,delivery_terms,status,file_path,notes,created_by,created_at,updated_at,additional_charges,additional_amount,document_path,document_url

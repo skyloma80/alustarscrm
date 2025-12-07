@@ -9,6 +9,12 @@ export async function POST(
 
   try {
     const { id: rfqId } = await params;
+    
+    // 获取请求体参数
+    const body = await request.json().catch(() => ({}));
+    const defaultProfitMargin = body.profit_margin || 0.20; // 默认20%利润率
+    
+    console.log('📊 使用利润率:', (defaultProfitMargin * 100).toFixed(0) + '%');
 
     // 1. 获取当前用户
     const { data: { user }, error: userError } = await supabase.auth.getUser();
@@ -108,7 +114,7 @@ export async function POST(
         project_id: rfq.project_id,
         customer_id: customerId,
         customer_name: customerName,
-        currency: rfq.currency || customerCurrency,
+        currency: customerCurrency, // ✅ 使用客户的货币（对外报价），RFQ的CNY仅用于国内采购
         incoterm: rfq.incoterm || 'FOB',
         payment_term: rfq.payment_terms || 'T/T',
         port_of_loading: rfq.port_of_loading,
@@ -157,9 +163,13 @@ export async function POST(
           .maybeSingle();
 
         if (costRecord) {
-          // 有采购历史，使用真实成本 + 20% 利润率
+          // 有采购历史，使用真实成本 + 利润率
           const cost = costRecord.unit_cost;
-          const profitMargin = 0.20; // 20% 利润率
+          const profitMargin = defaultProfitMargin; // 使用传入的利润率
+          
+          // ⚠️ 注意：成本是CNY（国内采购统一CNY），报价单可能是其他货币（如EUR/USD）
+          // 如果报价单货币 != CNY，需要用户手动调整价格或应用汇率
+          // 这里仅做数值计算，不做货币转换
           unitPrice = cost * (1 + profitMargin);
           
           const supplier = costRecord.suppliers as any;

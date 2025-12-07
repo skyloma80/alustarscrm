@@ -54,6 +54,7 @@ import {
 import { format } from "date-fns"
 import Link from "next/link"
 import { useToast } from "@/hooks/use-toast"
+import { PaymentManagerTab } from "@/components/purchase-orders/payment-manager-tab"
 
 interface PurchaseOrder {
   id: string
@@ -629,6 +630,14 @@ export default function PurchaseOrderDetailPage() {
               </div>
             </CardContent>
           </Card>
+
+          {/* 付款管理 */}
+          <div className="mt-8">
+            <PaymentManagerTab 
+              purchaseOrderId={po.id} 
+              poNumber={po.po_number}
+            />
+          </div>
 
           {/* 备注 */}
           {filterNotes(po.notes) && (

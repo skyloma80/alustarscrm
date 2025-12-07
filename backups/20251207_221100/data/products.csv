@@ -1,0 +1,1 @@
+id,sku,part_number,name,name_cn,description,description_cn,category_id,project_id,supplier_id,specs,unit,moq,price_with_tax,price_without_tax,tax_refund_rate,currency,packaging_info,weight,volume,images,attachments,hs_code,tags,status,notes,ai_status,ai_result,excel_sheets,excel_rows,excel_columns,excel_has_headers,extraction_metadata,created_at,updated_at

@@ -15,21 +15,19 @@ import {
   Briefcase,
   Ruler,
   Shield,
-  Truck,
-  FileCheck
+  Truck
 } from "lucide-react"
 import { PortsConfig } from "@/components/settings/ports-config"
-import { IncotermsConfig } from "@/components/settings/incoterms-config"
-import { ShippingMethodsConfig } from "@/components/settings/shipping-methods-config"
+import { IncotermsConfig } from "@/components/settings/incoterms-config-new"
+import { ShippingMethodsConfig } from "@/components/settings/shipping-methods-config-new"
 import { PaymentTermsConfig } from "@/components/settings/payment-terms-config"
-import { PackingTypesConfig } from "@/components/settings/packing-types-config"
-import { ContainerTypesConfig } from "@/components/settings/container-types-config"
+import { PackingTypesConfig } from "@/components/settings/packing-types-config-new"
+import { ContainerTypesConfig } from "@/components/settings/container-types-config-new"
 import { CertificationsConfig } from "@/components/settings/certifications-config"
-import { TradeTypesConfig } from "@/components/settings/trade-types-config"
-import { UnitsOfMeasurementConfig } from "@/components/settings/units-of-measurement-config"
-import { InsuranceTypesConfig } from "@/components/settings/insurance-types-config"
+import { TradeTypesConfig } from "@/components/settings/trade-types-config-new"
+import { UnitsOfMeasurementConfig } from "@/components/settings/units-of-measurement-config-new"
+import { InsuranceTypesConfig } from "@/components/settings/insurance-types-config-new"
 import { ShippingLinesConfig } from "@/components/settings/shipping-lines-config"
-import { CustomsDocumentsConfig } from "@/components/settings/customs-documents-config"
 
 type ConfigSection = 
   | "ports"
@@ -43,7 +41,6 @@ type ConfigSection =
   | "units"
   | "insurance-types"
   | "shipping-lines"
-  | "customs-documents"
 
 interface NavItem {
   id: ConfigSection
@@ -63,7 +60,6 @@ const NAV_ITEMS: NavItem[] = [
   { id: "units", label: "Units of Measurement", icon: Ruler },
   { id: "insurance-types", label: "Insurance Types", icon: Shield },
   { id: "shipping-lines", label: "Shipping Lines", icon: Truck },
-  { id: "customs-documents", label: "Customs Documents", icon: FileCheck },
 ]
 
 export default function ConfigPage() {
@@ -93,8 +89,6 @@ export default function ConfigPage() {
         return <InsuranceTypesConfig />
       case "shipping-lines":
         return <ShippingLinesConfig />
-      case "customs-documents":
-        return <CustomsDocumentsConfig />
       default:
         return <PortsConfig />
     }

@@ -155,12 +155,13 @@ export function FilesContent() {
 
   // 加载文件
   const loadFiles = useCallback(async (pathPrefix?: string, nodeType?: string) => {
-    // 清理路径：确保与存储路径格式一致（空格→下划线，移除特殊字符）
+    // 清理路径：确保与存储路径格式一致（空格→下划线，移除中文和特殊字符）
     const cleanPathForQuery = (path: string): string => {
       return path.split('/').map(part => {
         return part
-          .replace(/\s+/g, '_')               // 空格替换为下划线
           .replace(/[/\\?*:|"<>]/g, '-')     // 替换文件系统不允许的字符
+          .replace(/\s+/g, '_')               // 空格替换为下划线
+          .replace(/[\u4e00-\u9fa5]/g, '')    // 移除中文字符（与上传时保持一致）
           .replace(/[^\w.-]/g, '_')           // 其他非字母数字的字符替换为下划线
           .replace(/_+/g, '_')                // 多个连续下划线合并为一个
           .replace(/^[._-]+|[._-]+$/g, '')    // 移除开头和结尾的特殊字符
@@ -193,7 +194,17 @@ export function FilesContent() {
 
       const { data, error } = await query
 
-      if (error) throw error
+      if (error) {
+        console.error('❌ 查询文件失败:', {
+          error,
+          message: error.message,
+          details: error.details,
+          hint: error.hint,
+          code: error.code,
+          pathPrefix: cleanedPathPrefix
+        })
+        throw error
+      }
 
       // 根据节点类型过滤文件
       let filteredData = data || []
