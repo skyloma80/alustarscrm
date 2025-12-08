@@ -22,20 +22,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { Search, Plus, Eye, Edit, ChevronLeft, ChevronRight, FileText, Trash2, Download } from "lucide-react"
+import { Search, Plus, ChevronLeft, ChevronRight, FileSpreadsheet } from "lucide-react"
 import { format } from "date-fns"
-import Link from "next/link"
 import { useToast } from "@/hooks/use-toast"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 
 const statusColors: Record<string, string> = {
   draft: "bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200",
@@ -83,9 +73,7 @@ export default function OrdersPage() {
   const [customers, setCustomers] = useState<any[]>([])
   const [projects, setProjects] = useState<any[]>([])
 
-  // Delete Dialog
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
-  const [orderToDelete, setOrderToDelete] = useState<any>(null)
+  const [exporting, setExporting] = useState(false)
 
   useEffect(() => {
     loadFilterOptions()
@@ -155,42 +143,6 @@ export default function OrdersPage() {
     }
   }
 
-  const handleDelete = async () => {
-    if (!orderToDelete) return
-
-    try {
-      const response = await fetch(`/api/orders/${orderToDelete.id}`, {
-        method: 'DELETE',
-      })
-
-      const data = await response.json()
-
-      if (data.success) {
-        toast({
-          title: "删除成功",
-          description: `订单 ${orderToDelete.order_number} 已删除`,
-        })
-        loadOrders()
-      } else {
-        toast({
-          title: "删除失败",
-          description: data.error || "无法删除订单",
-          variant: "destructive",
-        })
-      }
-    } catch (error: any) {
-      console.error("Error deleting order:", error)
-      toast({
-        title: "删除失败",
-        description: error.message,
-        variant: "destructive",
-      })
-    } finally {
-      setDeleteDialogOpen(false)
-      setOrderToDelete(null)
-    }
-  }
-
   const getCurrencySymbol = (curr: string) => {
     const symbols: { [key: string]: string } = {
       'USD': '$',
@@ -205,21 +157,23 @@ export default function OrdersPage() {
 
   return (
     <MainLayout>
-      <div className="container mx-auto py-6 space-y-6">
+      <div className="p-8">
         {/* Header */}
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-3xl font-bold">销售订单</h1>
-            <p className="text-muted-foreground mt-1">管理所有销售订单</p>
+        <div className="mb-8">
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-3xl font-bold">销售订单</h1>
+              <p className="text-muted-foreground mt-1">管理所有销售订单</p>
+            </div>
+            <Button onClick={() => router.push('/orders/new')} size="sm">
+              <Plus className="mr-2 h-4 w-4" />
+              新建
+            </Button>
           </div>
-          <Button onClick={() => router.push('/orders/new')}>
-            <Plus className="mr-2 h-4 w-4" />
-            新建订单
-          </Button>
         </div>
 
         {/* Status Tabs */}
-        <div className="flex gap-2 overflow-x-auto pb-2">
+        <div className="flex gap-2 overflow-x-auto pb-2 mb-6">
           {[
             { value: "all", label: "全部" },
             { value: "draft", label: "草稿" },
@@ -244,126 +198,120 @@ export default function OrdersPage() {
           ))}
         </div>
 
-        {/* Filters */}
-        <div className="flex flex-col md:flex-row gap-4">
-          <div className="flex-1 relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="搜索订单号或客户名称..."
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value)
-                setPage(1)
-              }}
-              className="pl-10"
-            />
-          </div>
-          <Select
-            value={customerFilter}
-            onValueChange={(value) => {
-              setCustomerFilter(value)
-              setPage(1)
-            }}
-          >
-            <SelectTrigger className="w-full md:w-[200px]">
-              <SelectValue placeholder="筛选客户" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">全部客户</SelectItem>
-              {customers.map((customer) => (
-                <SelectItem key={customer.id} value={customer.id}>
-                  {customer.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select
-            value={projectFilter}
-            onValueChange={(value) => {
-              setProjectFilter(value)
-              setPage(1)
-            }}
-          >
-            <SelectTrigger className="w-full md:w-[200px]">
-              <SelectValue placeholder="筛选项目" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">全部项目</SelectItem>
-              {projects.map((project) => (
-                <SelectItem key={project.id} value={project.id}>
-                  {project.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
         {/* Table */}
-        <div className="border rounded-lg">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>订单号</TableHead>
-                <TableHead>客户</TableHead>
-                <TableHead>项目</TableHead>
-                <TableHead>订单日期</TableHead>
-                <TableHead>预计交货</TableHead>
-                <TableHead className="text-right">订单金额</TableHead>
-                <TableHead>状态</TableHead>
-                <TableHead className="text-right">操作</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {loading ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>订单列表</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {/* Filters */}
+            <div className="pb-6 mb-6 border-b">
+              <div className="flex flex-col lg:flex-row gap-4">
+                <div className="flex-1 relative">
+                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    placeholder="搜索订单号或客户名称..."
+                    value={search}
+                    onChange={(e) => {
+                      setSearch(e.target.value)
+                      setPage(1)
+                    }}
+                    className="pl-10"
+                  />
+                </div>
+                <Select
+                  value={customerFilter}
+                  onValueChange={(value) => {
+                    setCustomerFilter(value)
+                    setPage(1)
+                  }}
+                >
+                  <SelectTrigger className="w-full lg:w-[180px]">
+                    <SelectValue placeholder="筛选客户" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">全部客户</SelectItem>
+                    {customers.map((customer) => (
+                      <SelectItem key={customer.id} value={customer.id}>
+                        {customer.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Select
+                  value={projectFilter}
+                  onValueChange={(value) => {
+                    setProjectFilter(value)
+                    setPage(1)
+                  }}
+                >
+                  <SelectTrigger className="w-full lg:w-[180px]">
+                    <SelectValue placeholder="筛选项目" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">全部项目</SelectItem>
+                    {projects.map((project) => (
+                      <SelectItem key={project.id} value={project.id}>
+                        {project.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={exporting || orders.length === 0}
+                >
+                  <FileSpreadsheet className="mr-2 h-4 w-4" />
+                  导出
+                </Button>
+              </div>
+            </div>
+            
+            <Table>
+              <TableHeader>
                 <TableRow>
-                  <TableCell colSpan={8} className="text-center py-8">
-                    <div className="flex items-center justify-center">
-                      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-                      <span className="ml-2">加载中...</span>
-                    </div>
-                  </TableCell>
+                  <TableHead className="font-semibold">订单号</TableHead>
+                  <TableHead className="font-semibold">客户</TableHead>
+                  <TableHead className="font-semibold">项目</TableHead>
+                  <TableHead className="font-semibold">订单日期</TableHead>
+                  <TableHead className="font-semibold">预计交货</TableHead>
+                  <TableHead className="text-right font-semibold">订单金额</TableHead>
+                  <TableHead className="font-semibold">状态</TableHead>
                 </TableRow>
-              ) : orders.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
-                    暂无订单数据
-                  </TableCell>
-                </TableRow>
-              ) : (
-                orders.map((order) => (
-                  <TableRow key={order.id}>
-                    <TableCell>
-                      <Link
-                        href={`/orders/${order.id}`}
-                        className="font-medium text-blue-600 hover:underline"
-                      >
+              </TableHeader>
+              <TableBody>
+                {loading ? (
+                  <TableRow>
+                    <TableCell colSpan={7} className="text-center py-12">
+                      <div className="flex flex-col items-center gap-2">
+                        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+                        <p className="text-muted-foreground">加载中...</p>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ) : orders.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={7} className="text-center py-12">
+                      <p className="text-muted-foreground">暂无订单数据</p>
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  orders.map((order) => (
+                    <TableRow 
+                      key={order.id}
+                      className="hover:bg-muted/50 cursor-pointer"
+                      onClick={() => router.push(`/orders/${order.id}`)}
+                    >
+                      <TableCell className="font-medium">
                         {order.order_number}
-                      </Link>
-                    </TableCell>
-                    <TableCell>
-                      {order.customer_id ? (
-                        <Link
-                          href={`/customers/${order.customer_id}`}
-                          className="text-primary hover:underline"
-                        >
-                          {order.customer_name}
-                        </Link>
-                      ) : (
-                        order.customer_name
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      {order.projects ? (
-                        <Link
-                          href={`/projects/${order.project_id}`}
-                          className="text-primary hover:underline"
-                        >
-                          {order.projects.name}
-                        </Link>
-                      ) : (
-                        "-"
-                      )}
-                    </TableCell>
+                      </TableCell>
+                      <TableCell>
+                        {order.customer_name || "-"}
+                      </TableCell>
+                      <TableCell>
+                        {order.projects?.name || "-"}
+                      </TableCell>
                     <TableCell>
                       {order.order_date ? format(new Date(order.order_date), "yyyy-MM-dd") : "-"}
                     </TableCell>
@@ -376,105 +324,60 @@ export default function OrdersPage() {
                       {getCurrencySymbol(order.currency)}
                       {order.total_amount?.toFixed(2) || "0.00"}
                     </TableCell>
-                    <TableCell>
-                      <Badge className={statusColors[order.status] || statusColors.draft}>
-                        {statusLabels[order.status] || order.status}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => router.push(`/orders/${order.id}`)}
-                          title="查看详情"
-                        >
-                          <Eye className="h-4 w-4" />
-                        </Button>
-                        {order.status === 'draft' && (
-                          <>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => router.push(`/orders/${order.id}/edit`)}
-                              title="编辑"
-                            >
-                              <Edit className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => {
-                                setOrderToDelete(order)
-                                setDeleteDialogOpen(true)
-                              }}
-                              title="删除"
-                              className="text-red-600 hover:text-red-700"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </>
-                        )}
-                      </div>
-                    </TableCell>
+                      <TableCell>
+                        <Badge className={statusColors[order.status] || statusColors.draft}>
+                          {statusLabels[order.status] || order.status}
+                        </Badge>
+                      </TableCell>
                   </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </div>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
 
-        {/* Pagination */}
-        {!loading && totalPages > 1 && (
-          <div className="flex items-center justify-between">
-            <p className="text-sm text-muted-foreground">
-              共 {total} 条记录，第 {page} / {totalPages} 页
-            </p>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setPage(page - 1)}
-                disabled={page === 1}
-              >
-                <ChevronLeft className="h-4 w-4" />
-                上一页
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setPage(page + 1)}
-                disabled={page === totalPages}
-              >
-                下一页
-                <ChevronRight className="h-4 w-4" />
-              </Button>
-            </div>
-          </div>
-        )}
+              {/* Pagination */}
+              <div className="flex items-center justify-between pt-6 mt-6 border-t">
+                <div className="text-sm text-muted-foreground">
+                  <span className="font-medium text-foreground">{total}</span> results
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setPage(page - 1)}
+                    disabled={page === 1}
+                  >
+                    Previous
+                  </Button>
+                  <div className="flex items-center gap-1">
+                    {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                      const pageNum = i + 1
+                      return (
+                        <Button
+                          key={pageNum}
+                          variant={page === pageNum ? "default" : "outline"}
+                          size="sm"
+                          onClick={() => setPage(pageNum)}
+                          className="w-8"
+                        >
+                          {pageNum}
+                        </Button>
+                      )
+                    })}
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setPage(page + 1)}
+                    disabled={page === totalPages}
+                  >
+                    Next
+                  </Button>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
       </div>
-
-      {/* Delete Confirmation Dialog */}
-      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>确认删除</AlertDialogTitle>
-            <AlertDialogDescription>
-              确定要删除订单 <strong>{orderToDelete?.order_number}</strong> 吗？
-              此操作无法撤销。
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>取消</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleDelete}
-              className="bg-red-600 hover:bg-red-700"
-            >
-              删除
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </MainLayout>
   )
 }

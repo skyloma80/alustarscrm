@@ -1,4 +1,4 @@
-﻿-- =====================================================
+-- =====================================================
 -- Migration: 046
 -- Table: shipments
 -- Dependency Level: 4
@@ -38,7 +38,7 @@ CREATE TABLE shipments (
   tracking_url TEXT,
   loading_photos JSONB,
   notes TEXT,
-  created_by TEXT,
+  created_by UUID,
   created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
   updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now()
 );
@@ -51,6 +51,7 @@ ALTER TABLE shipments ADD CONSTRAINT shipments_shipment_number_key UNIQUE (shipm
 
 -- Foreign Keys
 ALTER TABLE shipments ADD CONSTRAINT shipments_order_id_fkey FOREIGN KEY (order_id) REFERENCES orders (id);
+ALTER TABLE shipments ADD CONSTRAINT shipments_created_by_fkey FOREIGN KEY (created_by) REFERENCES auth.users (id);
 
 -- Indexes
 CREATE UNIQUE INDEX shipments_shipment_number_key ON public.shipments USING btree (shipment_number);
@@ -58,4 +59,5 @@ CREATE INDEX idx_shipments_order_id ON public.shipments USING btree (order_id);
 CREATE INDEX idx_shipments_shipment_number ON public.shipments USING btree (shipment_number);
 CREATE INDEX idx_shipments_status ON public.shipments USING btree (status);
 CREATE INDEX idx_shipments_shipment_date ON public.shipments USING btree (shipment_date);
+CREATE INDEX idx_shipments_created_by ON public.shipments USING btree (created_by);
 CREATE UNIQUE INDEX idx_shipments_order_batch ON public.shipments USING btree (order_id, batch_number);

@@ -126,6 +126,33 @@ export async function POST(request: NextRequest) {
 
     console.log(`✅ 成功创建销售订单 ${order_number}，包含 ${createdItems.length} 个产品`)
 
+    // 🎯 自动生成任务（如果订单创建时就是confirmed状态）
+    if (status === 'confirmed') {
+      try {
+        const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'
+        fetch(`${baseUrl}/api/tasks/auto-generate`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            trigger_event: 'order_status_to_confirmed',
+            ref_type: 'order',
+            ref_id: order.id,
+            ref_number: order_number,
+            context: {
+              order_number: order_number,
+              customer_name: customer_name,
+              order_id: order.id
+            }
+          })
+        }).catch(err => console.error('⚠️ 任务生成失败:', err))
+        
+        console.log(`✅ 订单 ${order_number} 创建为confirmed状态，已触发任务生成`)
+      } catch (taskError) {
+        console.error('⚠️ 任务生成失败:', taskError)
+        // 不影响订单创建流程
+      }
+    }
+
     return NextResponse.json({
       success: true,
       order: {

@@ -1,4 +1,4 @@
-﻿-- =====================================================
+-- =====================================================
 -- Migration: 048
 -- Table: invoices
 -- Dependency Level: 5
@@ -25,7 +25,7 @@ CREATE TABLE invoices (
   status TEXT NOT NULL DEFAULT 'draft'::text,
   file_path TEXT,
   notes TEXT,
-  created_by TEXT,
+  created_by UUID,
   created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
   updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
   additional_charges JSONB,
@@ -43,6 +43,7 @@ ALTER TABLE invoices ADD CONSTRAINT invoices_invoice_number_key UNIQUE (invoice_
 -- Foreign Keys
 ALTER TABLE invoices ADD CONSTRAINT invoices_order_id_fkey FOREIGN KEY (order_id) REFERENCES orders (id);
 ALTER TABLE invoices ADD CONSTRAINT invoices_shipment_id_fkey FOREIGN KEY (shipment_id) REFERENCES shipments (id);
+ALTER TABLE invoices ADD CONSTRAINT invoices_created_by_fkey FOREIGN KEY (created_by) REFERENCES auth.users (id);
 
 -- Indexes
 CREATE UNIQUE INDEX invoices_invoice_number_key ON public.invoices USING btree (invoice_number);
@@ -51,3 +52,4 @@ CREATE INDEX idx_invoices_shipment_id ON public.invoices USING btree (shipment_i
 CREATE INDEX idx_invoices_invoice_type ON public.invoices USING btree (invoice_type);
 CREATE INDEX idx_invoices_invoice_number ON public.invoices USING btree (invoice_number);
 CREATE INDEX idx_invoices_invoice_date ON public.invoices USING btree (invoice_date);
+CREATE INDEX idx_invoices_created_by ON public.invoices USING btree (created_by);

@@ -31,6 +31,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { Label } from "@/components/ui/label"
 import {
   Table,
@@ -50,6 +58,8 @@ import {
   FileText,
   Mail,
   Printer,
+  Download,
+  ChevronDown,
 } from "lucide-react"
 import { format } from "date-fns"
 import Link from "next/link"
@@ -95,25 +105,19 @@ interface PurchaseOrder {
 }
 
 const statusColors: Record<string, string> = {
-  Draft: "bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200",
-  Sent: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200",
-  Confirmed: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200",
-  Processing: "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200",
-  Shipped: "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200",
-  Delivered: "bg-cyan-100 text-cyan-800 dark:bg-cyan-900 dark:text-cyan-200",
-  Completed: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200",
-  Cancelled: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200",
+  draft: "bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200",
+  sent: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200",
+  confirmed: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200",
+  received: "bg-cyan-100 text-cyan-800 dark:bg-cyan-900 dark:text-cyan-200",
+  cancelled: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200",
 }
 
 const statusLabels: Record<string, string> = {
-  Draft: "草稿",
-  Sent: "已发送",
-  Confirmed: "已确认",
-  Processing: "处理中",
-  Shipped: "已发货",
-  Delivered: "已交付",
-  Completed: "已完成",
-  Cancelled: "已取消",
+  draft: "草稿",
+  sent: "已发送",
+  confirmed: "已确认",
+  received: "已收货",
+  cancelled: "已取消",
 }
 
 export default function PurchaseOrderDetailPage() {
@@ -239,12 +243,52 @@ export default function PurchaseOrderDetailPage() {
   }
 
   const handlePrintPDF = () => {
-    // 在新窗口打开PDF页面
+    // 在新窗口打开PDF页面（用于浏览器打印）
     window.open(`/api/purchase-orders/${params?.id}/pdf`, "_blank")
   }
 
+  const handleDownloadPDF = async () => {
+    try {
+      toast({
+        title: "正在生成PDF...",
+        description: "请稍候，PDF生成需要几秒钟",
+      })
+
+      // 调用下载API（会生成PDF、保存到网盘并返回下载）
+      const response = await fetch(`/api/purchase-orders/${params?.id}/download`)
+      
+      if (!response.ok) {
+        const error = await response.json()
+        throw new Error(error.error || '生成PDF失败')
+      }
+
+      // 创建下载链接
+      const blob = await response.blob()
+      const url = window.URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `${po?.po_number || 'PO'}.pdf`
+      document.body.appendChild(a)
+      a.click()
+      window.URL.revokeObjectURL(url)
+      document.body.removeChild(a)
+
+      toast({
+        title: "PDF已生成",
+        description: "文件已保存到网盘并开始下载",
+      })
+    } catch (error: any) {
+      console.error('下载PDF失败:', error)
+      toast({
+        title: "下载失败",
+        description: error.message || "生成PDF时出错",
+        variant: "destructive",
+      })
+    }
+  }
+
   const handleOpenStatusDialog = () => {
-    setNewStatus(po?.status || "Draft")
+    setNewStatus(po?.status || "draft")
     setShowStatusDialog(true)
   }
 
@@ -364,8 +408,8 @@ export default function PurchaseOrderDetailPage() {
             <div>
               <h1 className="text-3xl font-bold tracking-tight">{po.po_number}</h1>
               <div className="flex items-center gap-2 mt-1">
-                <Badge className={statusColors[po.status] || statusColors.Draft}>
-                  {po.status.toLowerCase()}
+                <Badge className={statusColors[po.status] || statusColors.draft}>
+                  {statusLabels[po.status] || po.status}
                 </Badge>
                 <span className="text-sm text-muted-foreground">
                   创建于 {formatDate(po.created_at)}
@@ -374,15 +418,28 @@ export default function PurchaseOrderDetailPage() {
             </div>
           </div>
           <div className="flex gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handlePrintPDF}
-            >
-              <Printer className="h-4 w-4 mr-2" />
-              打印PDF
-            </Button>
-            {(po.status === "Draft" || po.status === "Sent") && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm">
+                  <Download className="mr-2 h-4 w-4" />
+                  PDF文档
+                  <ChevronDown className="ml-2 h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuLabel>选择操作</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={handlePrintPDF}>
+                  <Printer className="mr-2 h-4 w-4" />
+                  打印PDF
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={handleDownloadPDF}>
+                  <Download className="mr-2 h-4 w-4" />
+                  下载PDF（保存到网盘）
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            {(po.status === "draft" || po.status === "sent") && (
               <Button
                 variant="default"
                 size="sm"
@@ -390,7 +447,7 @@ export default function PurchaseOrderDetailPage() {
                 disabled={sendingEmail}
               >
                 <Mail className="h-4 w-4 mr-2" />
-                {sendingEmail ? "发送中..." : (po.status === "Draft" ? "发送邮件" : "重新发送")}
+                {sendingEmail ? "发送中..." : (po.status === "draft" ? "发送邮件" : "重新发送")}
               </Button>
             )}
             <Button
@@ -405,8 +462,8 @@ export default function PurchaseOrderDetailPage() {
               variant="outline"
               size="sm"
               onClick={() => router.push(`/purchase-orders/${po.id}/edit`)}
-              disabled={po.status !== "Draft"}
-              title={po.status !== "Draft" ? "已发送的采购订单不能编辑" : ""}
+              disabled={po.status !== "draft"}
+              title={po.status !== "draft" ? "已发送的采购订单不能编辑" : ""}
             >
               <Edit className="h-4 w-4 mr-2" />
               编辑
@@ -415,9 +472,9 @@ export default function PurchaseOrderDetailPage() {
               variant="outline"
               size="sm"
               onClick={() => setShowDeleteDialog(true)}
-              disabled={deleting || po.status !== "Draft"}
+              disabled={deleting || po.status !== "draft"}
               className="text-destructive hover:text-destructive"
-              title={po.status !== "Draft" ? "已发送的采购订单不能删除" : ""}
+              title={po.status !== "draft" ? "已发送的采购订单不能删除" : ""}
             >
               <Trash2 className="h-4 w-4 mr-2" />
               {deleting ? "删除中..." : "删除"}
@@ -465,9 +522,11 @@ export default function PurchaseOrderDetailPage() {
                       >
                         {po.rfqs.rfq_number}
                       </Link>
-                      <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-200">
-                        混合采购
-                      </Badge>
+                      {(po as any).is_mixed_procurement && (
+                        <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-200">
+                          混合采购
+                        </Badge>
+                      )}
                     </div>
                   ) : (
                     <p className="mt-1 font-medium text-muted-foreground">-</p>
@@ -490,8 +549,8 @@ export default function PurchaseOrderDetailPage() {
                 <div>
                   <label className="text-sm font-medium text-muted-foreground">状态</label>
                   <div className="mt-1">
-                    <Badge className={statusColors[po.status] || statusColors.Draft}>
-                      {po.status.toLowerCase()}
+                    <Badge className={statusColors[po.status] || statusColors.draft}>
+                      {statusLabels[po.status] || po.status}
                     </Badge>
                   </div>
                 </div>
@@ -703,49 +762,31 @@ export default function PurchaseOrderDetailPage() {
                   <SelectValue placeholder="选择状态" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="Draft">
+                  <SelectItem value="draft">
                     <div className="flex items-center gap-2">
                       <div className="w-2 h-2 rounded-full bg-gray-500" />
                       草稿
                     </div>
                   </SelectItem>
-                  <SelectItem value="Sent">
+                  <SelectItem value="sent">
                     <div className="flex items-center gap-2">
                       <div className="w-2 h-2 rounded-full bg-blue-500" />
                       已发送
                     </div>
                   </SelectItem>
-                  <SelectItem value="Confirmed">
+                  <SelectItem value="confirmed">
                     <div className="flex items-center gap-2">
                       <div className="w-2 h-2 rounded-full bg-green-500" />
                       已确认
                     </div>
                   </SelectItem>
-                  <SelectItem value="Processing">
-                    <div className="flex items-center gap-2">
-                      <div className="w-2 h-2 rounded-full bg-yellow-500" />
-                      处理中
-                    </div>
-                  </SelectItem>
-                  <SelectItem value="Shipped">
-                    <div className="flex items-center gap-2">
-                      <div className="w-2 h-2 rounded-full bg-purple-500" />
-                      已发货
-                    </div>
-                  </SelectItem>
-                  <SelectItem value="Delivered">
+                  <SelectItem value="received">
                     <div className="flex items-center gap-2">
                       <div className="w-2 h-2 rounded-full bg-cyan-500" />
-                      已交付
+                      已收货
                     </div>
                   </SelectItem>
-                  <SelectItem value="Completed">
-                    <div className="flex items-center gap-2">
-                      <div className="w-2 h-2 rounded-full bg-green-600" />
-                      已完成
-                    </div>
-                  </SelectItem>
-                  <SelectItem value="Cancelled">
+                  <SelectItem value="cancelled">
                     <div className="flex items-center gap-2">
                       <div className="w-2 h-2 rounded-full bg-red-500" />
                       已取消

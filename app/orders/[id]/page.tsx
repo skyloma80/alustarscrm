@@ -543,10 +543,9 @@ export default function OrderDetailPage() {
               {/* 产品明细 */}
               <section>
                 <h3 className="text-lg font-semibold mb-4 pb-2 border-b">产品明细</h3>
-                <div className="border rounded-lg overflow-hidden bg-muted/10">
-                  <Table>
-                    <TableHeader>
-                      <TableRow className="bg-muted/30">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
                         <TableHead className="font-semibold">产品名称</TableHead>
                         <TableHead className="font-semibold">SKU</TableHead>
                         <TableHead className="font-semibold">型号</TableHead>
@@ -584,7 +583,6 @@ export default function OrderDetailPage() {
                       ))}
                     </TableBody>
                   </Table>
-                </div>
                 <div className="flex justify-end mt-6">
                   <div className="min-w-[280px] space-y-2">
                     <div className="flex justify-between text-sm text-muted-foreground">
@@ -597,20 +595,32 @@ export default function OrderDetailPage() {
                         <span className="font-medium">{currencySymbol}{order.tax_amount.toFixed(2)}</span>
                       </div>
                     )}
-                    {/* 显示贸易条款费用汇总 */}
-                    {costAllocations.length > 0 && (() => {
-                      const totalTradeTermsCost = costAllocations.reduce((sum, cost) => {
-                        return sum + 
-                          (cost.domestic_transport_allocated || 0) +
-                          (cost.customs_clearance_allocated || 0) +
-                          (cost.port_charges_allocated || 0) +
-                          (cost.inspection_allocated || 0) +
-                          (cost.international_freight_allocated || 0) +
-                          (cost.insurance_allocated || 0) +
-                          (cost.import_duty_allocated || 0) +
-                          (cost.destination_clearance_allocated || 0) +
-                          (cost.destination_transport_allocated || 0)
-                      }, 0)
+                    {/* 显示贸易条款费用汇总 - 优先使用 cost_breakdown */}
+                    {(() => {
+                      const costBreakdown = order.cost_breakdown || {}
+                      let totalTradeTermsCost = 0
+                      
+                      if (Object.keys(costBreakdown).length > 0) {
+                        // 从 cost_breakdown 计算
+                        totalTradeTermsCost = Object.values(costBreakdown).reduce<number>(
+                          (sum, val) => sum + (parseFloat(String(val)) || 0), 
+                          0
+                        )
+                      } else if (costAllocations.length > 0) {
+                        // 从 cost_allocations 计算
+                        totalTradeTermsCost = costAllocations.reduce((sum, cost) => {
+                          return sum + 
+                            (cost.domestic_transport_allocated || 0) +
+                            (cost.customs_clearance_allocated || 0) +
+                            (cost.port_charges_allocated || 0) +
+                            (cost.inspection_allocated || 0) +
+                            (cost.international_freight_allocated || 0) +
+                            (cost.insurance_allocated || 0) +
+                            (cost.import_duty_allocated || 0) +
+                            (cost.destination_clearance_allocated || 0) +
+                            (cost.destination_transport_allocated || 0)
+                        }, 0)
+                      }
                       
                       if (totalTradeTermsCost > 0) {
                         return (
@@ -638,60 +648,104 @@ export default function OrderDetailPage() {
                 </div>
               </section>
 
-              {/* 贸易条款费用明细 */}
-              {costAllocations.length > 0 && (() => {
-                const totalTradeTermsCost = costAllocations.reduce((sum, cost) => {
-                  return sum + 
-                    (cost.domestic_transport_allocated || 0) +
-                    (cost.customs_clearance_allocated || 0) +
-                    (cost.port_charges_allocated || 0) +
-                    (cost.inspection_allocated || 0) +
-                    (cost.international_freight_allocated || 0) +
-                    (cost.insurance_allocated || 0) +
-                    (cost.import_duty_allocated || 0) +
-                    (cost.destination_clearance_allocated || 0) +
-                    (cost.destination_transport_allocated || 0)
-                }, 0)
+              {/* 贸易条款费用明细 - 优先显示 cost_breakdown，否则显示 costAllocations */}
+              {(() => {
+                const costBreakdown = order.cost_breakdown || {}
+                const hasCostBreakdown = Object.keys(costBreakdown).length > 0
+                const hasCostAllocations = costAllocations.length > 0
                 
-                if (totalTradeTermsCost > 0) {
+                // 计算费用总计
+                let totalCost = 0
+                let feeItems: Array<{ name: string; amount: number }> = []
+                
+                if (hasCostBreakdown) {
+                  // 从 cost_breakdown JSONB 读取费用
+                  const costMapping: Record<string, string> = {
+                    product_cost: '产品成本',
+                    domestic_freight: '国内运输',
+                    customs_clearance: '出口报关',
+                    loading_charges: '装船费',
+                    document_fee: '文件费',
+                    ocean_freight: '国际海运',
+                    insurance: '保险费',
+                    main_carriage: '主运费',
+                    destination_handling: '目的地搬运',
+                    customs_clearance_export: '出口报关',
+                    import_duty: '进口关税',
+                    import_vat: '进口增值税',
+                    customs_clearance_import: '进口清关',
+                    destination_freight: '目的地运输',
+                    factory_loading: '工厂装载费',
+                  }
+                  
+                  Object.entries(costBreakdown).forEach(([key, value]) => {
+                    const amount = parseFloat(String(value)) || 0
+                    if (amount > 0) {
+                      feeItems.push({
+                        name: costMapping[key] || key,
+                        amount
+                      })
+                      totalCost += amount
+                    }
+                  })
+                } else if (hasCostAllocations) {
+                  // 从 cost_allocations 表汇总费用
+                  totalCost = costAllocations.reduce((sum, cost) => {
+                    return sum + 
+                      (cost.domestic_transport_allocated || 0) +
+                      (cost.customs_clearance_allocated || 0) +
+                      (cost.port_charges_allocated || 0) +
+                      (cost.inspection_allocated || 0) +
+                      (cost.international_freight_allocated || 0) +
+                      (cost.insurance_allocated || 0) +
+                      (cost.import_duty_allocated || 0) +
+                      (cost.destination_clearance_allocated || 0) +
+                      (cost.destination_transport_allocated || 0)
+                  }, 0)
+                  
+                  feeItems = costAllocations.reduce((acc: any[], cost) => {
+                    const items = [
+                      { name: '国内运输', amount: cost.domestic_transport_allocated },
+                      { name: '出口报关', amount: cost.customs_clearance_allocated },
+                      { name: '港口费用', amount: cost.port_charges_allocated },
+                      { name: '商检费', amount: cost.inspection_allocated },
+                      { name: '国际运费', amount: cost.international_freight_allocated },
+                      { name: '保险费', amount: cost.insurance_allocated },
+                      { name: '进口关税', amount: cost.import_duty_allocated },
+                      { name: '目的港清关', amount: cost.destination_clearance_allocated },
+                      { name: '目的港运输', amount: cost.destination_transport_allocated },
+                    ]
+                    
+                    items.forEach(item => {
+                      if (item.amount && item.amount > 0) {
+                        const existing = acc.find(a => a.name === item.name)
+                        if (existing) {
+                          existing.amount += item.amount
+                        } else {
+                          acc.push({ name: item.name, amount: item.amount })
+                        }
+                      }
+                    })
+                    
+                    return acc
+                  }, [])
+                }
+                
+                if (totalCost > 0 && feeItems.length > 0) {
                   return (
                     <section className="mt-8">
-                      <h3 className="text-lg font-semibold mb-4 pb-2 border-b">贸易条款费用明细</h3>
-                      <div className="border rounded-lg overflow-hidden bg-muted/10">
+                      <h3 className="text-lg font-semibold mb-4 pb-2 border-b">
+                        贸易条款费用明细 ({order.incoterm || 'FOB'})
+                      </h3>
                         <Table>
                           <TableHeader>
-                            <TableRow className="bg-muted/30">
+                            <TableRow>
                               <TableHead className="font-semibold">费用项目</TableHead>
                               <TableHead className="text-right font-semibold">金额</TableHead>
                             </TableRow>
                           </TableHeader>
                           <TableBody>
-                            {costAllocations.reduce((acc: any[], cost) => {
-                              const feeItems = [
-                                { name: '国内运输', amount: cost.domestic_transport_allocated },
-                                { name: '出口报关', amount: cost.customs_clearance_allocated },
-                                { name: '港口费用', amount: cost.port_charges_allocated },
-                                { name: '商检费', amount: cost.inspection_allocated },
-                                { name: '国际运费', amount: cost.international_freight_allocated },
-                                { name: '保险费', amount: cost.insurance_allocated },
-                                { name: '进口关税', amount: cost.import_duty_allocated },
-                                { name: '目的港清关', amount: cost.destination_clearance_allocated },
-                                { name: '目的港运输', amount: cost.destination_transport_allocated },
-                              ]
-                              
-                              feeItems.forEach(item => {
-                                if (item.amount && item.amount > 0) {
-                                  const existing = acc.find(a => a.name === item.name)
-                                  if (existing) {
-                                    existing.amount += item.amount
-                                  } else {
-                                    acc.push({ name: item.name, amount: item.amount })
-                                  }
-                                }
-                              })
-                              
-                              return acc
-                            }, []).map((fee, index) => (
+                            {feeItems.map((fee, index) => (
                               <TableRow key={index}>
                                 <TableCell>{fee.name}</TableCell>
                                 <TableCell className="text-right">
@@ -702,12 +756,11 @@ export default function OrderDetailPage() {
                             <TableRow className="font-bold border-t">
                               <TableCell>合计</TableCell>
                               <TableCell className="text-right">
-                                {currencySymbol}{totalTradeTermsCost.toFixed(2)}
+                                {currencySymbol}{totalCost.toFixed(2)}
                               </TableCell>
                             </TableRow>
                           </TableBody>
                         </Table>
-                      </div>
                     </section>
                   )
                 }
@@ -766,7 +819,6 @@ export default function OrderDetailPage() {
                   {costAllocations.length > 0 && (
                     <section>
                       <h2 className="text-xl font-semibold mb-4">成本分析</h2>
-                      <div className="border rounded-lg overflow-hidden">
                         <Table>
                           <TableHeader>
                             <TableRow>
@@ -812,7 +864,6 @@ export default function OrderDetailPage() {
                             ))}
                           </TableBody>
                         </Table>
-                      </div>
                       <div className="mt-4 text-sm text-muted-foreground">
                         <p>💡 成本明细包含：产品成本 + 贸易条款相关费用（运输、报关、港口、保险等）</p>
                       </div>

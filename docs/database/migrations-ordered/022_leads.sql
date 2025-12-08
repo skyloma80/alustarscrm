@@ -1,4 +1,4 @@
-﻿-- =====================================================
+-- =====================================================
 -- Migration: 022
 -- Table: leads
 -- Dependency Level: 1
@@ -18,7 +18,7 @@ CREATE TABLE leads (
   status TEXT DEFAULT 'New'::text,
   score INTEGER DEFAULT 0,
   notes TEXT,
-  owner_id UUID NOT NULL,
+  created_by UUID NOT NULL,
   converted BOOLEAN DEFAULT false,
   converted_to_customer_id TEXT,
   converted_at TIMESTAMP WITH TIME ZONE,
@@ -34,7 +34,7 @@ ALTER TABLE leads ADD CONSTRAINT leads_lead_number_key UNIQUE (lead_number);
 
 -- Foreign Keys
 ALTER TABLE leads ADD CONSTRAINT leads_converted_to_customer_id_fkey FOREIGN KEY (converted_to_customer_id) REFERENCES customers (id);
-ALTER TABLE leads ADD CONSTRAINT leads_owner_id_fkey FOREIGN KEY (owner_id) REFERENCES users (id);
+ALTER TABLE leads ADD CONSTRAINT leads_created_by_fkey FOREIGN KEY (created_by) REFERENCES users (id);
 
 -- Indexes
 CREATE UNIQUE INDEX leads_lead_number_key ON public.leads USING btree (lead_number);
@@ -42,5 +42,5 @@ CREATE INDEX idx_leads_converted ON public.leads USING btree (converted);
 CREATE INDEX idx_leads_country ON public.leads USING btree (country);
 CREATE INDEX idx_leads_created_at ON public.leads USING btree (created_at DESC);
 CREATE INDEX idx_leads_industry ON public.leads USING btree (industry);
-CREATE INDEX idx_leads_owner_id ON public.leads USING btree (owner_id);
+CREATE INDEX idx_leads_created_by ON public.leads USING btree (created_by);
 CREATE INDEX idx_leads_status ON public.leads USING btree (status);

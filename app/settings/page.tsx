@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label"
 import { useToast } from "@/hooks/use-toast"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Save, Building2, Bot, Settings as SettingsIcon, CreditCard } from "lucide-react"
+import { Save, Building2, Bot, Settings as SettingsIcon, CreditCard, User, Truck } from "lucide-react"
 import { MainLayout } from "@/components/layout/main-layout"
 import { Textarea } from "@/components/ui/textarea"
 import { Switch } from "@/components/ui/switch"
@@ -241,26 +241,18 @@ export default function SettingsPage() {
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-5">
-            <TabsTrigger value="company" className="flex items-center gap-2">
-              <Building2 className="h-4 w-4" />
-              公司信息
+          <TabsList className="grid w-full grid-cols-3">
+            <TabsTrigger value="user" className="flex items-center gap-2">
+              <User className="h-4 w-4" />
+              用户设置
             </TabsTrigger>
-            <TabsTrigger value="bank" className="flex items-center gap-2">
-              <CreditCard className="h-4 w-4" />
-              银行信息
-            </TabsTrigger>
-            <TabsTrigger value="ai" className="flex items-center gap-2">
-              <Bot className="h-4 w-4" />
-              AI 服务
-            </TabsTrigger>
-            <TabsTrigger value="agents" className="flex items-center gap-2">
-              <Bot className="h-4 w-4" />
-              AI Agents
-            </TabsTrigger>
-            <TabsTrigger value="app" className="flex items-center gap-2">
+            <TabsTrigger value="system" className="flex items-center gap-2">
               <SettingsIcon className="h-4 w-4" />
-              应用设置
+              系统配置
+            </TabsTrigger>
+            <TabsTrigger value="providers" className="flex items-center gap-2">
+              <Truck className="h-4 w-4" />
+              服务提供商
             </TabsTrigger>
           </TabsList>
 

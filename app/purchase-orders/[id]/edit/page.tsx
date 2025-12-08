@@ -484,7 +484,7 @@ export default function EditPurchaseOrderPage() {
           </h1>
         </div>
 
-        <Card className="rounded-xl shadow-sm border border-border">
+        <Card>
           <CardContent className="p-6 md:p-8 space-y-8">
             {/* PO 详情 */}
             <section>

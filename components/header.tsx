@@ -5,29 +5,20 @@ import { usePathname } from "next/navigation"
 import { useState, useEffect } from "react"
 import {
   Bell,
-  Search,
   Menu,
-  User,
   Settings,
   Database,
   LogOut,
-  Bot,
   BarChart3,
   FolderKanban,
   Users,
   Factory,
   FileText,
   ShoppingCart,
-  Truck,
   ClipboardCheck,
-  Shield,
-  Anchor,
-  Plane,
-  ChevronDown,
   HardDrive,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -64,46 +55,14 @@ const menuItems = [
     icon: Users,
   },
   {
-    title: "Suppliers",
-    href: "/suppliers",
-    icon: Factory,
+    title: "RFQs",
+    href: "/rfqs",
+    icon: ClipboardCheck,
   },
   {
-    title: "Service Providers",
-    icon: Truck,
-    hasDropdown: true,
-    children: [
-      {
-        title: "物流服务商",
-        href: "/service-providers/logistics",
-        icon: Truck,
-      },
-      {
-        title: "质检机构",
-        href: "/service-providers/inspection",
-        icon: ClipboardCheck,
-      },
-      {
-        title: "保险公司",
-        href: "/service-providers/insurance",
-        icon: Shield,
-      },
-      {
-        title: "报关行",
-        href: "/service-providers/customs",
-        icon: Anchor,
-      },
-      {
-        title: "国际货代",
-        href: "/service-providers/freight",
-        icon: Plane,
-      },
-    ],
-  },
-  {
-    title: "Files",
-    href: "/files",
-    icon: HardDrive,
+    title: "Quotations",
+    href: "/quotations",
+    icon: FileText,
   },
   {
     title: "Sales Orders",
@@ -111,20 +70,24 @@ const menuItems = [
     icon: ShoppingCart,
   },
   {
-    title: "Invoices",
-    href: "/invoices",
-    icon: FileText,
-  },
-  {
     title: "Purchase Orders",
     href: "/purchase-orders",
     icon: ShoppingCart,
   },
-   
   {
-    title: "Config",
-    href: "/config",
-    icon: Settings,
+    title: "Products",
+    href: "/products",
+    icon: Database,
+  },
+  {
+    title: "Suppliers",
+    href: "/suppliers",
+    icon: Factory,
+  },
+  {
+    title: "Files",
+    href: "/files",
+    icon: HardDrive,
   },
 ]
 
@@ -166,16 +129,13 @@ export function Header() {
     router.push("/login")
   }
 
-  const handleUserSettings = () => {
-    router.push("/user-settings")
-  }
-
-  const handleSystemSettings = () => {
+  const handleSettings = () => {
     router.push("/settings")
   }
 
   return (
-    <header className="sticky top-0 z-20 flex h-16 items-center justify-between whitespace-nowrap border-b border-border-light-html bg-content-light-html px-6 dark:border-border-dark-html dark:bg-content-dark-html">
+    <header className="sticky top-0 z-20 w-full border-b border-border-light-html bg-content-light-html dark:border-border-dark-html dark:bg-content-dark-html">
+      <div className="flex h-16 items-center justify-between whitespace-nowrap px-6">
       {/* Left: Logo and Navigation */}
       <div className="flex items-center gap-8">
         {/* Logo */}
@@ -193,55 +153,6 @@ export function Header() {
         <nav className="hidden items-center gap-2 md:flex">
           {menuItems.map((item) => {
             const Icon = item.icon
-            
-            // 处理下拉菜单项
-            if (item.hasDropdown && item.children) {
-              const isActive = item.children.some(
-                child => pathname === child.href || pathname.startsWith(child.href + "/")
-              )
-              
-              return (
-                <DropdownMenu key={item.title}>
-                  <DropdownMenuTrigger asChild>
-                    <button
-                      className={
-                        isActive
-                          ? "flex items-center gap-2 rounded-md bg-primary-html/10 px-3 py-2 text-sm font-medium text-primary-html dark:bg-primary-html/20"
-                          : "flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-text-light-secondary-html hover:bg-background-light-html hover:text-text-light-primary-html dark:text-text-dark-secondary-html dark:hover:bg-background-dark-html dark:hover:text-text-dark-primary-html"
-                      }
-                    >
-                      <Icon className="h-4 w-4" />
-                      <span>{item.title}</span>
-                      <ChevronDown className="h-3 w-3" />
-                    </button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" className="w-48">
-                    {item.children.map((child) => {
-                      const ChildIcon = child.icon
-                      const isChildActive = pathname === child.href || pathname.startsWith(child.href + "/")
-                      
-                      return (
-                        <DropdownMenuItem key={child.href} asChild>
-                          <Link
-                            href={child.href}
-                            className={
-                              isChildActive
-                                ? "flex items-center gap-2 text-primary-html font-medium cursor-pointer"
-                                : "flex items-center gap-2 cursor-pointer"
-                            }
-                          >
-                            <ChildIcon className="h-4 w-4" />
-                            <span>{child.title}</span>
-                          </Link>
-                        </DropdownMenuItem>
-                      )
-                    })}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              )
-            }
-            
-            // 处理普通菜单项
             const isActive = pathname === item.href || (item.href && pathname.startsWith(item.href + "/"))
 
             return (
@@ -250,8 +161,8 @@ export function Header() {
                 href={item.href || "#"}
                 className={
                   isActive
-                    ? "flex items-center gap-2 rounded-md bg-primary-html/10 px-3 py-2 text-sm font-medium text-primary-html dark:bg-primary-html/20"
-                    : "flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-text-light-secondary-html hover:bg-background-light-html hover:text-text-light-primary-html dark:text-text-dark-secondary-html dark:hover:bg-background-dark-html dark:hover:text-text-dark-primary-html"
+                    ? "flex items-center gap-2 rounded-md bg-primary-html/10 px-4 py-2.5 text-sm font-semibold text-primary-html dark:bg-primary-html/20"
+                    : "flex items-center gap-2 rounded-md px-4 py-2.5 text-sm font-semibold text-foreground/80 hover:bg-accent hover:text-foreground dark:text-text-dark-secondary-html dark:hover:bg-background-dark-html dark:hover:text-text-dark-primary-html"
                 }
               >
                 <Icon className="h-4 w-4" />
@@ -291,13 +202,9 @@ export function Header() {
               </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={handleUserSettings}>
-              <User className="mr-2 h-4 w-4" />
-              <span>User Settings</span>
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={handleSystemSettings}>
-              <Database className="mr-2 h-4 w-4" />
-              <span>System Settings</span>
+            <DropdownMenuItem onClick={handleSettings}>
+              <Settings className="mr-2 h-4 w-4" />
+              <span>Settings</span>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={handleLogout} className="text-destructive">
@@ -321,45 +228,6 @@ export function Header() {
             <nav className="mt-6 flex flex-col space-y-2">
               {menuItems.map((item) => {
                 const Icon = item.icon
-                
-                // 处理下拉菜单项（移动端展开显示所有子项）
-                if (item.hasDropdown && item.children) {
-                  return (
-                    <div key={item.title} className="space-y-1">
-                      {/* 父级标题 */}
-                      <div className="flex items-center gap-3 px-3 py-2 text-sm font-semibold text-text-light-secondary-html dark:text-text-dark-secondary-html">
-                        <Icon className="h-5 w-5" />
-                        <span>{item.title}</span>
-                      </div>
-                      {/* 子项列表 */}
-                      {item.children.map((child) => {
-                        const ChildIcon = child.icon
-                        const isChildActive = pathname === child.href || pathname.startsWith(child.href + "/")
-                        
-                        return (
-                          <Link
-                            key={child.href}
-                            href={child.href}
-                            onClick={() => setMobileMenuOpen(false)}
-                          >
-                            <button
-                              className={
-                                isChildActive
-                                  ? "w-full flex items-center justify-start gap-3 rounded-md bg-primary-html/10 px-3 py-2 pl-8 text-primary-html font-semibold"
-                                  : "w-full flex items-center justify-start gap-3 rounded-md px-3 py-2 pl-8 text-text-light-secondary-html hover:bg-background-light-html hover:text-text-light-primary-html dark:text-text-dark-secondary-html dark:hover:bg-background-dark-html dark:hover:text-text-dark-primary-html"
-                              }
-                            >
-                              <ChildIcon className="h-4 w-4" />
-                              <span className="text-sm">{child.title}</span>
-                            </button>
-                          </Link>
-                        )
-                      })}
-                    </div>
-                  )
-                }
-                
-                // 处理普通菜单项
                 const isActive = pathname === item.href || (item.href && pathname.startsWith(item.href + "/"))
 
                 return (
@@ -371,8 +239,8 @@ export function Header() {
                     <button
                       className={
                         isActive
-                          ? "w-full flex items-center justify-start gap-3 rounded-md bg-primary-html/10 px-3 py-2 text-primary-html font-semibold"
-                          : "w-full flex items-center justify-start gap-3 rounded-md px-3 py-2 text-text-light-secondary-html hover:bg-background-light-html hover:text-text-light-primary-html dark:text-text-dark-secondary-html dark:hover:bg-background-dark-html dark:hover:text-text-dark-primary-html"
+                          ? "w-full flex items-center justify-start gap-3 rounded-md bg-primary-html/10 px-4 py-3 text-primary-html font-semibold"
+                          : "w-full flex items-center justify-start gap-3 rounded-md px-4 py-3 text-foreground/80 font-semibold hover:bg-accent hover:text-foreground dark:text-text-dark-secondary-html dark:hover:bg-background-dark-html dark:hover:text-text-dark-primary-html"
                       }
                     >
                       <Icon className="h-5 w-5" />
@@ -386,23 +254,12 @@ export function Header() {
                   variant="ghost"
                   className="w-full justify-start gap-3"
                   onClick={() => {
-                    handleUserSettings()
+                    handleSettings()
                     setMobileMenuOpen(false)
                   }}
                 >
-                  <User className="h-5 w-5" />
-                  <span>User Settings</span>
-                </Button>
-                <Button
-                  variant="ghost"
-                  className="w-full justify-start gap-3"
-                  onClick={() => {
-                    handleSystemSettings()
-                    setMobileMenuOpen(false)
-                  }}
-                >
-                  <Database className="h-5 w-5" />
-                  <span>System Settings</span>
+                  <Settings className="h-5 w-5" />
+                  <span>Settings</span>
                 </Button>
                 <Button
                   variant="ghost"
@@ -416,6 +273,7 @@ export function Header() {
             </nav>
           </SheetContent>
         </Sheet>
+      </div>
       </div>
     </header>
   )

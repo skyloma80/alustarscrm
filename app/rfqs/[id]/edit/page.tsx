@@ -928,7 +928,7 @@ function EditRFQPageContent() {
                   Updating...
                 </>
               ) : (
-                'Update RFQ'
+                'Update'
               )}
             </Button>
           </div>

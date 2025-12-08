@@ -1,4 +1,4 @@
-﻿-- =====================================================
+-- =====================================================
 -- Migration: 027
 -- Table: products
 -- Dependency Level: 2
@@ -40,7 +40,8 @@ CREATE TABLE products (
   excel_has_headers BOOLEAN,
   extraction_metadata JSONB DEFAULT '{}'::jsonb,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT now(),
-  updated_at TIMESTAMP WITH TIME ZONE DEFAULT now()
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT now(),
+  created_by UUID
 );
 
 -- Primary Key
@@ -53,6 +54,7 @@ ALTER TABLE products ADD CONSTRAINT products_sku_key UNIQUE (sku);
 ALTER TABLE products ADD CONSTRAINT products_category_id_fkey FOREIGN KEY (category_id) REFERENCES product_categories (id);
 ALTER TABLE products ADD CONSTRAINT products_project_id_fkey FOREIGN KEY (project_id) REFERENCES projects (id);
 ALTER TABLE products ADD CONSTRAINT products_supplier_id_fkey FOREIGN KEY (supplier_id) REFERENCES suppliers (id);
+ALTER TABLE products ADD CONSTRAINT products_created_by_fkey FOREIGN KEY (created_by) REFERENCES users (id);
 
 -- Indexes
 CREATE UNIQUE INDEX products_sku_key ON public.products USING btree (sku);
@@ -68,3 +70,4 @@ CREATE INDEX idx_products_sku ON public.products USING btree (sku);
 CREATE INDEX idx_products_specs ON public.products USING gin (specs);
 CREATE INDEX idx_products_status ON public.products USING btree (status);
 CREATE INDEX idx_products_supplier_id ON public.products USING btree (supplier_id);
+CREATE INDEX idx_products_created_by ON public.products USING btree (created_by);

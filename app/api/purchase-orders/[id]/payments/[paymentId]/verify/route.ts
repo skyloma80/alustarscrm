@@ -78,8 +78,7 @@ export async function POST(
       .eq('id', paymentId)
       .eq('purchase_order_id', id)
       .select(`
-        *,
-        verified_by_user:verified_by(email)
+        *
       `)
       .single()
 

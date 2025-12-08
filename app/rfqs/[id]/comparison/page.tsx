@@ -311,6 +311,23 @@ export default function RFQComparisonPage() {
             `   产品数: ${order.items_count}, 金额: ${order.grand_total.toFixed(2)} CNY`
           ).join('\n\n') + `\n\n总金额: ${totalAmount.toFixed(2)} CNY\n\n订单状态: Draft (草稿)\n您可以在采购订单页面查看和编辑`,
         });
+      } else if (res.status === 409) {
+        // 处理重复生成的情况
+        const error = await res.json();
+        console.log('⚠️ 采购订单已存在:', error.existing_orders);
+        setShowPlanDialog(false);
+        
+        const ordersList = error.existing_orders?.map((order: any, index: number) => 
+          `${index + 1}. ${order.po_number} - ${order.supplier_name}\n   创建时间: ${new Date(order.created_at).toLocaleString('zh-CN')}`
+        ).join('\n\n') || '';
+        
+        setResultDialog({
+          open: true,
+          type: 'info',
+          title: '采购订单已存在',
+          message: error.message || '该询价单已生成采购订单',
+          details: `已有的采购订单：\n\n${ordersList}\n\n如需重新生成，请先删除已有的采购订单。`,
+        });
       } else {
         const error = await res.json();
         console.error('❌ 生成采购订单失败:', error);

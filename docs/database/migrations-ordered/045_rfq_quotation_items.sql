@@ -1,4 +1,4 @@
-﻿-- =====================================================
+-- =====================================================
 -- Migration: 045
 -- Table: rfq_quotation_items
 -- Dependency Level: 4
@@ -10,6 +10,8 @@ CREATE TABLE rfq_quotation_items (
   quotation_id TEXT NOT NULL,
   product_id TEXT,
   product_name TEXT NOT NULL,
+  sku TEXT,
+  part_number TEXT,
   product_description TEXT,
   specifications TEXT,
   quantity INTEGER NOT NULL,

@@ -13,7 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { Search, Plus, Eye, Edit, ArrowUpDown, Building2, Mail, Phone, MapPin, Upload, FileSpreadsheet } from "lucide-react"
+import { Search, Plus, Building2, MapPin, Upload, FileSpreadsheet } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { MainLayout } from "@/components/layout/main-layout"
@@ -124,45 +124,17 @@ export default function SuppliersPage() {
       <div className="p-8">
         {/* Header */}
         <div className="mb-8">
-          <div className="flex items-center justify-between mb-2">
+          <div className="flex items-center justify-between">
             <div>
               <h1 className="text-3xl font-bold text-gray-900">Suppliers</h1>
               <p className="text-muted-foreground mt-1">
                 Manage your supplier relationships and vendors
               </p>
             </div>
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                size="lg"
-                onClick={() => setImportDialogOpen(true)}
-              >
-                <Upload className="mr-2 h-4 w-4" />
-                从Excel导入
-              </Button>
-              <Button
-                variant="outline"
-                size="lg"
-                onClick={handleExport}
-                disabled={exporting || data.length === 0}
-              >
-                {exporting ? (
-                  <>
-                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-current mr-2" />
-                    导出中...
-                  </>
-                ) : (
-                  <>
-                    <FileSpreadsheet className="mr-2 h-4 w-4" />
-                    导出到Excel
-                  </>
-                )}
-              </Button>
-              <Button onClick={() => router.push("/suppliers/new")} size="lg">
-                <Plus className="mr-2 h-4 w-4" />
-                Add New Supplier
-              </Button>
-            </div>
+            <Button onClick={() => router.push("/suppliers/new")} size="sm">
+              <Plus className="mr-2 h-4 w-4" />
+              New
+            </Button>
           </div>
         </div>
 
@@ -194,36 +166,61 @@ export default function SuppliersPage() {
           </Card>
         </div>
 
-        {/* Search & Filter */}
-        <Card className="mb-6">
-          <CardContent className="pt-6">
-            <div className="flex items-center gap-4">
-              <div className="relative flex-1">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
-                <Input
-                  placeholder="Search by name, email, phone"
-                  value={searchTerm}
-                  onChange={(e) => {
-                    setSearchTerm(e.target.value)
-                    setCurrentPage(1)
-                  }}
-                  className="pl-10"
-                />
-              </div>
-              <Button variant="outline">
-                <ArrowUpDown className="mr-2 h-4 w-4" />
-                Sort
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-
         {/* Table */}
-        <Card className="border">
-          <CardContent className="p-0">
+        <Card>
+          <CardHeader>
+            <CardTitle>Supplier List</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {/* Search & Actions */}
+            <div className="pb-6 mb-6 border-b">
+              <div className="flex items-center justify-between gap-4">
+                <div className="relative flex-1 max-w-md">
+                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
+                  <Input
+                    placeholder="Search by name, email, phone"
+                    value={searchTerm}
+                    onChange={(e) => {
+                      setSearchTerm(e.target.value)
+                      setCurrentPage(1)
+                    }}
+                    className="pl-10"
+                  />
+                </div>
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setImportDialogOpen(true)}
+                  >
+                    <Upload className="mr-2 h-4 w-4" />
+                    从Excel导入
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleExport}
+                    disabled={exporting || data.length === 0}
+                  >
+                    {exporting ? (
+                      <>
+                        <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-current mr-2" />
+                        导出中...
+                      </>
+                    ) : (
+                      <>
+                        <FileSpreadsheet className="mr-2 h-4 w-4" />
+                        导出到Excel
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </div>
+            </div>
+            
             <Table>
               <TableHeader>
-                <TableRow className="bg-muted/50">
+                <TableRow>
                   <TableHead className="font-semibold">Supplier #</TableHead>
                   <TableHead className="font-semibold">Company</TableHead>
                   <TableHead className="font-semibold">Type</TableHead>
@@ -250,7 +247,7 @@ export default function SuppliersPage() {
                         <p className="text-sm text-muted-foreground">Get started by adding your first supplier</p>
                         <Button onClick={() => router.push("/suppliers/new")} className="mt-4">
                           <Plus className="mr-2 h-4 w-4" />
-                          Add New Supplier
+                          New
                         </Button>
                       </div>
                     </TableCell>
@@ -311,10 +308,8 @@ export default function SuppliersPage() {
             </Table>
 
             {/* Pagination */}
-            <div className="flex items-center justify-between px-6 py-4 border-t">
+            <div className="flex items-center justify-between pt-6 mt-6 border-t">
               <div className="text-sm text-muted-foreground">
-                Showing <span className="font-medium text-foreground">{startItem}</span> to{" "}
-                <span className="font-medium text-foreground">{endItem}</span> of{" "}
                 <span className="font-medium text-foreground">{totalCount}</span> results
               </div>
               <div className="flex items-center gap-2">

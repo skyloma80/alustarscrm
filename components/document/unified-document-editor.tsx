@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
-import { Plus, Trash2, X, FileText, DollarSign } from "lucide-react"
+import { Plus, Trash2, X, FileText, DollarSign, RefreshCw } from "lucide-react"
 import { GlobalProfitMarginControl } from "@/components/quotation/global-profit-margin-control"
 import {
   Table,
@@ -18,6 +18,13 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { useToast } from "@/hooks/use-toast"
+import { Badge } from "@/components/ui/badge"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
 import { ProductSelectDialog, type Product, type ProductSelectItem } from "@/components/product/product-select-dialog"
 import { TermsSelectDialog } from "@/components/quotation/terms-select-dialog"
 import { IncotermCostBreakdownV2 } from "@/components/quotation/incoterm-cost-breakdown-v2"
@@ -95,11 +102,29 @@ export function UnifiedDocumentEditor({
   const [customerName, setCustomerName] = useState(initialData?.customerName || "")
   const [projectId, setProjectId] = useState(initialData?.projectId || "")
   const [validUntil, setValidUntil] = useState(initialData?.validUntil || "")
+  
+  // 默认汇率配置（作为回退方案）
+  const defaultExchangeRates: { [key: string]: number } = {
+    'CNY': 1.0,
+    'USD': 0.14,
+    'EUR': 0.13,
+    'GBP': 0.11,
+    'JPY': 20.5,
+    'HKD': 1.09,
+  }
+  
+  // 动态汇率（从 API 获取）
+  const [exchangeRates, setExchangeRates] = useState<{ [key: string]: number }>(defaultExchangeRates)
+  const [ratesLoaded, setRatesLoaded] = useState(false)
+
   const [items, setItems] = useState<DocumentItem[]>(initialData?.items || [])
   const [notes, setNotes] = useState(initialData?.notes || "")
   const [terms, setTerms] = useState(initialData?.terms || "")
   const [currency, setCurrency] = useState(initialData?.currency || "CNY")
-  const [exchangeRate, setExchangeRate] = useState(initialData?.exchangeRate || 1.0)
+  // ✅ 修复：初始化时根据货币设置正确的汇率
+  const [exchangeRate, setExchangeRate] = useState(
+    initialData?.exchangeRate || exchangeRates[initialData?.currency || "CNY"] || 1.0
+  )
   const [incoterm, setIncoterm] = useState(initialData?.incoterm || "FOB")
   const [costBreakdown, setCostBreakdown] = useState<Record<string, number>>(initialData?.costBreakdown || {})
   const [portOfLoading, setPortOfLoading] = useState(initialData?.portOfLoading || "")
@@ -113,16 +138,6 @@ export function UnifiedDocumentEditor({
   const [termsDialogOpen, setTermsDialogOpen] = useState(false)
   const [chinaPorts, setChinaPorts] = useState<Array<{code: string, name: string, name_cn: string}>>([])
   const [allPorts, setAllPorts] = useState<Array<{code: string, name: string, name_cn: string}>>([])
-
-  // 汇率配置
-  const exchangeRates: { [key: string]: number } = {
-    'CNY': 1.0,
-    'USD': 0.14,
-    'EUR': 0.13,
-    'GBP': 0.11,
-    'JPY': 20.5,
-    'HKD': 1.09,
-  }
 
   // 获取货币符号
   const getCurrencySymbol = (curr: string) => {
@@ -167,6 +182,97 @@ export function UnifiedDocumentEditor({
   const calculateTotalVolume = () => {
     if (manualVolume !== null) return manualVolume
     return calculateAutoVolume()
+  }
+
+  // 加载实时汇率
+  useEffect(() => {
+    const fetchExchangeRates = async () => {
+      try {
+        console.log('🌐 获取实时汇率...')
+        const response = await fetch('/api/exchange-rates')
+        
+        if (!response.ok) {
+          throw new Error(`获取汇率失败: ${response.status}`)
+        }
+        
+        const data = await response.json()
+        
+        if (data.rates) {
+          setExchangeRates(data.rates)
+          setRatesLoaded(true)
+          
+          // 更新当前汇率
+          const currentCurrency = currency || 'CNY'
+          const newRate = data.rates[currentCurrency] || 1.0
+          setExchangeRate(newRate)
+          
+          console.log('✅ 汇率加载成功:', {
+            source: data.source,
+            cached: data.cached,
+            rates: data.rates,
+            updated_at: data.updated_at
+          })
+          
+          // 显示提示
+          if (!data.cached) {
+            toast({
+              title: "汇率已更新",
+              description: `最新汇率已加载 (${new Date(data.updated_at).toLocaleString('zh-CN')})`,
+              duration: 3000,
+            })
+          }
+        }
+      } catch (error) {
+        console.error('❌ 获取汇率失败，使用默认汇率:', error)
+        // 使用默认汇率，不中断用户操作
+        setRatesLoaded(true)
+      }
+    }
+
+    fetchExchangeRates()
+    // 不需要定时器，数据库每天只更新一次
+  }, []) // 只在组件挂载时执行一次
+
+  // 手动刷新汇率
+  const refreshExchangeRates = async () => {
+    try {
+      setLoading(true)
+      console.log('🔄 手动刷新汇率...')
+      
+      // 清除缓存，强制从 API 获取最新数据
+      const response = await fetch('/api/exchange-rates?force=true', {
+        cache: 'no-store'
+      })
+      
+      if (!response.ok) {
+        throw new Error(`刷新汇率失败: ${response.status}`)
+      }
+      
+      const data = await response.json()
+      
+      if (data.rates) {
+        setExchangeRates(data.rates)
+        
+        // 更新当前汇率
+        const currentCurrency = currency || 'CNY'
+        const newRate = data.rates[currentCurrency] || 1.0
+        setExchangeRate(newRate)
+        
+        toast({
+          title: "汇率已刷新",
+          description: `最新汇率已加载 (${new Date(data.updated_at).toLocaleString('zh-CN')})`,
+        })
+      }
+    } catch (error) {
+      console.error('❌ 刷新汇率失败:', error)
+      toast({
+        title: "刷新失败",
+        description: "无法获取最新汇率，请稍后重试",
+        variant: "destructive",
+      })
+    } finally {
+      setLoading(false)
+    }
   }
 
   // 加载港口列表
@@ -383,7 +489,7 @@ export function UnifiedDocumentEditor({
                       variant="ghost"
                       size="sm"
                       className="h-6 text-xs"
-                      onClick={() => setManualWeight(manualWeight === null ? calculateAutoWeight() : null)}
+                      onClick={() => setManualWeight(manualWeight === null ? 0 : null)}
                     >
                       {manualWeight === null ? 'Manual Input' : 'Auto Calculate'}
                     </Button>
@@ -400,6 +506,7 @@ export function UnifiedDocumentEditor({
                   disabled={isLoading || isReadonly}
                   readOnly={isReadonly || manualWeight === null}
                   placeholder="Total weight"
+                  step="0.01"
                 />
               </div>
               
@@ -412,7 +519,7 @@ export function UnifiedDocumentEditor({
                       variant="ghost"
                       size="sm"
                       className="h-6 text-xs"
-                      onClick={() => setManualVolume(manualVolume === null ? calculateAutoVolume() : null)}
+                      onClick={() => setManualVolume(manualVolume === null ? 0 : null)}
                     >
                       {manualVolume === null ? 'Manual Input' : 'Auto Calculate'}
                     </Button>
@@ -435,6 +542,8 @@ export function UnifiedDocumentEditor({
                   className="mt-1 h-9"
                   disabled={isLoading || isReadonly}
                   readOnly={isReadonly || manualVolume === null}
+                  step="0.001"
+                  placeholder="Total volume"
                 />
               </div>
             </div>
@@ -451,6 +560,8 @@ export function UnifiedDocumentEditor({
                     cost_price: item.cost_price,
                     unit_price: item.unit_price
                   }))}
+                  currency={currency}
+                  exchangeRate={exchangeRate}
                   onApplyMargin={(updatedItems) => {
                     setItems(items.map(item => {
                       const updated = updatedItems.find(u => u.id === item.id)
@@ -482,6 +593,46 @@ export function UnifiedDocumentEditor({
                       <SelectItem value="HKD">HKD (HK$)</SelectItem>
                     </SelectContent>
                   </Select>
+                  
+                  {/* 汇率显示 */}
+                  {currency !== 'CNY' && (
+                    <TooltipProvider>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Badge variant="outline" className="text-xs">
+                            1 CNY = {exchangeRate.toFixed(4)} {currency}
+                          </Badge>
+                        </TooltipTrigger>
+                        <TooltipContent>
+                          <p>当前汇率 (CNY → {currency})</p>
+                          <p className="text-xs text-muted-foreground">
+                            {ratesLoaded ? '实时汇率已加载' : '使用默认汇率'}
+                          </p>
+                        </TooltipContent>
+                      </Tooltip>
+                    </TooltipProvider>
+                  )}
+                  
+                  {/* 刷新汇率按钮 */}
+                  <TooltipProvider>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="h-7 w-7 p-0"
+                          onClick={refreshExchangeRates}
+                          disabled={isLoading || isReadonly}
+                        >
+                          <RefreshCw className="h-3.5 w-3.5" />
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent>
+                        <p>刷新汇率</p>
+                      </TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
                 </div>
                 {!isReadonly && (
                   <Button

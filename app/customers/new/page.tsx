@@ -542,7 +542,7 @@ export default function NewCustomerPage() {
             </Button>
             <Button type="submit" disabled={saving}>
               <Save className="mr-2 h-4 w-4" />
-              {saving ? "Creating..." : "Create Customer"}
+              {saving ? "Creating..." : "Create"}
             </Button>
           </div>
         </form>

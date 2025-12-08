@@ -1,16 +1,3 @@
-/**
- * 📋 Quotations List Page
- * 
- * Features:
- * - ✅ Search (QTN Number, Customer Name)
- * - ✅ Multiple Filters (Customer, Project, Date Range)
- * - ✅ Status Badge Filter
- * - ✅ Table Display
- * - ✅ Pagination
- * - ✅ Sorting
- * - ✅ Action Buttons (View, Edit)
- */
-
 "use client"
 
 import { useState, useEffect } from "react"
@@ -36,34 +23,25 @@ import {
 } from "@/components/ui/table"
 import { Calendar } from "@/components/ui/calendar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { Search, Plus, Eye, Edit, Calendar as CalendarIcon, Filter, ChevronLeft, ChevronRight, FileText } from "lucide-react"
+import { Search, Plus, Calendar as CalendarIcon, Filter, FileSpreadsheet } from "lucide-react"
 import { format } from "date-fns"
 import { cn } from "@/lib/utils"
 import { MainLayout } from "@/components/layout/main-layout"
-import Link from "next/link"
-
-// ==================== Configuration ====================
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 
 const CONFIG = {
-  // Page Info
-  title: "Quotations",
-  createButtonText: "New QTN",
+  title: "报价单管理",
+  createButtonText: "新建",
   createRoute: "/quotations/new",
-  
-  // Supabase Table Config
   table: "quotations",
-  
-  // Primary Key Field
   idField: "id",
   
-  // Search Config
   search: {
     enabled: true,
     placeholder: "Search QTN number or customer name",
     fields: ["quotation_number", "customer_name"],
   },
   
-  // Status Badge Config
   statusTabs: {
     enabled: true,
     field: "status",
@@ -77,7 +55,6 @@ const CONFIG = {
     ],
   },
   
-  // Filter Config
   filters: [
     {
       type: "select" as const,
@@ -105,13 +82,12 @@ const CONFIG = {
     },
   ],
   
-  // Table Columns Config
   columns: [
     {
       key: "quotation_number",
       label: "QTN No.",
       sortable: true,
-      render: (value: string, row: any) => (
+      render: (value: string) => (
         <span className="font-medium text-blue-600">{value}</span>
       ),
     },
@@ -119,33 +95,11 @@ const CONFIG = {
       key: "project_name",
       label: "Project",
       sortable: false,
-      render: (value: string, row: any) => {
-        if (!row.project_id) return <span>-</span>
-        return (
-          <Link
-            href={`/projects/${row.project_id}`}
-            className="text-primary hover:underline"
-          >
-            {value || "-"}
-          </Link>
-        )
-      },
     },
     {
       key: "customer_name",
       label: "Customer",
       sortable: true,
-      render: (value: string, row: any) => {
-        if (!row.customer_id) return <span>{value || "-"}</span>
-        return (
-          <Link
-            href={`/customers/${row.customer_id}`}
-            className="text-primary hover:underline"
-          >
-            {value || "-"}
-          </Link>
-        )
-      },
     },
     {
       key: "version",
@@ -191,79 +145,43 @@ const CONFIG = {
           Rejected: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200",
           Expired: "bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200",
         }
-        const statusLabels: Record<string, string> = {
-          Draft: "Draft",
-          Sent: "Sent",
-          Accepted: "Accepted",
-          Rejected: "Rejected",
-          Expired: "Expired",
-        }
         return (
           <Badge className={cn("", statusColors[value] || "bg-gray-100 text-gray-800")}>
-            {statusLabels[value] || value}
+            {value || "Draft"}
           </Badge>
         )
       },
     },
   ],
   
-  // Action Buttons Config
-  actions: [
-    {
-      icon: Eye,
-      label: "View",
-      href: (row: any) => `/quotations/${row.id}`,
-      variant: "ghost" as const,
-      show: (row: any) => true,
-    },
-    {
-      icon: Edit,
-      label: "Edit",
-      href: (row: any) => `/quotations/${row.id}/edit`,
-      variant: "ghost" as const,
-      show: (row: any) => row.status === "Draft",
-    },
-  ],
-  
-  // Pagination Config
   pagination: {
     pageSize: 10,
-    pageSizeOptions: [10, 20, 50, 100],
   },
   
-  // Default Sort
   defaultSort: {
     field: "created_at",
     direction: "desc" as const,
   },
 }
 
-// ==================== Component Implementation ====================
-
-interface ListPageTemplateProps {
-  config?: typeof CONFIG
-}
-
-export default function QuotationsPage({ config = CONFIG }: ListPageTemplateProps) {
+export default function QuotationsPage() {
   const router = useRouter()
   const supabase = createClient()
   
-  // State Management
   const [data, setData] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState("")
   const [selectedStatus, setSelectedStatus] = useState("all")
   const [filters, setFilters] = useState<Record<string, any>>({})
-  const [sortField, setSortField] = useState(config.defaultSort.field)
-  const [sortDirection, setSortDirection] = useState<"asc" | "desc">(config.defaultSort.direction as "asc" | "desc")
+  const [sortField, setSortField] = useState(CONFIG.defaultSort.field)
+  const [sortDirection, setSortDirection] = useState<"asc" | "desc">(CONFIG.defaultSort.direction)
   const [currentPage, setCurrentPage] = useState(1)
   const [totalCount, setTotalCount] = useState(0)
   const [filterOptions, setFilterOptions] = useState<Record<string, any[]>>({})
 
-  // Load Filter Options (Related Table Data)
   useEffect(() => {
     const loadFilterOptions = async () => {
-      for (const filter of config.filters) {
+      for (const filter of CONFIG.filters) {
         if (filter.type === "select" && filter.relation) {
           const { data } = await supabase
             .from(filter.relation.table)
@@ -282,7 +200,6 @@ export default function QuotationsPage({ config = CONFIG }: ListPageTemplateProp
     loadFilterOptions()
   }, [])
 
-  // Load Data
   useEffect(() => {
     loadData()
   }, [searchTerm, selectedStatus, filters, sortField, sortDirection, currentPage])
@@ -290,32 +207,27 @@ export default function QuotationsPage({ config = CONFIG }: ListPageTemplateProp
   const loadData = async () => {
     setLoading(true)
     try {
-      // Build Query, Include Related Project Info
       let query = supabase
-        .from(config.table)
+        .from(CONFIG.table)
         .select(`
           *,
           projects(id, name)
         `, { count: "exact" })
 
-      // Search
-      if (searchTerm && config.search.enabled) {
-        const searchConditions = config.search.fields
+      if (searchTerm && CONFIG.search.enabled) {
+        const searchConditions = CONFIG.search.fields
           .map(field => `${field}.ilike.%${searchTerm}%`)
           .join(",")
         query = query.or(searchConditions)
       }
 
-      // Status Filter
-      if (selectedStatus !== "all" && config.statusTabs.enabled) {
-        query = query.eq(config.statusTabs.field, selectedStatus)
+      if (selectedStatus !== "all" && CONFIG.statusTabs.enabled) {
+        query = query.eq(CONFIG.statusTabs.field, selectedStatus)
       }
 
-      // Other Filters
       Object.entries(filters).forEach(([field, value]) => {
         if (value) {
           if (Array.isArray(value)) {
-            // Date Range
             if (value[0]) query = query.gte(field, value[0])
             if (value[1]) query = query.lte(field, value[1])
           } else {
@@ -324,19 +236,16 @@ export default function QuotationsPage({ config = CONFIG }: ListPageTemplateProp
         }
       })
 
-      // Sort
       query = query.order(sortField, { ascending: sortDirection === "asc" })
 
-      // Pagination
-      const from = (currentPage - 1) * config.pagination.pageSize
-      const to = from + config.pagination.pageSize - 1
+      const from = (currentPage - 1) * CONFIG.pagination.pageSize
+      const to = from + CONFIG.pagination.pageSize - 1
       query = query.range(from, to)
 
       const { data: results, error, count } = await query
 
       if (error) throw error
 
-      // Transform Data, Add Project Name
       const transformedData = (results || []).map((row: any) => ({
         ...row,
         project_name: row.projects?.name || null,
@@ -360,331 +269,228 @@ export default function QuotationsPage({ config = CONFIG }: ListPageTemplateProp
     }
   }
 
-  const totalPages = Math.ceil(totalCount / config.pagination.pageSize)
-  const startItem = (currentPage - 1) * config.pagination.pageSize + 1
-  const endItem = Math.min(currentPage * config.pagination.pageSize, totalCount)
+  const totalPages = Math.ceil(totalCount / CONFIG.pagination.pageSize)
+  const startItem = (currentPage - 1) * CONFIG.pagination.pageSize + 1
+  const endItem = Math.min(currentPage * CONFIG.pagination.pageSize, totalCount)
 
   return (
     <MainLayout>
       <div className="p-8">
-        {/* Page Title and Create Button */}
-        <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
-          <div className="flex items-center gap-3">
-            <FileText className="h-8 w-8 text-primary" />
-            <h1 className="text-3xl font-extrabold tracking-tight text-foreground">
-              {config.title}
-            </h1>
+        <div className="mb-8">
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-3xl font-bold">{CONFIG.title}</h1>
+              <p className="text-muted-foreground mt-1">管理所有报价单</p>
+            </div>
+            <Button onClick={() => router.push(CONFIG.createRoute)} size="sm">
+              <Plus className="mr-2 h-4 w-4" />
+              {CONFIG.createButtonText}
+            </Button>
           </div>
-          <Button
-            onClick={() => router.push(config.createRoute)}
-            className="flex h-10 items-center justify-center gap-2"
-          >
-            <Plus className="h-4 w-4" />
-            <span>{config.createButtonText}</span>
-          </Button>
         </div>
 
-        {/* Card containing Toolbar and Table */}
-        <div className="rounded-xl border border-border bg-card shadow-sm">
-          {/* Toolbar */}
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border p-4">
-            {/* Search Box */}
-            {config.search.enabled && (
-              <div className="relative w-full max-w-sm">
-                <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
-                  <Search className="h-4 w-4 text-muted-foreground" />
-                </div>
-                <Input
-                  className="w-full pl-10 h-10 bg-background"
-                  placeholder={config.search.placeholder}
-                  value={searchTerm}
-                  onChange={(e) => {
-                    setSearchTerm(e.target.value)
-                    setCurrentPage(1)
-                  }}
-                />
-              </div>
-            )}
+        {CONFIG.statusTabs.enabled && (
+          <div className="flex gap-2 flex-wrap mb-6">
+            {CONFIG.statusTabs.options.map((option) => (
+              <Button
+                key={option.value}
+                variant={selectedStatus === option.value ? "default" : "outline"}
+                size="sm"
+                onClick={() => {
+                  setSelectedStatus(option.value)
+                  setCurrentPage(1)
+                }}
+              >
+                {option.label}
+              </Button>
+            ))}
+          </div>
+        )}
 
-            {/* Dynamic Filters */}
-            {config.filters.length > 0 && (
-              <div className="flex flex-wrap items-center gap-2">
-                {config.filters.map((filter, filterIndex) => {
-                  if (filter.type === "select") {
-                    const options = filterOptions[filter.field] || []
-                    const IconComponent = "icon" in filter ? filter.icon : null
-                    const hasIcon = !!IconComponent
-                    return (
-                      <div key={`filter-${filterIndex}-${filter.field}`} className="relative">
-                        {hasIcon && IconComponent && (
+        <Card>
+          <CardHeader>
+            <CardTitle>报价单列表</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="pb-6 mb-6 border-b">
+              <div className="flex flex-wrap items-center gap-4">
+                {CONFIG.search.enabled && (
+                  <div className="relative flex-1 max-w-md">
+                    <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      placeholder={CONFIG.search.placeholder}
+                      value={searchTerm}
+                      onChange={(e) => {
+                        setSearchTerm(e.target.value)
+                        setCurrentPage(1)
+                      }}
+                      className="pl-10"
+                    />
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {CONFIG.filters.map((filter, filterIndex) => {
+                    if (filter.type === "select") {
+                      const options = filterOptions[filter.field] || []
+                      const IconComponent = filter.icon
+                      return (
+                        <div key={`filter-${filterIndex}`} className="relative">
                           <IconComponent className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4 z-10" />
-                        )}
-                        <Select
-                          value={filters[filter.field] || undefined}
-                          onValueChange={(value) => {
-                            setFilters({ ...filters, [filter.field]: value === "__all__" ? null : value })
-                            setCurrentPage(1)
-                          }}
-                        >
-                          <SelectTrigger className={cn("h-10", hasIcon && "pl-10")}>
-                            <SelectValue placeholder={filter.placeholder} />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="__all__">All</SelectItem>
-                            {options.map((option: any) => (
-                              <SelectItem
-                                key={option[filter.relation!.valueField]}
-                                value={String(option[filter.relation!.valueField])}
-                              >
-                                {option[filter.relation!.labelField]}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                    )
-                  }
-
-                  if (filter.type === "dateRange") {
-                    const IconComponent = "icon" in filter ? filter.icon : null
-                    return (
-                      <Popover key={`filter-${filterIndex}-${filter.field}`}>
-                        <PopoverTrigger asChild>
-                          <Button variant="outline" className="h-10 justify-start text-left font-normal">
-                            {IconComponent && <IconComponent className="mr-2 h-4 w-4" />}
-                            {filters[filter.field]?.[0]
-                              ? `${format(new Date(filters[filter.field][0]), "PP")} - ${
-                                  filters[filter.field][1]
-                                    ? format(new Date(filters[filter.field][1]), "PP")
-                                    : "..."
-                                }`
-                              : filter.label}
-                          </Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0" align="start">
-                          <Calendar
-                            mode="range"
-                            selected={{
-                              from: filters[filter.field]?.[0]
-                                ? new Date(filters[filter.field][0])
-                                : undefined,
-                              to: filters[filter.field]?.[1]
-                                ? new Date(filters[filter.field][1])
-                                : undefined,
-                            }}
-                            onSelect={(range) => {
-                              setFilters({
-                                ...filters,
-                                [filter.field]: range?.from
-                                  ? [range.from.toISOString(), range?.to?.toISOString() || null]
-                                  : null,
-                              })
+                          <Select
+                            value={filters[filter.field] || undefined}
+                            onValueChange={(value) => {
+                              setFilters({ ...filters, [filter.field]: value === "__all__" ? null : value })
                               setCurrentPage(1)
                             }}
-                            numberOfMonths={2}
-                          />
-                        </PopoverContent>
-                      </Popover>
-                    )
-                  }
-
-                  return null
-                })}
+                          >
+                            <SelectTrigger className="w-[180px] pl-10">
+                              <SelectValue placeholder={filter.placeholder} />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="__all__">All</SelectItem>
+                              {options.map((option: any) => (
+                                <SelectItem
+                                  key={option[filter.relation!.valueField]}
+                                  value={String(option[filter.relation!.valueField])}
+                                >
+                                  {option[filter.relation!.labelField]}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      )
+                    }
+                    return null
+                  })}
+                  <Button variant="outline" size="sm" disabled={data.length === 0}>
+                    <FileSpreadsheet className="mr-2 h-4 w-4" />
+                    导出
+                  </Button>
+                </div>
               </div>
-            )}
-
-            {/* Placeholder if no filters */}
-            {config.filters.length === 0 && !config.search.enabled && <div />}
-          </div>
-
-          {/* Status Tabs - Below Toolbar, Inside Card */}
-          {config.statusTabs.enabled && (
-            <div className="flex gap-2 flex-wrap px-4 pt-4 pb-4 border-b border-border">
-              {config.statusTabs.options.map((option) => (
-                <Button
-                  key={option.value}
-                  variant={selectedStatus === option.value ? "default" : "outline"}
-                  onClick={() => {
-                    setSelectedStatus(option.value)
-                    setCurrentPage(1)
-                  }}
-                  className="rounded-full h-8"
-                >
-                  {option.label}
-                </Button>
-              ))}
             </div>
-          )}
 
-          {/* Table */}
-          <div className="overflow-x-auto">
             <Table>
               <TableHeader>
-                <TableRow className="bg-muted/50">
-                  {config.columns.map((column) => (
+                <TableRow>
+                  {CONFIG.columns.map((column) => (
                     <TableHead
                       key={column.key}
                       className={cn(
-                        "px-6 py-3 text-xs font-medium text-muted-foreground",
-                        column.sortable && "cursor-pointer hover:bg-muted/70"
+                        "font-semibold",
+                        column.sortable && "cursor-pointer hover:bg-muted"
                       )}
                       onClick={() => column.sortable && handleSort(column.key)}
                     >
                       <div className="flex items-center gap-2">
                         {column.label}
                         {column.sortable && sortField === column.key && (
-                          <span>{sortDirection === "asc" ? "↑" : "↓"}</span>
+                          <span className="text-primary">{sortDirection === "asc" ? "↑" : "↓"}</span>
                         )}
                       </div>
                     </TableHead>
                   ))}
-                  {config.actions.length > 0 && (
-                    <TableHead className="px-6 py-3 text-xs font-medium text-muted-foreground text-right">
-                      Actions
-                    </TableHead>
-                  )}
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {loading ? (
                   <TableRow>
-                    <TableCell
-                      colSpan={config.columns.length + (config.actions.length > 0 ? 1 : 0)}
-                      className="px-6 py-4 text-center"
-                    >
-                      Loading...
+                    <TableCell colSpan={CONFIG.columns.length} className="text-center py-12">
+                      <div className="flex flex-col items-center gap-2">
+                        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+                        <p className="text-muted-foreground">加载中...</p>
+                      </div>
                     </TableCell>
                   </TableRow>
                 ) : data.length === 0 ? (
                   <TableRow>
-                    <TableCell
-                      colSpan={config.columns.length + (config.actions.length > 0 ? 1 : 0)}
-                      className="px-6 py-4 text-center"
-                    >
-                      No data available
+                    <TableCell colSpan={CONFIG.columns.length} className="text-center py-12">
+                      <p className="text-muted-foreground">暂无数据</p>
                     </TableCell>
                   </TableRow>
                 ) : (
                   data.map((row) => (
-                    <TableRow key={row[config.idField]} className="hover:bg-muted/50">
-                      {config.columns.map((column) => (
-                        <TableCell key={column.key} className="px-6 py-4">
-                          {column.render
+                    <TableRow 
+                      key={row[CONFIG.idField]} 
+                      className="hover:bg-muted/50 cursor-pointer"
+                      onClick={() => router.push(`/quotations/${row.id}`)}
+                    >
+                      {CONFIG.columns.map((column) => (
+                        <TableCell key={column.key}>
+                          {typeof column.render === 'function'
                             ? (column as any).render(row[column.key], row)
                             : row[column.key] || "-"}
                         </TableCell>
                       ))}
-                      {config.actions.length > 0 && (
-                        <TableCell className="px-6 py-4">
-                          <div className="flex gap-2 justify-end">
-                            {config.actions
-                              .filter((action) => {
-                                if (typeof (action as any).show === 'function') {
-                                  return (action as any).show(row)
-                                }
-                                return true
-                              })
-                              .map((action, index) => {
-                                if (index === 0 && config.actions.length === 1 && action.label === "View") {
-                                  return (
-                                    <Button
-                                      key={index}
-                                      variant="link"
-                                      className="font-medium text-primary hover:underline p-0 h-auto"
-                                      onClick={() => router.push(action.href(row))}
-                                    >
-                                      View Details
-                                    </Button>
-                                  )
-                                }
-                                const ActionIcon = action.icon
-                                return (
-                                  <Button
-                                    key={index}
-                                    variant={action.variant}
-                                    size="sm"
-                                    onClick={() => router.push(action.href(row))}
-                                    title={action.label}
-                                  >
-                                    <ActionIcon className="h-4 w-4" />
-                                  </Button>
-                                )
-                              })}
-                          </div>
-                        </TableCell>
-                      )}
                     </TableRow>
                   ))
                 )}
               </TableBody>
             </Table>
-          </div>
 
-          {/* Pagination */}
-          {totalPages > 0 && (
-            <nav
-              aria-label="Table navigation"
-              className="flex items-center justify-between p-4 border-t border-border"
-            >
-              <span className="text-sm font-normal text-muted-foreground">
-                Showing <span className="font-semibold text-foreground">{startItem}</span> to{" "}
-                <span className="font-semibold text-foreground">{endItem}</span> of{" "}
-                <span className="font-semibold text-foreground">{totalCount}</span> entries
-              </span>
-              <div className="flex items-center justify-center gap-1">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-9 w-9"
-                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                  disabled={currentPage === 1}
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </Button>
-                {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                  let pageNum: number
-                  if (totalPages <= 5) {
-                    pageNum = i + 1
-                  } else if (currentPage <= 3) {
-                    pageNum = i + 1
-                  } else if (currentPage >= totalPages - 2) {
-                    pageNum = totalPages - 4 + i
-                  } else {
-                    pageNum = currentPage - 2 + i
-                  }
+            {totalPages > 0 && (
+              <div className="flex items-center justify-between pt-6 mt-6 border-t">
+                <div className="text-sm text-muted-foreground">
+                  显示 <span className="font-medium text-foreground">{startItem}</span> 到{" "}
+                  <span className="font-medium text-foreground">{endItem}</span>，共{" "}
+                  <span className="font-medium text-foreground">{totalCount}</span> 条
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setCurrentPage(currentPage - 1)}
+                    disabled={currentPage === 1}
+                  >
+                    上一页
+                  </Button>
+                  <div className="flex items-center gap-1">
+                    {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                      let pageNum: number
+                      if (totalPages <= 5) {
+                        pageNum = i + 1
+                      } else if (currentPage <= 3) {
+                        pageNum = i + 1
+                      } else if (currentPage >= totalPages - 2) {
+                        pageNum = totalPages - 4 + i
+                      } else {
+                        pageNum = currentPage - 2 + i
+                      }
 
-                  if (pageNum > totalPages) return null
+                      if (pageNum > totalPages) return null
 
-                  return (
-                    <Button
-                      key={pageNum}
-                      variant={currentPage === pageNum ? "secondary" : "ghost"}
-                      size="icon"
-                      className="h-9 w-9"
-                      onClick={() => setCurrentPage(pageNum)}
-                    >
-                      {pageNum}
-                    </Button>
-                  )
-                })}
-                {totalPages > 5 && currentPage < totalPages - 2 && (
-                  <span className="flex h-9 w-9 items-center justify-center text-sm">...</span>
-                )}
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-9 w-9"
-                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                  disabled={currentPage === totalPages}
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </Button>
+                      return (
+                        <Button
+                          key={pageNum}
+                          variant={currentPage === pageNum ? "default" : "outline"}
+                          size="sm"
+                          onClick={() => setCurrentPage(pageNum)}
+                          className="w-8"
+                        >
+                          {pageNum}
+                        </Button>
+                      )
+                    })}
+                    {totalPages > 5 && currentPage < totalPages - 2 && (
+                      <span className="flex h-8 w-8 items-center justify-center text-sm">...</span>
+                    )}
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setCurrentPage(currentPage + 1)}
+                    disabled={currentPage === totalPages}
+                  >
+                    下一页
+                  </Button>
+                </div>
               </div>
-            </nav>
-          )}
-        </div>
+            )}
+          </CardContent>
+        </Card>
       </div>
     </MainLayout>
   )
 }
-

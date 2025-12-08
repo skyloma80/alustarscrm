@@ -400,7 +400,7 @@ function NewRFQPageContent() {
       return;
     }
 
-    if (status === 'sent' && selectedSuppliers.length === 0) {
+    if (selectedSuppliers.length === 0) {
       alert('请至少选择一个供应商');
       return;
     }
@@ -687,7 +687,7 @@ function NewRFQPageContent() {
           {/* Supplier Selection */}
           <Card>
             <CardContent className="pt-6">
-              <Label>Select Supplier(s)</Label>
+              <Label>Select Supplier(s) <span className="text-red-500">*</span></Label>
               <div className="mt-2">
                 {/* 供应商选择弹窗，过滤掉已选，避免重复 */}
                 <SupplierSelectDialog
@@ -1066,7 +1066,7 @@ function NewRFQPageContent() {
                   Creating...
                 </>
               ) : (
-                'Create RFQ'
+                'Create'
               )}
             </Button>
           </div>

@@ -92,6 +92,7 @@ export default function NewProjectPage() {
 		try {
 			const owner = user?.id || null
 			const createdBy = user?.id || null
+			const projectNumber = `PRJ-${Date.now()}`
 			const { data, error } = await supabase.from("projects").insert({
 				name,
 				customer_id: customerId,
@@ -102,12 +103,36 @@ export default function NewProjectPage() {
 				expected_close_date: expectedCloseDate || null,
 				notes: notes || null,
 				// minimal required fields in schema; fallback placeholders
-				project_number: `PRJ-${Date.now()}`,
+				project_number: projectNumber,
 				owner_id: owner,
 				created_by: createdBy,
 			}).select("id").single()
 			if (error) throw error
 			const id = data?.id
+			
+			// 🎯 自动生成任务
+			try {
+				await fetch('/api/tasks/auto-generate', {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({
+						trigger_event: 'project_created',
+						ref_type: 'project',
+						ref_id: id,
+						ref_number: projectNumber,
+						context: {
+							project_name: name,
+							customer_name: customerName,
+							project_id: id
+						}
+					})
+				})
+				console.log(`✅ 项目 ${projectNumber} 创建成功，已触发任务生成`)
+			} catch (taskError) {
+				console.error('⚠️ 任务生成失败:', taskError)
+				// 不影响项目创建流程
+			}
+			
 			// after create, go back to projects list for now
 			router.push("/projects")
 			// optional: router.refresh()
@@ -241,7 +266,7 @@ export default function NewProjectPage() {
                         </Button>
 						<Button type="submit" className="gap-2" disabled={!canSubmit || submitting}>
 							<Save className="h-4 w-4" />
-							{ submitting ? "Saving..." : "Create Project" }
+							{ submitting ? "Saving..." : "Create" }
 						</Button>
 					</div>
 				</form>

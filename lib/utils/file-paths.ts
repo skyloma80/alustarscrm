@@ -10,7 +10,7 @@ import { createClient } from '@/lib/supabase/client'
  * - 订单: {客户名}/{项目名}/orders/{订单号}/PI/
  */
 
-export type FileScope = 'customer' | 'project' | 'product' | 'rfq' | 'order' | 'quotation' | 'general'
+export type FileScope = 'customer' | 'project' | 'product' | 'rfq' | 'order' | 'quotation' | 'purchase_order' | 'general'
 export type DocumentCategory = 
   | 'specification' 
   | 'quotation' 
@@ -21,10 +21,15 @@ export type DocumentCategory =
   | 'drawing' 
   | 'photo' 
   | 'payment_receipt' 
-  | 'deposit_receipt'      // 定金凭证
-  | 'progress_receipt'     // 进度款凭证
-  | 'final_receipt'        // 尾款凭证
-  | 'full_payment_receipt' // 全款凭证
+  | 'deposit_receipt'      // 定金收款凭证
+  | 'progress_receipt'     // 进度款收款凭证
+  | 'final_receipt'        // 尾款收款凭证
+  | 'full_payment_receipt' // 全款收款凭证
+  | 'po_payment_voucher'   // 采购订单付款凭证（通用）
+  | 'po_deposit_voucher'   // 采购订单定金付款凭证
+  | 'po_progress_voucher'  // 采购订单进度款付款凭证
+  | 'po_final_voucher'     // 采购订单尾款付款凭证
+  | 'po_full_payment_voucher' // 采购订单全款付款凭证
   | 'general'
 
 interface PathConfig {

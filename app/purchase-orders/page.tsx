@@ -36,10 +36,11 @@ import {
 } from "@/components/ui/table"
 import { Calendar } from "@/components/ui/calendar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { Search, Plus, Eye, Edit, Calendar as CalendarIcon, Filter, ChevronLeft, ChevronRight, Package } from "lucide-react"
+import { Search, Plus, Calendar as CalendarIcon, Filter, ChevronLeft, ChevronRight, Package, FileSpreadsheet } from "lucide-react"
 import { format } from "date-fns"
 import { cn } from "@/lib/utils"
 import { MainLayout } from "@/components/layout/main-layout"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import Link from "next/link"
 
 // ==================== 配置区域 ====================
@@ -47,7 +48,7 @@ import Link from "next/link"
 const CONFIG = {
   // 页面基本信息
   title: "采购订单",
-  createButtonText: "新建采购订单",
+  createButtonText: "新建",
   createRoute: "/purchase-orders/new", // 跳转到新建采购订单页面
   
   // Supabase 表配置
@@ -230,24 +231,6 @@ const CONFIG = {
     },
   ],
   
-  // 操作按钮配置
-  actions: [
-    {
-      icon: Eye,
-      label: "查看",
-      href: (row: any) => `/purchase-orders/${row.id}`,
-      variant: "ghost" as const,
-      show: (row: any) => true, // 总是显示查看按钮
-    },
-    {
-      icon: Edit,
-      label: "编辑",
-      href: (row: any) => `/purchase-orders/${row.id}/edit`,
-      variant: "ghost" as const,
-      show: (row: any) => row.status === "Draft", // 只有草稿状态才能编辑
-    },
-  ],
-  
   // 分页配置
   pagination: {
     pageSize: 10,
@@ -319,7 +302,7 @@ export default function PurchaseOrdersPage({ config = CONFIG }: ListPageTemplate
         .select(`
           *,
           projects(id, name),
-          rfqs:rfq_id(id, rfq_number)
+          rfqs(id, rfq_number)
         `, { count: "exact" })
 
       // 搜索
@@ -360,11 +343,14 @@ export default function PurchaseOrdersPage({ config = CONFIG }: ListPageTemplate
 
       if (error) throw error
 
-      // 统计每个RFQ关联的订单数量（用于标识混合采购）
-      const rfqOrderCounts = new Map<string, number>();
+      // 统计每个RFQ的不同供应商数量（用于标识混合采购）
+      const rfqSupplierCounts = new Map<string, Set<string>>();
       (results || []).forEach((row: any) => {
-        if (row.rfq_id) {
-          rfqOrderCounts.set(row.rfq_id, (rfqOrderCounts.get(row.rfq_id) || 0) + 1);
+        if (row.rfq_id && row.supplier_id) {
+          if (!rfqSupplierCounts.has(row.rfq_id)) {
+            rfqSupplierCounts.set(row.rfq_id, new Set());
+          }
+          rfqSupplierCounts.get(row.rfq_id)!.add(row.supplier_id);
         }
       });
 
@@ -373,13 +359,21 @@ export default function PurchaseOrdersPage({ config = CONFIG }: ListPageTemplate
         ...row,
         project_name: row.projects?.name || null,
         rfq_number: row.rfqs?.rfq_number || null,
-        is_mixed_procurement: row.rfq_id && (rfqOrderCounts.get(row.rfq_id) || 0) > 1,
+        is_mixed_procurement: row.rfq_id ? (rfqSupplierCounts.get(row.rfq_id)?.size || 0) > 1 : false,
       }))
 
       setData(transformedData)
       setTotalCount(count || 0)
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error loading data:", error)
+      console.error("Error details:", {
+        message: error?.message,
+        details: error?.details,
+        hint: error?.hint,
+        code: error?.code
+      })
+      setData([])
+      setTotalCount(0)
     } finally {
       setLoading(false)
     }
@@ -402,47 +396,64 @@ export default function PurchaseOrdersPage({ config = CONFIG }: ListPageTemplate
     <MainLayout>
       <div className="p-8">
         {/* 页面标题和创建按钮 */}
-        <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
-          <div className="flex items-center gap-3">
-            <Package className="h-8 w-8 text-primary" />
-            <h1 className="text-3xl font-extrabold tracking-tight text-foreground">
-              {config.title}
-            </h1>
+        <div className="mb-8">
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-3xl font-bold">{config.title}</h1>
+              <p className="text-muted-foreground mt-1">管理所有采购订单</p>
+            </div>
+            <Button onClick={() => router.push(config.createRoute)} size="sm">
+              <Plus className="mr-2 h-4 w-4" />
+              {config.createButtonText}
+            </Button>
           </div>
-          <Button
-            onClick={() => router.push(config.createRoute)}
-            className="flex h-10 items-center justify-center gap-2"
-          >
-            <Plus className="h-4 w-4" />
-            <span>{config.createButtonText}</span>
-          </Button>
         </div>
 
-        {/* Card containing Toolbar and Table */}
-        <div className="rounded-xl border border-border bg-card shadow-sm">
-          {/* Toolbar */}
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border p-4">
-            {/* 搜索框 */}
-            {config.search.enabled && (
-              <div className="relative w-full max-w-sm">
-                <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
-                  <Search className="h-4 w-4 text-muted-foreground" />
-                </div>
-                <Input
-                  className="w-full pl-10 h-10 bg-background"
-                  placeholder={config.search.placeholder}
-                  value={searchTerm}
-                  onChange={(e) => {
-                    setSearchTerm(e.target.value)
-                    setCurrentPage(1)
-                  }}
-                />
-              </div>
-            )}
+        {/* 状态标签 */}
+        {config.statusTabs.enabled && (
+          <div className="flex gap-2 flex-wrap mb-6">
+            {config.statusTabs.options.map((option) => (
+              <Button
+                key={option.value}
+                variant={selectedStatus === option.value ? "default" : "outline"}
+                size="sm"
+                onClick={() => {
+                  setSelectedStatus(option.value)
+                  setCurrentPage(1)
+                }}
+              >
+                {option.label}
+              </Button>
+            ))}
+          </div>
+        )}
 
-            {/* 动态筛选器 */}
-            {config.filters.length > 0 && (
-              <div className="flex flex-wrap items-center gap-2">
+        {/* Table */}
+        <Card>
+          <CardHeader>
+            <CardTitle>采购订单列表</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {/* Search & Filters */}
+            <div className="pb-6 mb-6 border-b">
+              <div className="flex flex-wrap items-center gap-4">
+                {/* 搜索框 */}
+                {config.search.enabled && (
+                  <div className="relative flex-1 max-w-md">
+                    <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      placeholder={config.search.placeholder}
+                      value={searchTerm}
+                      onChange={(e) => {
+                        setSearchTerm(e.target.value)
+                        setCurrentPage(1)
+                      }}
+                      className="pl-10"
+                    />
+                  </div>
+                )}
+
+                {/* 筛选器 */}
                 {config.filters.map((filter, filterIndex) => {
                   if (filter.type === "select") {
                     const options = filterOptions[filter.field] || []
@@ -460,7 +471,7 @@ export default function PurchaseOrdersPage({ config = CONFIG }: ListPageTemplate
                             setCurrentPage(1)
                           }}
                         >
-                          <SelectTrigger className={cn("h-10", hasIcon && "pl-10")}>
+                          <SelectTrigger className={cn("w-[180px]", hasIcon && "pl-10")}>
                             <SelectValue placeholder={filter.placeholder} />
                           </SelectTrigger>
                           <SelectContent>
@@ -484,7 +495,7 @@ export default function PurchaseOrdersPage({ config = CONFIG }: ListPageTemplate
                     return (
                       <Popover key={`filter-${filterIndex}-${filter.field}`}>
                         <PopoverTrigger asChild>
-                          <Button variant="outline" className="h-10 justify-start text-left font-normal">
+                          <Button variant="outline" size="sm" className="justify-start text-left font-normal">
                             {IconComponent && <IconComponent className="mr-2 h-4 w-4" />}
                             {filters[filter.field]?.[0]
                               ? `${format(new Date(filters[filter.field][0]), "PP")} - ${
@@ -524,202 +535,136 @@ export default function PurchaseOrdersPage({ config = CONFIG }: ListPageTemplate
 
                   return null
                 })}
-              </div>
-            )}
-
-            {/* 如果没有筛选器，显示一个占位符来保持布局 */}
-            {config.filters.length === 0 && !config.search.enabled && <div />}
-          </div>
-
-          {/* 状态标签 - 在工具栏下方，卡片内部 */}
-          {config.statusTabs.enabled && (
-            <div className="flex gap-2 flex-wrap px-4 pt-4 pb-4 border-b border-border">
-              {config.statusTabs.options.map((option) => (
                 <Button
-                  key={option.value}
-                  variant={selectedStatus === option.value ? "default" : "outline"}
-                  onClick={() => {
-                    setSelectedStatus(option.value)
-                    setCurrentPage(1)
-                  }}
-                  className="rounded-full h-8"
+                  variant="outline"
+                  size="sm"
+                  disabled={data.length === 0}
                 >
-                  {option.label}
+                  <FileSpreadsheet className="mr-2 h-4 w-4" />
+                  导出
                 </Button>
-              ))}
+              </div>
             </div>
-          )}
 
-          {/* Table */}
-          <div className="overflow-x-auto">
             <Table>
               <TableHeader>
-                <TableRow className="bg-muted/50">
+                <TableRow>
                   {config.columns.map((column) => (
                     <TableHead
                       key={column.key}
                       className={cn(
-                        "px-6 py-3 text-xs font-medium text-muted-foreground",
-                        column.sortable && "cursor-pointer hover:bg-muted/70"
+                        "font-semibold",
+                        column.sortable && "cursor-pointer hover:bg-muted"
                       )}
                       onClick={() => column.sortable && handleSort(column.key)}
                     >
                       <div className="flex items-center gap-2">
                         {column.label}
                         {column.sortable && sortField === column.key && (
-                          <span>{sortDirection === "asc" ? "↑" : "↓"}</span>
+                          <span className="text-primary">{sortDirection === "asc" ? "↑" : "↓"}</span>
                         )}
                       </div>
                     </TableHead>
                   ))}
-                  {config.actions.length > 0 && (
-                    <TableHead className="px-6 py-3 text-xs font-medium text-muted-foreground text-right">
-                      操作
-                    </TableHead>
-                  )}
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {loading ? (
                   <TableRow>
-                    <TableCell
-                      colSpan={config.columns.length + (config.actions.length > 0 ? 1 : 0)}
-                      className="px-6 py-4 text-center"
-                    >
-                      加载中...
+                    <TableCell colSpan={config.columns.length} className="text-center py-12">
+                      <div className="flex flex-col items-center gap-2">
+                        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+                        <p className="text-muted-foreground">加载中...</p>
+                      </div>
                     </TableCell>
                   </TableRow>
                 ) : data.length === 0 ? (
                   <TableRow>
-                    <TableCell
-                      colSpan={config.columns.length + (config.actions.length > 0 ? 1 : 0)}
-                      className="px-6 py-4 text-center"
-                    >
-                      暂无数据
+                    <TableCell colSpan={config.columns.length} className="text-center py-12">
+                      <p className="text-muted-foreground">暂无数据</p>
                     </TableCell>
                   </TableRow>
                 ) : (
                   data.map((row) => (
-                    <TableRow key={row[config.idField]} className="hover:bg-muted/50">
+                    <TableRow 
+                      key={row[config.idField]} 
+                      className="hover:bg-muted/50 cursor-pointer"
+                      onClick={() => router.push(`/purchase-orders/${row.id}`)}
+                    >
                       {config.columns.map((column) => (
-                        <TableCell key={column.key} className="px-6 py-4">
-                          {column.render
+                        <TableCell key={column.key}>
+                          {typeof column.render === 'function'
                             ? (column as any).render(row[column.key], row)
                             : row[column.key] || "-"}
                         </TableCell>
                       ))}
-                      {config.actions.length > 0 && (
-                        <TableCell className="px-6 py-4">
-                          <div className="flex gap-2 justify-end">
-                            {config.actions
-                              .filter((action) => {
-                                // 如果定义了 show 函数，使用它来判断是否显示
-                                if (typeof (action as any).show === 'function') {
-                                  return (action as any).show(row)
-                                }
-                                // 否则默认显示
-                                return true
-                              })
-                              .map((action, index) => {
-                                // 如果是第一个操作且只有查看操作，使用链接样式
-                                if (index === 0 && config.actions.length === 1 && action.label === "查看") {
-                                  return (
-                                    <Button
-                                      key={index}
-                                      variant="link"
-                                      className="font-medium text-primary hover:underline p-0 h-auto"
-                                      onClick={() => router.push(action.href(row))}
-                                    >
-                                      查看详情
-                                    </Button>
-                                  )
-                                }
-                                const ActionIcon = action.icon
-                                return (
-                                  <Button
-                                    key={index}
-                                    variant={action.variant}
-                                    size="sm"
-                                    onClick={() => router.push(action.href(row))}
-                                    title={action.label}
-                                  >
-                                    <ActionIcon className="h-4 w-4" />
-                                  </Button>
-                                )
-                              })}
-                          </div>
-                        </TableCell>
-                      )}
                     </TableRow>
                   ))
                 )}
               </TableBody>
             </Table>
-          </div>
 
-          {/* Pagination */}
-          {totalPages > 0 && (
-            <nav
-              aria-label="Table navigation"
-              className="flex items-center justify-between p-4 border-t border-border"
-            >
-              <span className="text-sm font-normal text-muted-foreground">
-                显示 <span className="font-semibold text-foreground">{startItem}</span> 到{" "}
-                <span className="font-semibold text-foreground">{endItem}</span>，共{" "}
-                <span className="font-semibold text-foreground">{totalCount}</span> 条
-              </span>
-              <div className="flex items-center justify-center gap-1">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-9 w-9"
-                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                  disabled={currentPage === 1}
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </Button>
-                {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                  let pageNum: number
-                  if (totalPages <= 5) {
-                    pageNum = i + 1
-                  } else if (currentPage <= 3) {
-                    pageNum = i + 1
-                  } else if (currentPage >= totalPages - 2) {
-                    pageNum = totalPages - 4 + i
-                  } else {
-                    pageNum = currentPage - 2 + i
-                  }
+            {/* Pagination */}
+            {totalPages > 0 && (
+              <div className="flex items-center justify-between pt-6 mt-6 border-t">
+                <div className="text-sm text-muted-foreground">
+                  显示 <span className="font-medium text-foreground">{startItem}</span> 到{" "}
+                  <span className="font-medium text-foreground">{endItem}</span>，共{" "}
+                  <span className="font-medium text-foreground">{totalCount}</span> 条
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setCurrentPage(currentPage - 1)}
+                    disabled={currentPage === 1}
+                  >
+                    上一页
+                  </Button>
+                  <div className="flex items-center gap-1">
+                    {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                      let pageNum: number
+                      if (totalPages <= 5) {
+                        pageNum = i + 1
+                      } else if (currentPage <= 3) {
+                        pageNum = i + 1
+                      } else if (currentPage >= totalPages - 2) {
+                        pageNum = totalPages - 4 + i
+                      } else {
+                        pageNum = currentPage - 2 + i
+                      }
 
-                  if (pageNum > totalPages) return null
+                      if (pageNum > totalPages) return null
 
-                  return (
-                    <Button
-                      key={pageNum}
-                      variant={currentPage === pageNum ? "secondary" : "ghost"}
-                      size="icon"
-                      className="h-9 w-9"
-                      onClick={() => setCurrentPage(pageNum)}
-                    >
-                      {pageNum}
-                    </Button>
-                  )
-                })}
-                {totalPages > 5 && currentPage < totalPages - 2 && (
-                  <span className="flex h-9 w-9 items-center justify-center text-sm">...</span>
-                )}
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-9 w-9"
-                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                  disabled={currentPage === totalPages}
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </Button>
+                      return (
+                        <Button
+                          key={pageNum}
+                          variant={currentPage === pageNum ? "default" : "outline"}
+                          size="sm"
+                          onClick={() => setCurrentPage(pageNum)}
+                          className="w-8"
+                        >
+                          {pageNum}
+                        </Button>
+                      )
+                    })}
+                    {totalPages > 5 && currentPage < totalPages - 2 && (
+                      <span className="flex h-8 w-8 items-center justify-center text-sm">...</span>
+                    )}
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setCurrentPage(currentPage + 1)}
+                    disabled={currentPage === totalPages}
+                  >
+                    下一页
+                  </Button>
+                </div>
               </div>
-            </nav>
-          )}
-        </div>
+            )}
+          </CardContent>
+        </Card>
       </div>
     </MainLayout>
   )

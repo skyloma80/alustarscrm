@@ -92,11 +92,13 @@ export default function RFQDetailPage() {
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [errorDialog, setErrorDialog] = useState<{ open: boolean; message: string }>({ open: false, message: '' });
   const [quotationsCount, setQuotationsCount] = useState(0);
+  const [purchaseOrders, setPurchaseOrders] = useState<any[]>([]);
 
   useEffect(() => {
     if (params?.id) {
       loadRFQ();
       loadQuotations();
+      loadPurchaseOrders();
     }
   }, [params?.id]);
 
@@ -126,6 +128,18 @@ export default function RFQDetailPage() {
       }
     } catch (error) {
       console.error('Error loading quotations:', error);
+    }
+  };
+
+  const loadPurchaseOrders = async () => {
+    try {
+      const res = await fetch(`/api/purchase-orders?rfq_id=${params?.id}`);
+      if (res.ok) {
+        const data = await res.json();
+        setPurchaseOrders(data || []);
+      }
+    } catch (error) {
+      console.error('Error loading purchase orders:', error);
     }
   };
 
@@ -193,10 +207,24 @@ export default function RFQDetailPage() {
           message: `✅ 成功生成 ${data.orders?.length || 0} 个采购订单！\n\n将跳转到采购订单列表...`,
         });
         
+        // 刷新采购订单列表
+        await loadPurchaseOrders();
+        
         // 2秒后跳转到采购订单页面
         setTimeout(() => {
           router.push('/purchase-orders');
         }, 2000);
+      } else if (res.status === 409) {
+        // 处理重复生成
+        const error = await res.json();
+        const ordersList = error.existing_orders?.map((order: any, index: number) => 
+          `${index + 1}. ${order.po_number} - ${order.supplier_name}`
+        ).join('\n') || '';
+        
+        setErrorDialog({
+          open: true,
+          message: `⚠️ ${error.message}\n\n已有采购订单：\n${ordersList}\n\n如需重新生成，请先删除已有订单。`,
+        });
       } else {
         const error = await res.json();
         setErrorDialog({
@@ -632,6 +660,58 @@ export default function RFQDetailPage() {
                   </p>
                 </div>
               )}
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Related Purchase Orders */}
+        {purchaseOrders.length > 0 && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <FileText className="h-5 w-5" />
+                关联的采购订单 ({purchaseOrders.length})
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>采购订单号</TableHead>
+                    <TableHead>供应商</TableHead>
+                    <TableHead>订单日期</TableHead>
+                    <TableHead>状态</TableHead>
+                    <TableHead className="text-right">总金额</TableHead>
+                    <TableHead>操作</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {purchaseOrders.map((po: any) => (
+                    <TableRow key={po.id}>
+                      <TableCell className="font-medium">{po.po_number}</TableCell>
+                      <TableCell>{po.supplier_name || '-'}</TableCell>
+                      <TableCell>{formatDate(po.order_date)}</TableCell>
+                      <TableCell>
+                        <Badge variant={po.status === 'draft' ? 'outline' : 'default'}>
+                          {po.status === 'draft' ? '草稿' : po.status === 'sent' ? '已发送' : po.status}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {po.currency} {po.grand_total?.toFixed(2) || '0.00'}
+                      </TableCell>
+                      <TableCell>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => router.push(`/purchase-orders/${po.id}`)}
+                        >
+                          查看详情
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
             </CardContent>
           </Card>
         )}

@@ -104,6 +104,8 @@ export async function POST(
         quotation_id: quotationId,
         product_id: item.product_id || null,
         product_name: item.product_name,
+        sku: item.sku || null,  // ✅ 保存 SKU
+        part_number: item.part_number || null,  // ✅ 保存 Part Number
         product_description: item.description || item.product_description || null,
         specifications: item.specifications || null,
         quantity: item.quantity,

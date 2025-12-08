@@ -479,7 +479,7 @@ export default function NewSupplierPage() {
             </Button>
             <Button type="submit" disabled={saving}>
               <Save className="mr-2 h-4 w-4" />
-              {saving ? "Creating..." : "Create Supplier"}
+              {saving ? "Creating..." : "Create"}
             </Button>
           </div>
         </form>

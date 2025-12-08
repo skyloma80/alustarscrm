@@ -125,6 +125,31 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
+    // 🎯 自动生成任务（手动创建采购订单）
+    try {
+      const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'
+      fetch(`${baseUrl}/api/tasks/auto-generate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          trigger_event: 'po_created',
+          ref_type: 'purchase_order',
+          ref_id: purchaseOrder.id,
+          ref_number: purchaseOrder.po_number,
+          context: {
+            po_number: purchaseOrder.po_number,
+            supplier_name: purchaseOrder.suppliers?.name || purchaseOrder.supplier_name,
+            po_id: purchaseOrder.id
+          }
+        })
+      }).catch(err => console.error('⚠️ 任务生成失败:', err))
+      
+      console.log(`✅ 采购订单 ${purchaseOrder.po_number} 创建成功，已触发任务生成`)
+    } catch (taskError) {
+      console.error('⚠️ 任务生成失败:', taskError)
+      // 不影响采购订单创建流程
+    }
+
     return NextResponse.json(purchaseOrder);
   } catch (error: any) {
     console.error('Error in POST /api/purchase-orders:', error);

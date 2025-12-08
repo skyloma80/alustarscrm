@@ -69,9 +69,26 @@ function NewOrderPageContent() {
     setCustomerDialogOpen(false)
   }
 
-  const handleSelectProject = (project: Project) => {
+  const handleSelectProject = async (project: Project) => {
     setSelectedProject(project)
     setProjectDialogOpen(false)
+    
+    // 加载项目的客户信息
+    if (project.customer_id) {
+      try {
+        const { data: customer, error } = await supabase
+          .from('customers')
+          .select('*')
+          .eq('id', project.customer_id)
+          .single()
+        
+        if (!error && customer) {
+          setSelectedCustomer(customer)
+        }
+      } catch (error) {
+        console.error('Error loading customer:', error)
+      }
+    }
   }
 
   const handleSave = async (data: DocumentEditorData) => {
@@ -104,13 +121,28 @@ function NewOrderPageContent() {
 
     setLoading(true)
     try {
+      // 获取客户信息
+      const customerId = selectedCustomer?.id || selectedProject.customer_id
+      const customerName = selectedCustomer?.name || selectedCustomer?.short_name || 'Unknown'
+
+      if (!customerId) {
+        toast({
+          title: "Error",
+          description: "Customer information is missing",
+          variant: "destructive",
+        })
+        setLoading(false)
+        return
+      }
+
       // 创建订单
       const response = await fetch('/api/orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           project_id: selectedProject.id,
-          customer_id: selectedCustomer?.id,
+          customer_id: customerId,
+          customer_name: customerName,
           quotation_id: quotationId || null,
           order_date: data.orderDate || new Date().toISOString().split('T')[0],
           expected_delivery_date: data.expectedDeliveryDate || null,

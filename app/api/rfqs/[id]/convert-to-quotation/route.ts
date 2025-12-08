@@ -14,7 +14,10 @@ export async function POST(
     const body = await request.json().catch(() => ({}));
     const defaultProfitMargin = body.profit_margin || 0.20; // 默认20%利润率
     
-    console.log('📊 使用利润率:', (defaultProfitMargin * 100).toFixed(0) + '%');
+    console.log('📊 RFQ转报价单请求:', {
+      rfqId,
+      profitMargin: (defaultProfitMargin * 100).toFixed(0) + '%',
+    });
 
     // 1. 获取当前用户
     const { data: { user }, error: userError } = await supabase.auth.getUser();
@@ -22,16 +25,60 @@ export async function POST(
       return NextResponse.json({ error: '未授权' }, { status: 401 });
     }
 
-    // 2. 获取 RFQ 数据
+    // 2. 获取 RFQ 数据（包括供应商报价）
     const { data: rfq, error: rfqError } = await supabase
       .from('rfqs')
-      .select('*')
+      .select(`
+        *,
+        rfq_quotations!rfq_quotations_rfq_id_fkey (
+          id,
+          supplier_id,
+          suppliers (name),
+          rfq_quotation_items (
+            product_id,
+            product_name,
+            sku,
+            unit_price,
+            quantity
+          )
+        )
+      `)
       .eq('id', rfqId)
       .single();
 
     if (rfqError || !rfq) {
-      return NextResponse.json({ error: 'RFQ 不存在' }, { status: 404 });
+      console.error('❌ 查询 RFQ 失败:', {
+        rfqId,
+        error: rfqError,
+        rfqData: rfq,
+      });
+      return NextResponse.json({ 
+        error: 'RFQ 不存在',
+        details: rfqError?.message || '无法找到该 RFQ',
+        rfqId,
+      }, { status: 404 });
     }
+    
+    // 获取所有供应商报价，构建产品成本映射
+    const quotationPriceMap = new Map<string, { unit_price: number, supplier_name: string }>();
+    if (rfq.rfq_quotations && Array.isArray(rfq.rfq_quotations)) {
+      rfq.rfq_quotations.forEach((quotation: any) => {
+        if (quotation.rfq_quotation_items && Array.isArray(quotation.rfq_quotation_items)) {
+          quotation.rfq_quotation_items.forEach((item: any) => {
+            const key = item.sku || item.product_name;
+            // 选择最低报价作为成本
+            if (!quotationPriceMap.has(key) || item.unit_price < quotationPriceMap.get(key)!.unit_price) {
+              quotationPriceMap.set(key, {
+                unit_price: item.unit_price,
+                supplier_name: quotation.suppliers?.name || 'Unknown',
+              });
+            }
+          });
+        }
+      });
+    }
+    
+    console.log('📝 供应商报价映射:', Array.from(quotationPriceMap.entries()).map(([k, v]) => `${k}: ${v.unit_price}`).join(', '));
 
     // 3. 获取客户ID（优先使用RFQ直接关联的，否则从项目获取）
     let customerId = rfq.customer_id;
@@ -83,7 +130,44 @@ export async function POST(
       }
     }
 
-    // 5. 获取 RFQ 产品明细
+    // 5. 获取汇率（如果需要）
+    let exchangeRate = 1.0;
+    if (customerCurrency !== 'CNY') {
+      try {
+        // 从数据库获取今日汇率
+        const today = new Date().toISOString().split('T')[0];
+        const { data: rateRecord } = await supabase
+          .from('exchange_rates')
+          .select('rate')
+          .eq('base_currency', 'CNY')
+          .eq('target_currency', customerCurrency)
+          .eq('rate_date', today)
+          .maybeSingle();
+        
+        if (rateRecord) {
+          exchangeRate = parseFloat(rateRecord.rate);
+          console.log(`💱 使用汇率: 1 CNY = ${exchangeRate} ${customerCurrency}`);
+        } else {
+          // 回退到默认汇率
+          const defaultRates: { [key: string]: number } = {
+            'USD': 0.14,
+            'EUR': 0.13,
+            'GBP': 0.11,
+            'JPY': 20.5,
+            'HKD': 1.09,
+          };
+          exchangeRate = defaultRates[customerCurrency] || 0.14;
+          console.log(`⚠️ 使用默认汇率: 1 CNY = ${exchangeRate} ${customerCurrency}`);
+        }
+      } catch (error) {
+        console.error('获取汇率失败，使用默认值:', error);
+        exchangeRate = 0.14; // 默认 CNY to USD
+      }
+    }
+    
+    console.log(`📊 报价单货币: ${customerCurrency}, 汇率: ${exchangeRate}`);
+
+    // 6. 获取 RFQ 产品明细
     const { data: rfqItems, error: itemsError } = await supabase
       .from('rfq_items')
       .select('*')
@@ -115,6 +199,7 @@ export async function POST(
         customer_id: customerId,
         customer_name: customerName,
         currency: customerCurrency, // ✅ 使用客户的货币（对外报价），RFQ的CNY仅用于国内采购
+        exchange_rate: exchangeRate, // ✅ 保存汇率
         incoterm: rfq.incoterm || 'FOB',
         payment_term: rfq.payment_terms || 'T/T',
         port_of_loading: rfq.port_of_loading,
@@ -144,12 +229,16 @@ export async function POST(
     for (let index = 0; index < rfqItems.length; index++) {
       const item = rfqItems[index];
       
-      // 查询产品的最新成本（基于 SKU）
+      // 成本获取优先级：
+      // 1. product_cost_history (最准确的历史成本)
+      // 2. rfq_quotations (供应商报价)
+      // 3. target_price (RFQ目标价格)
       let unitPrice = item.target_price || 0;
       let costInfo: any = {};
-
+      let cost: number | null = null;
+      
+      // 优先级1: 从成本历史表获取（如果有 SKU）
       if (item.sku) {
-        // 尝试从成本历史表获取最新成本（基于 SKU）
         const { data: costRecord } = await supabase
           .from('product_cost_history')
           .select(`
@@ -163,60 +252,73 @@ export async function POST(
           .maybeSingle();
 
         if (costRecord) {
-          // 有采购历史，使用真实成本 + 利润率
-          const cost = costRecord.unit_cost;
-          const profitMargin = defaultProfitMargin; // 使用传入的利润率
-          
-          // ⚠️ 注意：成本是CNY（国内采购统一CNY），报价单可能是其他货币（如EUR/USD）
-          // 如果报价单货币 != CNY，需要用户手动调整价格或应用汇率
-          // 这里仅做数值计算，不做货币转换
-          unitPrice = cost * (1 + profitMargin);
-          
+          cost = costRecord.unit_cost;
           const supplier = costRecord.suppliers as any;
           
           costInfo = {
-            cost_price: cost,  // 使用cost_price字段名保持一致
+            cost_price: cost,
             currency: costRecord.currency,
             supplier_id: costRecord.supplier_id,
             supplier_name: supplier?.name || null,
-            profit_margin: profitMargin,
+            profit_margin: defaultProfitMargin,
             calculated_from: 'cost_history',
             sku: item.sku,
           };
-        } else {
-          // 无采购历史，使用目标价格
-          if (item.target_price) {
-            unitPrice = item.target_price;
-            costInfo = {
-              calculated_from: 'target_price',
-              note: '基于RFQ目标价格，建议后续调整',
-              sku: item.sku,
-            };
-          } else {
-            // 完全没有价格参考
-            unitPrice = 0;
-            costInfo = {
-              calculated_from: 'none',
-              note: '无成本数据，请手动设置价格',
-              sku: item.sku,
-            };
-          }
+          
+          console.log(`📊 [${item.product_name}] 从成本历史获取: ¥${cost}`);
         }
-      } else {
-        // 产品没有 SKU，使用目标价格
-        if (item.target_price) {
-          unitPrice = item.target_price;
+      }
+      
+      // 优先级2: 从供应商报价获取（如果成本历史没有）
+      if (!cost) {
+        const key = item.sku || item.product_name;
+        const quotationPrice = quotationPriceMap.get(key);
+        
+        if (quotationPrice) {
+          cost = quotationPrice.unit_price;
+          
           costInfo = {
-            calculated_from: 'target_price',
-            note: '产品无SKU，基于RFQ目标价格',
+            cost_price: cost,
+            currency: 'CNY',  // 供应商报价都是 CNY
+            supplier_name: quotationPrice.supplier_name,
+            profit_margin: defaultProfitMargin,
+            calculated_from: 'quotation',
+            sku: item.sku || null,
           };
-        } else {
-          unitPrice = 0;
-          costInfo = {
-            calculated_from: 'none',
-            note: '产品无SKU且无目标价格，请手动设置',
-          };
+          
+          console.log(`📝 [${item.product_name}] 从供应商报价获取: ¥${cost} (${quotationPrice.supplier_name})`);
         }
+      }
+      
+      // 优先级3: 使用目标价格
+      if (!cost && item.target_price) {
+        unitPrice = item.target_price;
+        costInfo = {
+          calculated_from: 'target_price',
+          note: '基于RFQ目标价格，建议后续调整',
+          sku: item.sku || null,
+        };
+        console.log(`🎯 [${item.product_name}] 使用目标价格: ${unitPrice}`);
+      }
+      
+      // 如果有成本，应用汇率转换和利润率
+      if (cost) {
+        // 步骤1: 成本价（CNY）转换为报价单货币
+        const costInTargetCurrency = cost * exchangeRate;
+        // 步骤2: 应用利润率
+        unitPrice = costInTargetCurrency * (1 + defaultProfitMargin);
+        console.log(`💰 [${item.product_name}] 成本:¥${cost} → ${customerCurrency}${costInTargetCurrency.toFixed(2)} → 销售价:${customerCurrency}${unitPrice.toFixed(2)} (利润率${(defaultProfitMargin * 100).toFixed(0)}%)`);
+      }
+      
+      // 完全没有价格信息
+      if (!cost && !item.target_price) {
+        unitPrice = 0;
+        costInfo = {
+          calculated_from: 'none',
+          note: '无成本数据，请手动设置价格',
+          sku: item.sku || null,
+        };
+        console.warn(`⚠️ [${item.product_name}] 无任何成本信息`);
       }
 
       const totalPrice = unitPrice * item.quantity;

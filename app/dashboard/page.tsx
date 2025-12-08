@@ -1,5 +1,6 @@
 "use client"
 
+import { useEffect, useState } from "react"
 import { cn } from "@/lib/utils"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
@@ -26,6 +27,8 @@ import {
   Calendar as CalendarIcon,
 } from "lucide-react"
 import { useAuth } from "@/components/auth-provider"
+import { useRouter } from "next/navigation"
+import Link from "next/link"
 import {
   AreaChart,
   Area,
@@ -36,147 +39,210 @@ import {
   ResponsiveContainer,
 } from "recharts"
 
-// 统计数据
-const statsData = [
-  {
-    label: "Active Projects",
-    value: "24",
-    icon: Briefcase,
-    iconColor: "text-blue-600 dark:text-blue-400",
-    bgColor: "bg-blue-100 dark:bg-blue-900/30",
-  },
-  {
-    label: "New Customers",
-    value: "8",
-    icon: Users,
-    iconColor: "text-green-600 dark:text-green-400",
-    bgColor: "bg-green-100 dark:bg-green-900/30",
-  },
-  {
-    label: "Pending Tasks",
-    value: "12",
-    icon: CheckSquare,
-    iconColor: "text-yellow-600 dark:text-yellow-400",
-    bgColor: "bg-yellow-100 dark:bg-yellow-900/30",
-  },
-  {
-    label: "Revenue",
-    value: "$1.2M",
-    icon: DollarSign,
-    iconColor: "text-purple-600 dark:text-purple-400",
-    bgColor: "bg-purple-100 dark:bg-purple-900/30",
-  },
-]
+// 统计数据将从API动态加载
 
-// 收入图表数据
-const revenueData = [
-  { month: "Jan", value: 120000 },
-  { month: "Feb", value: 190000 },
-  { month: "Mar", value: 150000 },
-  { month: "Apr", value: 180000 },
-  { month: "May", value: 220000 },
-  { month: "Jun", value: 250000 },
-  { month: "Jul", value: 280000 },
-  { month: "Aug", value: 240000 },
-  { month: "Sep", value: 270000 },
-  { month: "Oct", value: 300000 },
-  { month: "Nov", value: 320000 },
-  { month: "Dec", value: 350000 },
-]
-
-// 最近项目数据
-const recentProjects = [
-  {
-    name: "Q4 Shipment for Acme Corp",
-    pid: "PID-00432",
-    customer: "Acme Corporation",
-    status: "In Progress",
-    statusColor: "bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400",
-    value: "$245,000",
-  },
-  {
-    name: "Annual Supply Agreement",
-    pid: "PID-00398",
-    customer: "Global Trade Co.",
-    status: "Completed",
-    statusColor: "bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400",
-    value: "$1.2M",
-  },
-  {
-    name: "Prototype Development",
-    pid: "PID-00415",
-    customer: "Tech Innovations Ltd.",
-    status: "Planning",
-    statusColor: "bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-400",
-    value: "$89,500",
-  },
-  {
-    name: "Custom Components",
-    pid: "PID-00387",
-    customer: "Precision Manufacturing",
-    status: "In Progress",
-    statusColor: "bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400",
-    value: "$320,000",
-  },
-]
-
-// 最近活动数据
-const recentActivities = [
-  {
-    title: "New project created: Q4 Shipment for Acme Corp",
-    time: "2 hours ago",
-    color: "bg-primary",
-  },
-  {
-    title: "Quotation #QT-2024-089 approved by Acme Corp",
-    time: "4 hours ago",
-    color: "bg-green-500",
-  },
-  {
-    title: "Purchase order #PO-2024-105 sent to supplier",
-    time: "Yesterday",
-    color: "bg-blue-500",
-  },
-  {
-    title: "New lead: Tech Innovations Ltd.",
-    time: "Dec 12, 2024",
-    color: "bg-yellow-500",
-  },
-  {
-    title: "Contract signed for Annual Supply Agreement",
-    time: "Dec 10, 2024",
-    color: "bg-purple-500",
-  },
-]
-
-// 即将到来的任务
-const upcomingTasks = [
-  {
-    title: "Follow up with Acme Corp on shipment status",
-    due: "Due today",
-    icon: AlertCircle,
-    iconColor: "text-red-600 dark:text-red-400",
-    bgColor: "bg-red-100 dark:bg-red-900/30",
-  },
-  {
-    title: "Send quotation for prototype development",
-    due: "Due tomorrow",
-    icon: Clock,
-    iconColor: "text-yellow-600 dark:text-yellow-400",
-    bgColor: "bg-yellow-100 dark:bg-yellow-900/30",
-  },
-  {
-    title: "Project review meeting with Global Trade Co.",
-    due: "Dec 18, 2024",
-    icon: CalendarIcon,
-    iconColor: "text-blue-600 dark:text-blue-400",
-    bgColor: "bg-blue-100 dark:bg-blue-900/30",
-  },
-]
 
 export default function DashboardPage() {
   const { user } = useAuth()
+  const router = useRouter()
   const userName = user?.firstName || "John"
+  
+  // 数据状态
+  const [upcomingTasks, setUpcomingTasks] = useState<any[]>([])
+  const [taskStats, setTaskStats] = useState<any>(null)
+  const [dashboardStats, setDashboardStats] = useState<any>(null)
+  const [revenueData, setRevenueData] = useState<any[]>([])
+  const [recentProjects, setRecentProjects] = useState<any[]>([])
+  const [recentActivities, setRecentActivities] = useState<any[]>([])
+  const [loading, setLoading] = useState(true)
+  
+  // 加载所有数据
+  useEffect(() => {
+    loadAllData()
+  }, [])
+  
+  const loadAllData = async () => {
+    setLoading(true)
+    await Promise.all([
+      loadUpcomingTasks(),
+      loadTaskStats(),
+      loadDashboardStats(),
+      loadRevenueData(),
+      loadRecentProjects(),
+      loadRecentActivities(),
+    ])
+    setLoading(false)
+  }
+  
+  const loadUpcomingTasks = async () => {
+    try {
+      // 获取前10个待办任务（按到期日期排序）
+      const res = await fetch('/api/tasks?status=pending&limit=10')
+      const data = await res.json()
+      
+      if (res.ok && data.tasks) {
+        // 转换为UI所需格式
+        const formattedTasks = data.tasks.slice(0, 3).map((task: any) => {
+          const dueDate = task.due_date ? new Date(task.due_date) : null
+          const today = new Date()
+          today.setHours(0, 0, 0, 0)
+          
+          let icon = CalendarIcon
+          let iconColor = "text-blue-600 dark:text-blue-400"
+          let bgColor = "bg-blue-100 dark:bg-blue-900/30"
+          let dueText = task.due_date ? new Date(task.due_date).toLocaleDateString('zh-CN') : '无截止日期'
+          
+          if (dueDate) {
+            const diffDays = Math.floor((dueDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24))
+            
+            if (diffDays < 0) {
+              icon = AlertCircle
+              iconColor = "text-red-600 dark:text-red-400"
+              bgColor = "bg-red-100 dark:bg-red-900/30"
+              dueText = '已逾期'
+            } else if (diffDays === 0) {
+              icon = AlertCircle
+              iconColor = "text-red-600 dark:text-red-400"
+              bgColor = "bg-red-100 dark:bg-red-900/30"
+              dueText = '今天到期'
+            } else if (diffDays === 1) {
+              icon = Clock
+              iconColor = "text-yellow-600 dark:text-yellow-400"
+              bgColor = "bg-yellow-100 dark:bg-yellow-900/30"
+              dueText = '明天到期'
+            } else if (diffDays <= 7) {
+              icon = Clock
+              iconColor = "text-yellow-600 dark:text-yellow-400"
+              bgColor = "bg-yellow-100 dark:bg-yellow-900/30"
+              dueText = `${diffDays}天后到期`
+            }
+          }
+          
+          return {
+            id: task.id,
+            title: task.title,
+            due: dueText,
+            icon,
+            iconColor,
+            bgColor,
+            action_url: task.action_url
+          }
+        })
+        
+        setUpcomingTasks(formattedTasks)
+      }
+    } catch (error) {
+      console.error('加载待办任务失败:', error)
+    }
+  }
+  
+  const loadTaskStats = async () => {
+    try {
+      const res = await fetch('/api/tasks/stats')
+      const data = await res.json()
+      
+      if (res.ok) {
+        setTaskStats(data)
+      }
+    } catch (error) {
+      console.error('加载任务统计失败:', error)
+    }
+  }
+  
+  const loadDashboardStats = async () => {
+    try {
+      const res = await fetch('/api/dashboard/stats')
+      const data = await res.json()
+      
+      if (res.ok) {
+        setDashboardStats(data)
+      }
+    } catch (error) {
+      console.error('加载仪表板统计失败:', error)
+    }
+  }
+  
+  const loadRevenueData = async () => {
+    try {
+      const res = await fetch('/api/dashboard/revenue')
+      const data = await res.json()
+      
+      if (res.ok) {
+        setRevenueData(data)
+      }
+    } catch (error) {
+      console.error('加载收入数据失败:', error)
+    }
+  }
+  
+  const loadRecentProjects = async () => {
+    try {
+      const res = await fetch('/api/dashboard/projects')
+      const data = await res.json()
+      
+      if (res.ok) {
+        setRecentProjects(data)
+      }
+    } catch (error) {
+      console.error('加载最近项目失败:', error)
+    }
+  }
+  
+  const loadRecentActivities = async () => {
+    try {
+      const res = await fetch('/api/dashboard/activities')
+      const data = await res.json()
+      
+      if (res.ok) {
+        setRecentActivities(data)
+      }
+    } catch (error) {
+      console.error('加载最近活动失败:', error)
+    }
+  }
+
+  // 格式化货币
+  const formatRevenue = (amount: number) => {
+    if (amount >= 1000000) {
+      return `$${(amount / 1000000).toFixed(1)}M`
+    } else if (amount >= 1000) {
+      return `$${(amount / 1000).toFixed(0)}k`
+    } else {
+      return `$${amount.toFixed(0)}`
+    }
+  }
+  
+  // 动态生成统计数据
+  const statsData = [
+    {
+      label: "Active Projects",
+      value: dashboardStats?.activeProjects?.toString() || "0",
+      icon: Briefcase,
+      iconColor: "text-blue-600 dark:text-blue-400",
+      bgColor: "bg-blue-100 dark:bg-blue-900/30",
+    },
+    {
+      label: "New Customers",
+      value: dashboardStats?.newCustomers?.toString() || "0",
+      icon: Users,
+      iconColor: "text-green-600 dark:text-green-400",
+      bgColor: "bg-green-100 dark:bg-green-900/30",
+    },
+    {
+      label: "Pending Tasks",
+      value: dashboardStats?.pendingTasks?.toString() || "0",
+      icon: CheckSquare,
+      iconColor: "text-yellow-600 dark:text-yellow-400",
+      bgColor: "bg-yellow-100 dark:bg-yellow-900/30",
+    },
+    {
+      label: "Revenue",
+      value: dashboardStats?.revenue ? formatRevenue(dashboardStats.revenue) : "$0",
+      icon: DollarSign,
+      iconColor: "text-purple-600 dark:text-purple-400",
+      bgColor: "bg-purple-100 dark:bg-purple-900/30",
+    },
+  ]
 
   return (
     <MainLayout>
@@ -196,7 +262,7 @@ export default function DashboardPage() {
             </Button>
             <Button className="gap-2">
               <Plus className="h-4 w-4" />
-              <span>New Project</span>
+              <span>New</span>
             </Button>
           </div>
         </div>
@@ -206,7 +272,7 @@ export default function DashboardPage() {
           {statsData.map((stat) => {
             const Icon = stat.icon
             return (
-              <Card key={stat.label} className="rounded-xl border shadow-sm">
+              <Card key={stat.label}>
                 <CardContent className="p-6">
                   <div className="flex items-center gap-4">
                     <div className={cn("flex size-12 items-center justify-center rounded-full", stat.bgColor)}>
@@ -228,7 +294,7 @@ export default function DashboardPage() {
           {/* Left Column (2/3 width) */}
           <div className="lg:col-span-2 flex flex-col gap-6">
             {/* Revenue Chart */}
-            <Card className="rounded-xl border shadow-sm">
+            <Card>
               <CardHeader className="flex flex-row items-center justify-between pb-4">
                 <CardTitle className="text-lg font-bold leading-tight tracking-[-0.015em]">
                   Revenue Overview
@@ -239,9 +305,14 @@ export default function DashboardPage() {
                 </Button>
               </CardHeader>
               <CardContent>
-                <div className="h-64">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={revenueData}>
+                {revenueData.length === 0 && !loading ? (
+                  <div className="h-64 flex items-center justify-center text-muted-foreground">
+                    暂无收入数据
+                  </div>
+                ) : (
+                  <div className="h-64">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <AreaChart data={revenueData}>
                       <defs>
                         <linearGradient id="colorValue" x1="0" y1="0" x2="0" y2="1">
                           <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.3} />
@@ -277,36 +348,47 @@ export default function DashboardPage() {
                         fillOpacity={1}
                         fill="url(#colorValue)"
                       />
-                    </AreaChart>
-                  </ResponsiveContainer>
-                </div>
+                      </AreaChart>
+                    </ResponsiveContainer>
+                  </div>
+                )}
               </CardContent>
             </Card>
 
             {/* Recent Projects */}
-            <Card className="rounded-xl border shadow-sm">
+            <Card>
               <CardHeader className="flex flex-row items-center justify-between pb-4">
                 <CardTitle className="text-lg font-bold leading-tight tracking-[-0.015em]">
                   Recent Projects
                 </CardTitle>
-                <Button variant="ghost" size="sm" className="gap-2 text-muted-foreground hover:text-primary">
+                <Button 
+                  variant="ghost" 
+                  size="sm" 
+                  className="gap-2 text-muted-foreground hover:text-primary"
+                  onClick={() => router.push('/projects')}
+                >
                   <span>View All</span>
                   <ChevronRight className="h-4 w-4" />
                 </Button>
               </CardHeader>
               <CardContent className="p-0">
-                <div className="overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead className="text-left py-3 font-semibold">Project</TableHead>
-                        <TableHead className="text-left py-3 font-semibold">Customer</TableHead>
-                        <TableHead className="text-left py-3 font-semibold">Status</TableHead>
-                        <TableHead className="text-right py-3 font-semibold">Value</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {recentProjects.map((project, index) => (
+                {recentProjects.length === 0 && !loading ? (
+                  <div className="py-8 text-center text-muted-foreground">
+                    暂无项目数据
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="text-left py-3 font-semibold">Project</TableHead>
+                          <TableHead className="text-left py-3 font-semibold">Customer</TableHead>
+                          <TableHead className="text-left py-3 font-semibold">Status</TableHead>
+                          <TableHead className="text-right py-3 font-semibold">Value</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {recentProjects.map((project, index) => (
                         <TableRow
                           key={project.pid}
                           className={cn(
@@ -326,10 +408,11 @@ export default function DashboardPage() {
                           </TableCell>
                           <TableCell className="py-4 text-right font-medium">{project.value}</TableCell>
                         </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                )}
               </CardContent>
             </Card>
           </div>
@@ -337,15 +420,29 @@ export default function DashboardPage() {
           {/* Right Column (1/3 width) */}
           <div className="lg:col-span-1 flex flex-col gap-6">
             {/* Recent Activity */}
-            <Card className="rounded-xl border shadow-sm">
-              <CardHeader className="pb-4">
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between pb-4">
                 <CardTitle className="text-lg font-bold leading-tight tracking-[-0.015em]">
                   Recent Activity
                 </CardTitle>
+                <Button 
+                  variant="ghost" 
+                  size="sm" 
+                  className="gap-2 text-muted-foreground hover:text-primary"
+                  onClick={() => router.push('/activities')}
+                >
+                  <span>View All</span>
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
               </CardHeader>
               <CardContent>
-                <div className="flex flex-col gap-4">
-                  {recentActivities.map((activity, index) => (
+                {recentActivities.length === 0 && !loading ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    暂无活动记录
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-4">
+                    {recentActivities.map((activity, index) => (
                     <div key={index} className="flex gap-3">
                       <div className="flex flex-col items-center">
                         <div className={cn("w-2 h-2 rounded-full", activity.color)} />
@@ -358,42 +455,52 @@ export default function DashboardPage() {
                         <p className="text-xs text-muted-foreground mt-1">{activity.time}</p>
                       </div>
                     </div>
-                  ))}
-                </div>
-                <Button variant="outline" className="w-full mt-4" size="sm">
-                  View All Activity
-                </Button>
+                    ))}
+                  </div>
+                )}
               </CardContent>
             </Card>
 
             {/* Upcoming Tasks */}
-            <Card className="rounded-xl border shadow-sm">
+            <Card>
               <CardHeader className="flex flex-row items-center justify-between pb-4">
                 <CardTitle className="text-lg font-bold leading-tight tracking-[-0.015em]">
                   Upcoming Tasks
                 </CardTitle>
-                <Button variant="ghost" size="sm" className="gap-2 text-muted-foreground hover:text-primary">
-                  <span>View All</span>
-                  <ChevronRight className="h-4 w-4" />
-                </Button>
+                <Link href="/tasks">
+                  <Button variant="ghost" size="sm" className="gap-2 text-muted-foreground hover:text-primary">
+                    <span>View All</span>
+                    <ChevronRight className="h-4 w-4" />
+                  </Button>
+                </Link>
               </CardHeader>
               <CardContent>
-                <div className="flex flex-col gap-4">
-                  {upcomingTasks.map((task, index) => {
-                    const Icon = task.icon
-                    return (
-                      <div key={index} className="flex items-start gap-3">
-                        <div className={cn("flex size-8 items-center justify-center rounded-full", task.bgColor)}>
-                          <Icon className={cn("text-base", task.iconColor)} />
+                {upcomingTasks.length === 0 ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    暂无待办任务
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-4">
+                    {upcomingTasks.map((task, index) => {
+                      const Icon = task.icon
+                      return (
+                        <div 
+                          key={task.id} 
+                          className="flex items-start gap-3 cursor-pointer hover:bg-muted/50 p-2 rounded-lg -m-2"
+                          onClick={() => task.action_url && router.push(task.action_url)}
+                        >
+                          <div className={cn("flex size-8 items-center justify-center rounded-full flex-shrink-0", task.bgColor)}>
+                            <Icon className={cn("text-base", task.iconColor)} />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-medium truncate">{task.title}</p>
+                            <p className="text-xs text-muted-foreground mt-1">{task.due}</p>
+                          </div>
                         </div>
-                        <div className="flex-1">
-                          <p className="text-sm font-medium">{task.title}</p>
-                          <p className="text-xs text-muted-foreground mt-1">{task.due}</p>
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
+                      )
+                    })}
+                  </div>
+                )}
               </CardContent>
             </Card>
           </div>

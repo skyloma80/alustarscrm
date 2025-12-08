@@ -19,7 +19,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { Search, Plus, Eye, Edit, ArrowUpDown, Building2, Mail, Phone, MapPin, Star, Tag, Upload, FileSpreadsheet } from "lucide-react"
+import { Search, Plus, Building2, MapPin, Upload, FileSpreadsheet } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { StarRating } from "@/components/ui/star-rating"
@@ -28,7 +28,7 @@ import { ExcelImportDialog } from "@/components/customers/excel-import-dialog"
 
 const CONFIG = {
   title: "Customers",
-  createButtonText: "Add New Customer",
+  createButtonText: "New",
   createRoute: "/customers/new",
   
   table: "customers",
@@ -185,45 +185,17 @@ export default function CustomersPage() {
     <div className="p-8">
       {/* Header */}
       <div className="mb-8">
-        <div className="flex items-center justify-between mb-2">
+        <div className="flex items-center justify-between">
           <div>
             <h1 className="text-3xl font-bold text-gray-900">{CONFIG.title}</h1>
             <p className="text-muted-foreground mt-1">
               Manage your customer relationships and accounts
             </p>
           </div>
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              size="lg"
-              onClick={() => setImportDialogOpen(true)}
-            >
-              <Upload className="mr-2 h-4 w-4" />
-              从Excel导入
-            </Button>
-            <Button
-              variant="outline"
-              size="lg"
-              onClick={handleExport}
-              disabled={exporting || data.length === 0}
-            >
-              {exporting ? (
-                <>
-                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-current mr-2" />
-                  导出中...
-                </>
-              ) : (
-                <>
-                  <FileSpreadsheet className="mr-2 h-4 w-4" />
-                  导出到Excel
-                </>
-              )}
-            </Button>
-            <Button onClick={() => router.push(CONFIG.createRoute)} size="lg">
-              <Plus className="mr-2 h-4 w-4" />
-              {CONFIG.createButtonText}
-            </Button>
-          </div>
+          <Button onClick={() => router.push(CONFIG.createRoute)} size="sm">
+            <Plus className="mr-2 h-4 w-4" />
+            {CONFIG.createButtonText}
+          </Button>
         </div>
       </div>
 
@@ -255,33 +227,58 @@ export default function CustomersPage() {
         </Card>
       </div>
 
-      {/* Search & Filter */}
-      <Card className="mb-6">
-        <CardContent className="pt-6">
-          <div className="flex items-center gap-4">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
-              <Input
-                placeholder={CONFIG.search.placeholder}
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-10"
-              />
-            </div>
-            <Button variant="outline">
-              <ArrowUpDown className="mr-2 h-4 w-4" />
-              Sort
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-
       {/* Table */}
-      <Card className="border">
-        <CardContent className="p-0">
+      <Card>
+        <CardHeader>
+          <CardTitle>Customer List</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {/* Search & Actions */}
+          <div className="pb-6 mb-6 border-b">
+            <div className="flex items-center justify-between gap-4">
+              <div className="relative flex-1 max-w-md">
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
+                <Input
+                  placeholder={CONFIG.search.placeholder}
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="pl-10"
+                />
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setImportDialogOpen(true)}
+                >
+                  <Upload className="mr-2 h-4 w-4" />
+                  从Excel导入
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleExport}
+                  disabled={exporting || data.length === 0}
+                >
+                  {exporting ? (
+                    <>
+                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-current mr-2" />
+                      导出中...
+                    </>
+                  ) : (
+                    <>
+                      <FileSpreadsheet className="mr-2 h-4 w-4" />
+                      导出到Excel
+                    </>
+                  )}
+                </Button>
+              </div>
+            </div>
+          </div>
+          
           <Table>
             <TableHeader>
-              <TableRow className="bg-muted/50">
+              <TableRow>
                 {CONFIG.columns.map((column: any) => (
                   <TableHead
                     key={column.key}
@@ -296,13 +293,12 @@ export default function CustomersPage() {
                     </div>
                   </TableHead>
                 ))}
-                <TableHead className="text-right sticky right-0 bg-muted/50">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={CONFIG.columns.length + 1} className="text-center py-12">
+                  <TableCell colSpan={CONFIG.columns.length} className="text-center py-12">
                     <div className="flex flex-col items-center gap-2">
                       <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
                       <p className="text-muted-foreground">Loading customers...</p>
@@ -311,14 +307,14 @@ export default function CustomersPage() {
                 </TableRow>
               ) : data.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={CONFIG.columns.length + 1} className="text-center py-12">
+                  <TableCell colSpan={CONFIG.columns.length} className="text-center py-12">
                     <div className="flex flex-col items-center gap-2">
                       <Building2 className="h-12 w-12 text-muted-foreground/50" />
                       <p className="text-lg font-medium">No customers found</p>
                       <p className="text-sm text-muted-foreground">Get started by creating your first customer</p>
                       <Button onClick={() => router.push(CONFIG.createRoute)} className="mt-4">
                         <Plus className="mr-2 h-4 w-4" />
-                        Add New Customer
+                        New
                       </Button>
                     </div>
                   </TableCell>
@@ -384,10 +380,8 @@ export default function CustomersPage() {
           </Table>
 
           {/* Pagination */}
-          <div className="flex items-center justify-between px-6 py-4 border-t">
+          <div className="flex items-center justify-between pt-6 mt-6 border-t">
             <div className="text-sm text-muted-foreground">
-              Showing <span className="font-medium text-foreground">{(currentPage - 1) * CONFIG.pagination.pageSize + 1}</span> to{" "}
-              <span className="font-medium text-foreground">{Math.min(currentPage * CONFIG.pagination.pageSize, totalCount)}</span> of{" "}
               <span className="font-medium text-foreground">{totalCount}</span> results
             </div>
             <div className="flex items-center gap-2">

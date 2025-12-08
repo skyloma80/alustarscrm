@@ -1,4 +1,4 @@
-﻿-- =====================================================
+-- =====================================================
 -- Migration: 041
 -- Table: order_payments
 -- Dependency Level: 4
@@ -20,7 +20,7 @@ CREATE TABLE order_payments (
   verified_by TEXT,
   verified_at TIMESTAMP WITH TIME ZONE,
   notes TEXT,
-  created_by TEXT,
+  created_by UUID,
   created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
   updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now()
 );
@@ -30,8 +30,10 @@ ALTER TABLE order_payments ADD CONSTRAINT order_payments_pkey PRIMARY KEY (id);
 
 -- Foreign Keys
 ALTER TABLE order_payments ADD CONSTRAINT order_payments_order_id_fkey FOREIGN KEY (order_id) REFERENCES orders (id);
+ALTER TABLE order_payments ADD CONSTRAINT order_payments_created_by_fkey FOREIGN KEY (created_by) REFERENCES auth.users (id);
 
 -- Indexes
 CREATE INDEX idx_order_payments_order_id ON public.order_payments USING btree (order_id);
 CREATE INDEX idx_order_payments_payment_date ON public.order_payments USING btree (payment_date);
 CREATE INDEX idx_order_payments_verification_status ON public.order_payments USING btree (verification_status);
+CREATE INDEX idx_order_payments_created_by ON public.order_payments USING btree (created_by);

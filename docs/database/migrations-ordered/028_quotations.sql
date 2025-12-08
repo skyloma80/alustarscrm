@@ -1,4 +1,4 @@
-﻿-- =====================================================
+-- =====================================================
 -- Migration: 028
 -- Table: quotations
 -- Dependency Level: 2
@@ -27,7 +27,7 @@ CREATE TABLE quotations (
   final_amount NUMERIC(15,2) DEFAULT 0,
   notes TEXT,
   terms_and_conditions TEXT,
-  prepared_by UUID NOT NULL,
+  created_by UUID NOT NULL,
   approved_by UUID,
   approved_at TIMESTAMP WITH TIME ZONE,
   sent_at TIMESTAMP WITH TIME ZONE,
@@ -49,14 +49,14 @@ ALTER TABLE quotations ADD CONSTRAINT quotations_quotation_number_key UNIQUE (qu
 -- Foreign Keys
 ALTER TABLE quotations ADD CONSTRAINT quotations_approved_by_fkey FOREIGN KEY (approved_by) REFERENCES users (id);
 ALTER TABLE quotations ADD CONSTRAINT quotations_customer_id_fkey FOREIGN KEY (customer_id) REFERENCES customers (id);
-ALTER TABLE quotations ADD CONSTRAINT quotations_prepared_by_fkey FOREIGN KEY (prepared_by) REFERENCES users (id);
+ALTER TABLE quotations ADD CONSTRAINT quotations_created_by_fkey FOREIGN KEY (created_by) REFERENCES users (id);
 ALTER TABLE quotations ADD CONSTRAINT quotations_project_id_fkey FOREIGN KEY (project_id) REFERENCES projects (id);
 
 -- Indexes
 CREATE UNIQUE INDEX quotations_quotation_number_key ON public.quotations USING btree (quotation_number);
 CREATE INDEX idx_quotations_customer_id ON public.quotations USING btree (customer_id);
 CREATE INDEX idx_quotations_expired_at ON public.quotations USING btree (expired_at);
-CREATE INDEX idx_quotations_prepared_by ON public.quotations USING btree (prepared_by);
+CREATE INDEX idx_quotations_created_by ON public.quotations USING btree (created_by);
 CREATE INDEX idx_quotations_project_id ON public.quotations USING btree (project_id);
 CREATE INDEX idx_quotations_sent_at ON public.quotations USING btree (sent_at DESC);
 CREATE INDEX idx_quotations_status ON public.quotations USING btree (status);

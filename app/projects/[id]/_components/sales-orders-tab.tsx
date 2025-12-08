@@ -179,7 +179,7 @@ export default function SalesOrdersTab({ projectId }: SalesOrdersTabProps) {
               <Link href={`/orders/new?project_id=${projectId}`}>
                 <Button>
                   <Plus className="h-4 w-4 mr-2" />
-                  Create Sales Order
+                  New
                 </Button>
               </Link>
             </div>

@@ -128,7 +128,7 @@ export default function PurchaseOrdersTab({ projectId }: PurchaseOrdersTabProps)
             <Link href={`/purchase-orders/new?project_id=${projectId}`}>
               <Button>
                 <Plus className="h-4 w-4 mr-2" />
-                New PO
+                New
               </Button>
             </Link>
           </div>

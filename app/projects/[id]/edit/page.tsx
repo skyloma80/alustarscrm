@@ -246,7 +246,7 @@ export default function EditProjectPage() {
 						</Button>
 						<Button type="submit" className="gap-2" disabled={!canSubmit || submitting}>
 							<Save className="h-4 w-4" />
-							{submitting ? "Saving..." : "Update Project"}
+							{submitting ? "Saving..." : "Update"}
 						</Button>
 					</div>
 				</form>

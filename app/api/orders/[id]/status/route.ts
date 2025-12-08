@@ -146,7 +146,7 @@ export async function PUT(
         updated_at: new Date().toISOString()
       })
       .eq('id', id)
-      .select()
+      .select('*, customers(name)')
       .single()
 
     if (updateError) {
@@ -156,10 +156,45 @@ export async function PUT(
       )
     }
 
-    // 5. 记录状态变更历史（可选：如果有 order_status_history 表）
+    // 5. 🎯 自动生成任务（根据新状态）
+    if (isForward) {
+      const triggerEventMap: { [key: string]: string } = {
+        'confirmed': 'order_status_to_confirmed',
+        'procurement': 'order_status_to_procurement',
+        'ready_to_ship': 'order_status_to_ready_to_ship',
+        'shipped': 'order_status_to_shipped',
+        'delivered': 'order_status_to_delivered',
+      }
+      
+      const triggerEvent = triggerEventMap[targetStatus]
+      
+      if (triggerEvent) {
+        // 异步调用任务生成API（不阻塞主流程）
+        const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'
+        fetch(`${baseUrl}/api/tasks/auto-generate`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            trigger_event: triggerEvent,
+            ref_type: 'order',
+            ref_id: updatedOrder.id,
+            ref_number: updatedOrder.order_number,
+            context: {
+              order_number: updatedOrder.order_number,
+              customer_name: (updatedOrder as any).customers?.name || '客户',
+              order_id: updatedOrder.id
+            }
+          })
+        }).catch(err => console.error('⚠️ 任务生成失败:', err))
+        
+        console.log(`✅ 订单 ${updatedOrder.order_number} 状态更新为 ${targetStatus}，已触发任务生成`)
+      }
+    }
+
+    // 6. 记录状态变更历史（可选：如果有 order_status_history 表）
     // TODO: 创建状态变更历史记录表
 
-    // 6. 如果是强制推进或回退，记录原因
+    // 7. 如果是强制推进或回退，记录原因
     if (force || isRollback) {
       console.log(`订单 ${order.order_number} ${isRollback ? '回退' : '强制推进'} 状态：${currentStatus} → ${targetStatus}，原因：${reason}`)
       // TODO: 记录到审计日志

@@ -61,14 +61,32 @@ export async function GET(
       );
     }
 
+    // 判断是否为混合采购（基于不同供应商数量）
+    let is_mixed_procurement = false;
+    if (data.rfq_id) {
+      const { data: relatedOrders } = await supabase
+        .from('purchase_orders')
+        .select('supplier_id')
+        .eq('rfq_id', data.rfq_id);
+      
+      if (relatedOrders) {
+        const uniqueSuppliers = new Set(relatedOrders.map(o => o.supplier_id));
+        is_mixed_procurement = uniqueSuppliers.size > 1;
+      }
+    }
+
     console.log('✅ 查询成功，PO数据:', {
       id: data.id,
       po_number: data.po_number,
       has_rfq: !!data.rfq_id,
-      rfq_data: data.rfqs
+      rfq_data: data.rfqs,
+      is_mixed_procurement,
     });
 
-    return NextResponse.json(data);
+    return NextResponse.json({
+      ...data,
+      is_mixed_procurement,
+    });
   } catch (error: any) {
     console.error('❌ Error fetching purchase order:', {
       error: error.message,

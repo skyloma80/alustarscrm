@@ -1,4 +1,4 @@
-﻿-- =====================================================
+-- =====================================================
 -- Migration: 018
 -- Table: suppliers
 -- Dependency Level: 0
@@ -31,7 +31,8 @@ CREATE TABLE suppliers (
   shipping_address JSONB,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT now(),
   updated_at TIMESTAMP WITH TIME ZONE DEFAULT now(),
-  short_name TEXT
+  short_name TEXT,
+  created_by UUID
 );
 
 -- Primary Key
@@ -39,6 +40,9 @@ ALTER TABLE suppliers ADD CONSTRAINT suppliers_pkey PRIMARY KEY (id);
 
 -- Unique Constraints
 ALTER TABLE suppliers ADD CONSTRAINT suppliers_supplier_number_key UNIQUE (supplier_number);
+
+-- Foreign Keys
+ALTER TABLE suppliers ADD CONSTRAINT suppliers_created_by_fkey FOREIGN KEY (created_by) REFERENCES users (id);
 
 -- Indexes
 CREATE UNIQUE INDEX suppliers_supplier_number_key ON public.suppliers USING btree (supplier_number);
@@ -49,3 +53,4 @@ CREATE INDEX idx_suppliers_is_active ON public.suppliers USING btree (is_active)
 CREATE INDEX idx_suppliers_rating ON public.suppliers USING btree (rating);
 CREATE INDEX idx_suppliers_type ON public.suppliers USING btree (type);
 CREATE INDEX idx_suppliers_short_name ON public.suppliers USING btree (short_name);
+CREATE INDEX idx_suppliers_created_by ON public.suppliers USING btree (created_by);

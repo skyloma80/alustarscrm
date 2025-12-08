@@ -2120,6 +2120,8 @@ CREATE TABLE IF NOT EXISTS "public"."rfq_quotation_items" (
     "quotation_id" "text" NOT NULL,
     "product_id" "text",
     "product_name" "text" NOT NULL,
+    "sku" "text",
+    "part_number" "text",
     "product_description" "text",
     "specifications" "text",
     "quantity" integer NOT NULL,
@@ -4312,11 +4314,6 @@ ALTER TABLE ONLY "public"."rfq_quotation_items"
 
 ALTER TABLE ONLY "public"."rfq_quotations"
     ADD CONSTRAINT "rfq_quotations_rfq_id_fkey" FOREIGN KEY ("rfq_id") REFERENCES "public"."rfqs"("id") ON DELETE CASCADE;
-
-
-
-ALTER TABLE ONLY "public"."rfq_quotations"
-    ADD CONSTRAINT "rfq_quotations_rfq_new_id_fkey" FOREIGN KEY ("rfq_id") REFERENCES "public"."rfqs"("id") ON DELETE CASCADE;
 
 
 

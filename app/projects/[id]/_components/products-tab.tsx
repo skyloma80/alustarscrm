@@ -166,7 +166,7 @@ export default function ProductsTab({ projectId }: ProductsTabProps) {
                 onClick={() => router.push(`/products/new?project_id=${projectId}`)}
               >
                 <Plus className="h-4 w-4 mr-2" />
-                Add New Product
+                New
               </Button>
               <Button
                 variant="outline"

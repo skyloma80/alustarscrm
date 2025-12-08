@@ -161,7 +161,7 @@ export default function QuotationsTab({ projectId }: QuotationsTabProps) {
               <Link href={`/quotations/new?project_id=${projectId}`}>
                 <Button>
                   <Plus className="h-4 w-4 mr-2" />
-                  Create Quotation
+                  New
                 </Button>
               </Link>
             </div>

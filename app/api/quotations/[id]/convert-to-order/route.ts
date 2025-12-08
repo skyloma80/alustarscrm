@@ -103,7 +103,7 @@ export async function POST(
       0
     )
 
-    // 创建订单
+    // 创建订单（包含费用明细）
     const { data: order, error: orderError } = await supabase
       .from('orders')
       .insert({
@@ -116,6 +116,9 @@ export async function POST(
         order_date: new Date().toISOString(),
         expected_delivery_date: quotation.delivery_date || null,
         incoterm: quotation.incoterm || 'FOB',
+        cost_breakdown: quotation.cost_breakdown || {},
+        total_weight: quotation.total_weight || null,
+        total_volume: quotation.total_volume || null,
         port_of_loading: quotation.port_of_loading || null,
         port_of_destination: quotation.port_of_destination || null,
         shipping_method: quotation.shipping_method || null,

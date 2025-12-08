@@ -87,7 +87,7 @@ export default function RFQsPage() {
           </div>
           <Button onClick={() => router.push('/rfqs/new')}>
             <Plus className="h-4 w-4 mr-2" />
-            New RFQ
+            New
           </Button>
         </div>
 

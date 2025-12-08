@@ -19,21 +19,21 @@ export async function PATCH(
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    // 验证状态值
+    // 验证状态值（必须小写，与数据库约束一致）
     const validStatuses = [
-      'Draft',
-      'Sent',
-      'Confirmed',
-      'Processing',
-      'Shipped',
-      'Delivered',
-      'Completed',
-      'Cancelled'
+      'draft',      // 草稿
+      'sent',       // 已发送
+      'confirmed',  // 已确认
+      'received',   // 已收货
+      'cancelled'   // 已取消
     ];
 
     if (!validStatuses.includes(status)) {
       return NextResponse.json(
-        { error: '无效的状态值' },
+        { 
+          error: '无效的状态值',
+          details: `状态必须是以下之一: ${validStatuses.join(', ')}`
+        },
         { status: 400 }
       );
     }
@@ -42,7 +42,7 @@ export async function PATCH(
     const { data, error } = await supabase
       .from('purchase_orders')
       .update({
-        status,
+        status: status.toLowerCase(), // 确保小写
         updated_at: new Date().toISOString(),
       })
       .eq('id', id)

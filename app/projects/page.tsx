@@ -7,8 +7,10 @@ import { MainLayout } from "@/components/layout/main-layout"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
-import { Plus, Search, Filter, SortAsc, SortDesc } from "lucide-react"
+import { Card } from "@/components/ui/card"
+import { Plus, Search, Filter, SortAsc, SortDesc, Download, Upload } from "lucide-react"
 import { PROJECT_STAGES, getStagePercent } from "@/components/config/project-workflow"
+import { ProjectImportDialog } from "@/components/projects/project-import-dialog"
 
 // 防抖Hook
 function useDebounce<T>(value: T, delay: number): T {
@@ -55,6 +57,8 @@ export default function ProjectsPage() {
 	const [sortDir, setSortDir] = useState<"asc" | "desc">("desc")
 	const [page, setPage] = useState(1)
 	const [totalCount, setTotalCount] = useState(0)
+	const [exporting, setExporting] = useState(false)
+	const [importDialogOpen, setImportDialogOpen] = useState(false)
 
 	// 使用防抖搜索，减少API调用
 	const debouncedSearch = useDebounce(search, 300)
@@ -141,15 +145,72 @@ export default function ProjectsPage() {
 
 	const progressFromStage = (s?: string | null) => getStagePercent(s || undefined)
 
+	const handleExport = async () => {
+		setExporting(true)
+		try {
+			const response = await fetch('/api/projects/export')
+			
+			if (!response.ok) {
+				const error = await response.json()
+				alert(error.error || '导出失败')
+				return
+			}
+			
+			const blob = await response.blob()
+			const url = window.URL.createObjectURL(blob)
+			const a = document.createElement('a')
+			a.href = url
+			const fileName = `projects_export_${new Date().toISOString().split('T')[0]}.xlsx`
+			a.download = fileName
+			document.body.appendChild(a)
+			a.click()
+			window.URL.revokeObjectURL(url)
+			document.body.removeChild(a)
+		} catch (error) {
+			console.error('Error exporting projects:', error)
+			alert('导出过程中出现错误')
+		} finally {
+			setExporting(false)
+		}
+	}
+
 	return (
 		<MainLayout>
 			<div className="p-8">
 				<div className="flex items-center justify-between mb-6">
 					<h1 className="text-3xl font-bold">Projects</h1>
-					<Button className="gap-2" onClick={() => router.push("/projects/new")}>
-						<Plus className="h-4 w-4" />
-						New Project
-					</Button>
+					<div className="flex gap-2">
+						<Button
+							variant="outline"
+							className="gap-2"
+							onClick={() => setImportDialogOpen(true)}
+						>
+							<Upload className="h-4 w-4" />
+							导入项目
+						</Button>
+						<Button
+							variant="outline"
+							className="gap-2"
+							onClick={handleExport}
+							disabled={exporting || projects.length === 0}
+						>
+							{exporting ? (
+								<>
+									<div className="animate-spin rounded-full h-4 w-4 border-b-2 border-slate-600 mr-2" />
+									导出中...
+								</>
+							) : (
+								<>
+									<Download className="h-4 w-4" />
+									导出项目
+								</>
+							)}
+						</Button>
+						<Button className="gap-2" onClick={() => router.push("/projects/new")}>
+							<Plus className="h-4 w-4" />
+							New
+						</Button>
+					</div>
 				</div>
 
 				<div className="bg-white rounded-lg shadow p-4 mb-6">
@@ -202,20 +263,20 @@ export default function ProjectsPage() {
 				{/* Cards grid */}
 				<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
 					{/* Add New Project tile */}
-					<div
+					<Card
 						onClick={() => router.push("/projects/new")}
-						className="cursor-pointer rounded-xl border border-dashed border-gray-300 hover:border-blue-400 hover:bg-blue-50/40 transition-colors p-6 flex flex-col items-center justify-center min-h-[180px] bg-white"
+						className="cursor-pointer border-dashed hover:border-blue-400 hover:bg-blue-50/40 transition-colors p-6 flex flex-col items-center justify-center min-h-[180px]"
 					>
 						<div className="h-10 w-10 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center mb-3">
 							<Plus className="h-5 w-5" />
 						</div>
 						<div className="text-sm text-gray-600">Add New Project</div>
-					</div>
+					</Card>
 
 					{loading && Array.from({ length: 8 }).map((_, i) => (
-						<div
+						<Card
 							key={`skeleton-${i}`}
-							className="rounded-xl border bg-white p-6 animate-pulse min-h-[180px]"
+							className="p-6 animate-pulse min-h-[180px]"
 						>
 							<div className="h-4 w-2/3 bg-gray-200 rounded mb-2" />
 							<div className="h-3 w-24 bg-gray-200 rounded mb-4" />
@@ -226,26 +287,26 @@ export default function ProjectsPage() {
 								<div className="h-3 w-24 bg-gray-200 rounded" />
 								<div className="h-3 w-24 bg-gray-200 rounded" />
 							</div>
-						</div>
+						</Card>
 					))}
 
 					{!loading &&
 						displayed.map((p) => {
 							const percent = progressFromStage(p.stage)
 							return (
-							<div
-								key={p.id}
-								className="rounded-xl border bg-white p-6 cursor-pointer hover:shadow-md transition-shadow"
-								onClick={() => router.push(`/projects/${p.id}`)}
-								role="button"
-								tabIndex={0}
-								onKeyDown={(e) => {
-									if (e.key === "Enter" || e.key === " ") {
-										e.preventDefault()
-										router.push(`/projects/${p.id}`)
-									}
-								}}
-							>
+								<Card
+									key={p.id}
+									className="p-6 cursor-pointer hover:shadow-lg transition-shadow"
+									onClick={() => router.push(`/projects/${p.id}`)}
+									role="button"
+									tabIndex={0}
+									onKeyDown={(e) => {
+										if (e.key === "Enter" || e.key === " ") {
+											e.preventDefault()
+											router.push(`/projects/${p.id}`)
+										}
+									}}
+								>
 									<div className="flex items-start justify-between gap-3">
 										<div>
 											<div className="text-base font-semibold leading-6">{p.name}</div>
@@ -269,7 +330,7 @@ export default function ProjectsPage() {
 											Due: <span className="font-medium text-gray-800">{formatDate(p.expected_close_date)}</span>
 										</div>
 									</div>
-								</div>
+								</Card>
 							)
 						})}
 				</div>
@@ -288,17 +349,24 @@ export default function ProjectsPage() {
 							Page <span className="font-medium text-gray-800">{page}</span> / {totalPages}
 						</div>
 						<Button
-							variant="outline"
-							disabled={page >= totalPages}
-							onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-						>
-							Next
-						</Button>
-					</div>
-				)}
-			</div>
-		</MainLayout>
-	)
+						variant="outline"
+						disabled={page >= totalPages}
+						onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+					>
+						Next
+					</Button>
+				</div>
+			)}
+
+			{/* 导入对话框 */}
+			<ProjectImportDialog
+				open={importDialogOpen}
+				onOpenChange={setImportDialogOpen}
+				onImportComplete={() => {
+					void loadData()
+				}}
+			/>
+		</div>
+	</MainLayout>
+)
 }
-
-

@@ -1,4 +1,4 @@
-﻿-- =====================================================
+-- =====================================================
 -- Migration: 037
 -- Table: rfq_quotations
 -- Dependency Level: 3
@@ -36,7 +36,6 @@ ALTER TABLE rfq_quotations ADD CONSTRAINT rfq_quotations_pkey PRIMARY KEY (id);
 
 -- Foreign Keys
 ALTER TABLE rfq_quotations ADD CONSTRAINT rfq_quotations_rfq_id_fkey FOREIGN KEY (rfq_id) REFERENCES rfqs (id);
-ALTER TABLE rfq_quotations ADD CONSTRAINT rfq_quotations_rfq_new_id_fkey FOREIGN KEY (rfq_id) REFERENCES rfqs (id);
 ALTER TABLE rfq_quotations ADD CONSTRAINT rfq_quotations_supplier_id_fkey FOREIGN KEY (supplier_id) REFERENCES suppliers (id);
 
 -- Indexes

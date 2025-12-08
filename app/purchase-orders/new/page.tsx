@@ -516,7 +516,7 @@ function NewPurchaseOrderContent() {
             </h1>
           </div>
 
-          <Card className="rounded-xl shadow-sm border border-border">
+          <Card>
             <CardContent className="p-6 md:p-8 space-y-8">
               {/* PO Details */}
               <section>
@@ -984,7 +984,7 @@ export default function NewPurchaseOrderPage() {
                 创建采购订单
               </h1>
             </div>
-            <Card className="rounded-xl shadow-sm border border-border">
+            <Card>
               <CardContent className="p-6 md:p-8">
                 <div className="flex items-center justify-center py-12">
                   <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>

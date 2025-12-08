@@ -134,7 +134,7 @@ export default function ProjectsTab({ customerId }: ProjectsTabProps) {
               <Link href={`/projects/new?customer_id=${customer.id}`}>
                 <Button>
                   <Plus className="h-4 w-4 mr-2" />
-                  New Project
+                  New
                 </Button>
               </Link>
             )}
@@ -152,7 +152,7 @@ export default function ProjectsTab({ customerId }: ProjectsTabProps) {
                 <Link href={`/projects/new?customer_id=${customer.id}`}>
                   <Button>
                     <Plus className="h-4 w-4 mr-2" />
-                    Create Project
+                    New
                   </Button>
                 </Link>
               )}

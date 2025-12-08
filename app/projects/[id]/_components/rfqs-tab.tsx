@@ -158,7 +158,7 @@ export default function RFQsTab({ projectId }: { projectId: string }) {
             <Link href={`/rfqs/new?project_id=${projectId}`}>
               <Button>
                 <Plus className="h-4 w-4 mr-2" />
-                New RFQ
+                New
               </Button>
             </Link>
           </div>
@@ -174,7 +174,7 @@ export default function RFQsTab({ projectId }: { projectId: string }) {
               <Link href={`/rfqs/new?project_id=${projectId}`}>
                 <Button>
                   <Plus className="h-4 w-4 mr-2" />
-                  Create RFQ
+                  New
                 </Button>
               </Link>
             </div>

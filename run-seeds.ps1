@@ -17,7 +17,10 @@ $seedFiles = @(
     "06_projects_data.sql",
     "07_rfq_sample_data.sql",
     "10_service_providers_data.sql",
-    "11_user_config.sql"
+    "11_user_config.sql",
+    "12_app_config.sql",
+    "13_test_order_for_pi.sql",
+    "14_shipment_config.sql"
 )
 
 # Get database container name

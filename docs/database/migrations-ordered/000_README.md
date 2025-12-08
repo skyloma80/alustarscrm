@@ -1,7 +1,7 @@
-﻿# Database Migration Files
+# Database Migration Files
 
-**Generated**: 2025-12-07 22:04:27  
-**Total Migrations**: 53
+**Generated**: 2025-12-08 09:50:00  
+**Total Migrations**: 55
 
 ## 馃殌 Quick Start
 
@@ -94,6 +94,11 @@ psql -h localhost -p 54422 -U postgres -d postgres -f ../schemas-ordered/00_COMP
 - `051_purchase_order_items.sql` - `purchase_order_items`
 - `052_purchase_order_payments.sql` - `purchase_order_payments`
 - `053_rfq_product_selections.sql` - `rfq_product_selections`
+
+### Level 6
+
+- `054_tasks.sql` - `tasks`
+- `055_task_templates.sql` - `task_templates`
 
 
 ## 馃摑 File Naming Convention

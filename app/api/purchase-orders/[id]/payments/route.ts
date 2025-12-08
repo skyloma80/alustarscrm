@@ -14,8 +14,7 @@ export async function GET(
     const { data: payments, error } = await supabase
       .from('purchase_order_payments')
       .select(`
-        *,
-        verified_by_user:verified_by(email)
+        *
       `)
       .eq('purchase_order_id', id)
       .order('payment_date', { ascending: false })

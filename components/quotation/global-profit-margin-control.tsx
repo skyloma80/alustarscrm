@@ -15,11 +15,15 @@ interface GlobalProfitMarginControlProps {
     unit_price: number
   }>
   onApplyMargin: (items: Array<{ id: string; unit_price: number }>) => void
+  currency?: string  // 报价单货币
+  exchangeRate?: number  // 汇率（CNY to target currency）
 }
 
 export function GlobalProfitMarginControl({
   items,
   onApplyMargin,
+  currency = 'CNY',
+  exchangeRate = 1,
 }: GlobalProfitMarginControlProps) {
   const [profitMargin, setProfitMargin] = useState("20")
   
@@ -33,7 +37,10 @@ export function GlobalProfitMarginControl({
     const updatedItems = items.map(item => {
       if (item.cost_price && item.cost_price > 0) {
         // 有成本价，根据利润率计算
-        const newPrice = item.cost_price * (1 + margin)
+        // 步骤1: 成本价（CNY）转换为报价单货币
+        const costInTargetCurrency = item.cost_price * exchangeRate  // ✅ 修复：改为乘法
+        // 步骤2: 应用利润率
+        const newPrice = costInTargetCurrency * (1 + margin)
         return {
           id: item.id,
           unit_price: Number(newPrice.toFixed(2))
@@ -58,8 +65,10 @@ export function GlobalProfitMarginControl({
     
     itemsWithCost.forEach(item => {
       if (item.cost_price) {
-        totalCost += item.cost_price
-        totalNewRevenue += item.cost_price * (1 + margin)
+        // 转换为报价单货币
+        const costInTargetCurrency = item.cost_price * exchangeRate  // ✅ 修复：改为乘法
+        totalCost += costInTargetCurrency
+        totalNewRevenue += costInTargetCurrency * (1 + margin)
       }
     })
     
@@ -71,6 +80,20 @@ export function GlobalProfitMarginControl({
   }
 
   const impact = calculateImpact()
+  
+  // 货币符号映射
+  const getCurrencySymbol = (curr: string) => {
+    const symbols: Record<string, string> = {
+      'CNY': '¥',
+      'USD': '$',
+      'EUR': '€',
+      'GBP': '£',
+      'JPY': '¥',
+    }
+    return symbols[curr] || curr
+  }
+  
+  const currencySymbol = getCurrencySymbol(currency)
 
   return (
     <Card className="border-dashed">
@@ -124,15 +147,15 @@ export function GlobalProfitMarginControl({
               <div className="grid grid-cols-3 gap-2 text-xs">
                 <div className="bg-muted/50 rounded p-2">
                   <div className="text-muted-foreground mb-1">成本</div>
-                  <div className="font-medium">¥{impact.totalCost.toFixed(2)}</div>
+                  <div className="font-medium">{currencySymbol}{impact.totalCost.toFixed(2)}</div>
                 </div>
                 <div className="bg-muted/50 rounded p-2">
                   <div className="text-muted-foreground mb-1">收入</div>
-                  <div className="font-medium text-primary">¥{impact.totalNewRevenue.toFixed(2)}</div>
+                  <div className="font-medium text-primary">{currencySymbol}{impact.totalNewRevenue.toFixed(2)}</div>
                 </div>
                 <div className="bg-muted/50 rounded p-2">
                   <div className="text-muted-foreground mb-1">利润</div>
-                  <div className="font-medium text-green-600">¥{impact.totalProfit.toFixed(2)}</div>
+                  <div className="font-medium text-green-600">{currencySymbol}{impact.totalProfit.toFixed(2)}</div>
                 </div>
               </div>
             </div>
