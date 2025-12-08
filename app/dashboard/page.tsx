@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useState, useRef } from "react"
 import { cn } from "@/lib/utils"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
@@ -56,8 +56,15 @@ export default function DashboardPage() {
   const [recentActivities, setRecentActivities] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   
+  // 防止重复调用
+  const hasLoadedRef = useRef(false)
+  
   // 加载所有数据
   useEffect(() => {
+    // 避免 StrictMode 导致的重复调用
+    if (hasLoadedRef.current) return
+    hasLoadedRef.current = true
+    
     loadAllData()
   }, [])
   

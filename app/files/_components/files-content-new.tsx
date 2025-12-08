@@ -19,7 +19,6 @@ import {
   Download,
   Trash2,
   Search,
-  Eye,
   FileText,
   Image as ImageIcon,
   File,
@@ -833,18 +832,6 @@ export function FilesContent() {
                       {/* 普通模式下的操作按钮 */}
                       {!selectionMode && (
                         <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1">
-                          <Button
-                            variant="secondary"
-                            size="icon"
-                            className="h-8 w-8 rounded-xl shadow-md hover:shadow-lg"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              handlePreview(file)
-                            }}
-                            title="预览"
-                          >
-                            <Eye className="h-3 w-3" />
-                          </Button>
                           <Button
                             variant="secondary"
                             size="icon"

@@ -17,6 +17,7 @@ import {
   ShoppingCart,
   ClipboardCheck,
   HardDrive,
+  User,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
@@ -133,6 +134,10 @@ export function Header() {
     router.push("/settings")
   }
 
+  const handleUserSettings = () => {
+    router.push("/user-settings")
+  }
+
   return (
     <header className="sticky top-0 z-20 w-full border-b border-border-light-html bg-content-light-html dark:border-border-dark-html dark:bg-content-dark-html">
       <div className="flex h-16 items-center justify-between whitespace-nowrap px-6">
@@ -193,14 +198,15 @@ export function Header() {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent className="w-56" align="end" forceMount>
-            <DropdownMenuLabel className="font-normal">
+            <DropdownMenuItem onClick={handleUserSettings} className="cursor-pointer">
+              <User className="mr-2 h-4 w-4" />
               <div className="flex flex-col space-y-1">
                 <p className="text-sm font-medium leading-none">{userName || 'User'}</p>
                 <p className="text-xs leading-none text-muted-foreground">
                   {userEmail || 'Loading...'}
                 </p>
               </div>
-            </DropdownMenuLabel>
+            </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={handleSettings}>
               <Settings className="mr-2 h-4 w-4" />
@@ -250,6 +256,17 @@ export function Header() {
                 )
               })}
               <div className="pt-4 border-t border-border-light-html dark:border-border-dark-html space-y-2">
+                <Button
+                  variant="ghost"
+                  className="w-full justify-start gap-3"
+                  onClick={() => {
+                    handleUserSettings()
+                    setMobileMenuOpen(false)
+                  }}
+                >
+                  <User className="h-5 w-5" />
+                  <span>User Settings</span>
+                </Button>
                 <Button
                   variant="ghost"
                   className="w-full justify-start gap-3"

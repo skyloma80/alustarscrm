@@ -250,53 +250,60 @@ export default function FreightForwardersPage() {
               共 {filteredForwarders.length} 个国际货代
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex flex-col sm:flex-row gap-4">
-              <div className="flex-1 relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                  placeholder="搜索货代名称、代码、NVOCC、IATA、联系人..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-10"
-                />
-              </div>
+          <CardContent>
+            {/* Search & Filters */}
+            <div className="pb-6 mb-6 border-b">
+              <div className="flex flex-col sm:flex-row gap-4">
+                <div className="flex-1 relative">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    placeholder="搜索货代名称、代码、NVOCC、IATA、联系人..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="pl-10"
+                  />
+                </div>
 
-              <div className="flex gap-2">
-                <Button
-                  variant={statusFilter === 'ALL' ? 'default' : 'outline'}
-                  onClick={() => setStatusFilter('ALL')}
-                  size="sm"
-                >
-                  全部
-                </Button>
-                <Button
-                  variant={statusFilter === 'ACTIVE' ? 'default' : 'outline'}
-                  onClick={() => setStatusFilter('ACTIVE')}
-                  size="sm"
-                >
-                  活跃
-                </Button>
-                <Button
-                  variant={statusFilter === 'INACTIVE' ? 'default' : 'outline'}
-                  onClick={() => setStatusFilter('INACTIVE')}
-                  size="sm"
-                >
-                  未激活
-                </Button>
+                <div className="flex gap-2">
+                  <Button
+                    variant={statusFilter === 'ALL' ? 'default' : 'outline'}
+                    onClick={() => setStatusFilter('ALL')}
+                    size="sm"
+                  >
+                    全部
+                  </Button>
+                  <Button
+                    variant={statusFilter === 'ACTIVE' ? 'default' : 'outline'}
+                    onClick={() => setStatusFilter('ACTIVE')}
+                    size="sm"
+                  >
+                    活跃
+                  </Button>
+                  <Button
+                    variant={statusFilter === 'INACTIVE' ? 'default' : 'outline'}
+                    onClick={() => setStatusFilter('INACTIVE')}
+                    size="sm"
+                  >
+                    未激活
+                  </Button>
+                </div>
               </div>
             </div>
 
+            {/* Table */}
             {loading ? (
-              <div className="flex items-center justify-center py-8">
+              <div className="flex flex-col items-center justify-center py-12">
                 <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+                <p className="text-muted-foreground mt-2">Loading...</p>
               </div>
             ) : filteredForwarders.length === 0 ? (
-              <div className="text-center py-8 text-muted-foreground">
-                没有找到符合条件的国际货代
+              <div className="text-center py-12">
+                <Plane className="h-12 w-12 text-muted-foreground/50 mx-auto mb-4" />
+                <p className="text-lg font-medium">没有找到符合条件的国际货代</p>
+                <p className="text-sm text-muted-foreground mt-1">尝试调整搜索条件或筛选器</p>
               </div>
             ) : (
-              <div className="border rounded-lg overflow-hidden">
+              <div className="overflow-x-auto">
                 <Table>
                   <TableHeader>
                     <TableRow>

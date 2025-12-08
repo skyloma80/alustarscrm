@@ -28,6 +28,38 @@ export async function GET(request: NextRequest) {
     
     // 根据limit调整每个查询的数量（现在有6种活动类型）
     const queryLimit = Math.max(2, Math.ceil(limit / 6))
+    
+    // 🚀 优化：缓存用户信息，避免重复查询
+    const userCache = new Map<string, { name: string, email: string }>()
+    
+    // 辅助函数：获取用户信息（带缓存）
+    const getUserInfo = async (userId: string): Promise<string> => {
+      if (!userId || typeof userId !== 'string') {
+        return '未知用户'
+      }
+      
+      // 检查缓存
+      if (userCache.has(userId)) {
+        const cached = userCache.get(userId)!
+        return cached.name || cached.email.split('@')[0] || '未知用户'
+      }
+      
+      // 查询用户信息
+      const { data: userData, error: userError } = await adminClient.auth.admin.getUserById(userId)
+      
+      if (userError || !userData?.user) {
+        return '未知用户'
+      }
+      
+      const metadata = userData.user.user_metadata || {}
+      const email = userData.user.email || ''
+      const userName = metadata.name || email.split('@')[0] || '未知用户'
+      
+      // 缓存结果
+      userCache.set(userId, { name: metadata.name || '', email })
+      
+      return userName
+    }
 
     // 1. 获取最近创建的销售订单
     const { data: orders, error: ordersError } = await supabase
@@ -46,34 +78,22 @@ export async function GET(request: NextRequest) {
       console.error('获取订单失败:', ordersError)
     }
     
-    console.log(`📊 查询到 ${orders?.length || 0} 个订单`)
+    // 只在开发环境输出日志
+    if (process.env.NODE_ENV === 'development') {
+      console.log(`📊 查询到 ${orders?.length || 0} 个订单`)
+    }
 
     if (orders) {
-      for (const order of orders) {
-        // 验证 created_by 是否为有效 UUID
-        if (!order.created_by || typeof order.created_by !== 'string') {
-          console.log(`⚠️ 订单 ${order.order_number} 的 created_by 无效:`, order.created_by)
-          continue
-        }
-        
-        // 从 auth.users 的 raw_user_meta_data 获取用户信息
-        const { data: userData, error: userError } = await adminClient.auth.admin.getUserById(order.created_by)
-        
-        if (userError || !userData?.user) {
-          console.log(`⚠️ 获取用户失败 (${order.created_by}):`, userError?.message)
-          continue
-        }
-        
-        const metadata = userData.user.user_metadata || {}
-        const email = userData.user.email || ''
-        const userName = metadata.name || email.split('@')[0] || '未知用户'
-        
+      // 🚀 并行获取所有用户信息
+      const userPromises = orders.map(order => getUserInfo(order.created_by))
+      const userNames = await Promise.all(userPromises)
+      
+      orders.forEach((order, index) => {
+        const userName = userNames[index]
         const projectName = (order as any).project?.name
         const displayText = projectName 
           ? `${order.order_number} (${projectName})`
           : order.order_number
-        
-        console.log(`✅ 订单活动: ${userName} - ${displayText}`)
         
         activities.push({
           title: `${userName} 创建了销售订单: ${displayText}`,
@@ -82,7 +102,7 @@ export async function GET(request: NextRequest) {
           type: "order",
           user: userName,
         })
-      }
+      })
     }
 
     // 2. 获取最近的报价单
@@ -99,21 +119,11 @@ export async function GET(request: NextRequest) {
       .limit(queryLimit)
 
     if (quotations) {
-      for (const quote of quotations) {
-        if (!quote.created_by || typeof quote.created_by !== 'string') {
-          continue
-        }
-        
-        const { data: userData, error: userError } = await adminClient.auth.admin.getUserById(quote.created_by)
-        
-        if (userError || !userData?.user) {
-          continue
-        }
-        
-        const metadata = userData.user.user_metadata || {}
-        const email = userData.user.email || ''
-        const userName = metadata.name || email.split('@')[0] || '未知用户'
-        
+      const userPromises = quotations.map(q => getUserInfo(q.created_by))
+      const userNames = await Promise.all(userPromises)
+      
+      quotations.forEach((quote, index) => {
+        const userName = userNames[index]
         const customerName = (quote as any).customer?.name || '客户'
         
         activities.push({
@@ -123,7 +133,7 @@ export async function GET(request: NextRequest) {
           type: "quotation",
           user: userName,
         })
-      }
+      })
     }
 
     // 3. 获取最近的采购订单
@@ -140,21 +150,11 @@ export async function GET(request: NextRequest) {
       .limit(queryLimit)
 
     if (purchaseOrders) {
-      for (const po of purchaseOrders) {
-        if (!po.created_by || typeof po.created_by !== 'string') {
-          continue
-        }
-        
-        const { data: userData, error: userError } = await adminClient.auth.admin.getUserById(po.created_by)
-        
-        if (userError || !userData?.user) {
-          continue
-        }
-        
-        const metadata = userData.user.user_metadata || {}
-        const email = userData.user.email || ''
-        const userName = metadata.name || email.split('@')[0] || '未知用户'
-        
+      const userPromises = purchaseOrders.map(po => getUserInfo(po.created_by))
+      const userNames = await Promise.all(userPromises)
+      
+      purchaseOrders.forEach((po, index) => {
+        const userName = userNames[index]
         const supplierName = (po as any).supplier?.name || '供应商'
         
         activities.push({
@@ -164,7 +164,7 @@ export async function GET(request: NextRequest) {
           type: "purchase_order",
           user: userName,
         })
-      }
+      })
     }
 
     // 4. 获取最近的客户
@@ -180,20 +180,11 @@ export async function GET(request: NextRequest) {
       .limit(queryLimit)
 
     if (customers) {
-      for (const customer of customers) {
-        if (!customer.created_by || typeof customer.created_by !== 'string') {
-          continue
-        }
-        
-        const { data: userData, error: userError } = await adminClient.auth.admin.getUserById(customer.created_by)
-        
-        if (userError || !userData?.user) {
-          continue
-        }
-        
-        const metadata = userData.user.user_metadata || {}
-        const email = userData.user.email || ''
-        const userName = metadata.name || email.split('@')[0] || '未知用户'
+      const userPromises = customers.map(c => getUserInfo(c.created_by))
+      const userNames = await Promise.all(userPromises)
+      
+      customers.forEach((customer, index) => {
+        const userName = userNames[index]
         
         activities.push({
           title: `${userName} 创建了客户: ${customer.name}`,
@@ -202,7 +193,7 @@ export async function GET(request: NextRequest) {
           type: "customer",
           user: userName,
         })
-      }
+      })
     }
 
     // 5. 获取最近创建的项目
@@ -219,21 +210,11 @@ export async function GET(request: NextRequest) {
       .limit(queryLimit)
 
     if (projects) {
-      for (const project of projects) {
-        if (!project.created_by || typeof project.created_by !== 'string') {
-          continue
-        }
-        
-        const { data: userData, error: userError } = await adminClient.auth.admin.getUserById(project.created_by)
-        
-        if (userError || !userData?.user) {
-          continue
-        }
-        
-        const metadata = userData.user.user_metadata || {}
-        const email = userData.user.email || ''
-        const userName = metadata.name || email.split('@')[0] || '未知用户'
-        
+      const userPromises = projects.map(p => getUserInfo(p.created_by))
+      const userNames = await Promise.all(userPromises)
+      
+      projects.forEach((project, index) => {
+        const userName = userNames[index]
         const customerName = (project as any).customer?.name || '客户'
         
         activities.push({
@@ -243,7 +224,7 @@ export async function GET(request: NextRequest) {
           type: "project",
           user: userName,
         })
-      }
+      })
     }
 
     // 6. 获取最近的发票
@@ -259,20 +240,11 @@ export async function GET(request: NextRequest) {
       .limit(queryLimit)
 
     if (invoices) {
-      for (const invoice of invoices) {
-        if (!invoice.created_by || typeof invoice.created_by !== 'string') {
-          continue
-        }
-        
-        const { data: userData, error: userError } = await adminClient.auth.admin.getUserById(invoice.created_by)
-        
-        if (userError || !userData?.user) {
-          continue
-        }
-        
-        const metadata = userData.user.user_metadata || {}
-        const email = userData.user.email || ''
-        const userName = metadata.name || email.split('@')[0] || '未知用户'
+      const userPromises = invoices.map(i => getUserInfo(i.created_by))
+      const userNames = await Promise.all(userPromises)
+      
+      invoices.forEach((invoice, index) => {
+        const userName = userNames[index]
         
         activities.push({
           title: `${userName} 生成了形式发票 ${invoice.invoice_number}`,
@@ -281,14 +253,18 @@ export async function GET(request: NextRequest) {
           type: "invoice",
           user: userName,
         })
-      }
+      })
     }
 
     // 按时间排序并取前limit条
-    console.log(`📋 总共收集到 ${activities.length} 条活动记录`)
+    if (process.env.NODE_ENV === 'development') {
+      console.log(`📋 总共收集到 ${activities.length} 条活动记录`)
+    }
     activities.sort((a, b) => new Date(b.time).getTime() - new Date(a.time).getTime())
     const recentActivities = activities.slice(0, limit)
-    console.log(`📤 返回最近 ${recentActivities.length} 条活动`)
+    if (process.env.NODE_ENV === 'development') {
+      console.log(`📤 返回最近 ${recentActivities.length} 条活动`)
+    }
 
     // 格式化时间显示
     const formatTime = (timestamp: string) => {

@@ -22,7 +22,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Badge } from "@/components/ui/badge"
-import { Search, Plus, Edit, Trash2, Check, X } from "lucide-react"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Search, Plus, Edit, Trash2, Check, X, Database } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 
 export interface ConfigField {
@@ -234,122 +235,138 @@ export function ConfigTableTemplate({
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="rounded-xl border border-border bg-card shadow-sm">
-        <div className="border-b border-border p-6">
-          <h2 className="text-lg font-semibold text-foreground">{title}</h2>
-          <p className="mt-1 text-sm text-muted-foreground">{description}</p>
-        </div>
-
-        {/* Toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border p-4">
-          <div className="relative w-full max-w-sm">
-            <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
-              <Search className="h-4 w-4 text-muted-foreground" />
+      <Card>
+        <CardHeader>
+          <CardTitle>{title}</CardTitle>
+          <CardDescription>{description}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {/* Search & Actions */}
+          <div className="pb-6 mb-6 border-b">
+            <div className="flex items-center justify-between gap-4">
+              <div className="relative flex-1 max-w-md">
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
+                <Input
+                  placeholder="Search..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="pl-10"
+                />
+              </div>
+              <Button onClick={handleCreate} size="sm">
+                <Plus className="mr-2 h-4 w-4" />
+                Add New
+              </Button>
             </div>
-            <Input
-              className="w-full pl-10 h-10 bg-background"
-              placeholder="Search..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
           </div>
-          <Button onClick={handleCreate} className="flex h-10 items-center gap-2">
-            <Plus className="h-4 w-4" />
-            <span>Add New</span>
-          </Button>
-        </div>
 
-        {/* Table */}
-        <div className="overflow-x-auto relative">
-          <Table>
-            <TableHeader>
-              <TableRow className="bg-muted/50">
-                {fields
-                  .filter((field) => field.key !== 'description')
-                  .map((field) => (
-                    <TableHead
-                      key={field.key}
-                      className="px-6 py-3 text-xs font-medium uppercase text-muted-foreground"
-                    >
-                      {field.label}
-                    </TableHead>
-                  ))}
-                <TableHead className="px-6 py-3 text-xs font-medium uppercase text-muted-foreground">
-                  Status
-                </TableHead>
-                <TableHead className="px-6 py-3 text-xs font-medium uppercase text-muted-foreground text-right sticky right-0 bg-muted/50 shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.1)]">
-                  Actions
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {loading ? (
+          {/* Table */}
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
                 <TableRow>
-                  <TableCell colSpan={fields.filter(f => f.key !== 'description').length + 2} className="px-6 py-4 text-center">
-                    Loading...
-                  </TableCell>
+                  {fields
+                    .filter((field) => field.key !== 'description')
+                    .map((field) => (
+                      <TableHead key={field.key}>
+                        <div className="flex items-center gap-2 font-semibold">
+                          {field.label}
+                        </div>
+                      </TableHead>
+                    ))}
+                  <TableHead>
+                    <div className="flex items-center gap-2 font-semibold">
+                      Status
+                    </div>
+                  </TableHead>
+                  <TableHead className="text-right">
+                    <div className="flex items-center gap-2 font-semibold justify-end">
+                      Actions
+                    </div>
+                  </TableHead>
                 </TableRow>
-              ) : data.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={fields.filter(f => f.key !== 'description').length + 2} className="px-6 py-4 text-center">
-                    No data found
-                  </TableCell>
-                </TableRow>
-              ) : (
-                data.map((row) => (
-                  <TableRow key={row.id} className="hover:bg-muted/50">
-                    {fields
-                      .filter((field) => field.key !== 'description')
-                      .map((field) => (
-                        <TableCell key={field.key} className="px-6 py-4">
-                          {field.type === "boolean" ? (
-                            row[field.key] ? (
-                              <Check className="h-4 w-4 text-green-600" />
-                            ) : (
-                              <X className="h-4 w-4 text-red-600" />
-                            )
-                          ) : (
-                            row[field.key] || "-"
-                          )}
-                        </TableCell>
-                      ))}
-                    <TableCell className="px-6 py-4">
-                      <Badge
-                        variant={row.is_active ? "default" : "secondary"}
-                        className={row.is_active ? "bg-green-100 text-green-800" : ""}
-                      >
-                        {row.is_active ? "Active" : "Inactive"}
-                      </Badge>
+              </TableHeader>
+              <TableBody>
+                {loading ? (
+                  <TableRow>
+                    <TableCell colSpan={fields.filter(f => f.key !== 'description').length + 2} className="text-center py-12">
+                      <div className="flex flex-col items-center gap-2">
+                        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+                        <p className="text-muted-foreground">Loading...</p>
+                      </div>
                     </TableCell>
-                    <TableCell className="px-6 py-4 sticky right-0 bg-card shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.1)]">
-                      <div className="flex gap-2 justify-end">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleEdit(row)}
-                          title="Edit"
-                        >
-                          <Edit className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleDelete(row.id)}
-                          title="Delete"
-                          className="text-destructive hover:text-destructive"
-                        >
-                          <Trash2 className="h-4 w-4" />
+                  </TableRow>
+                ) : data.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={fields.filter(f => f.key !== 'description').length + 2} className="text-center py-12">
+                      <div className="flex flex-col items-center gap-2">
+                        <Database className="h-12 w-12 text-muted-foreground/50" />
+                        <p className="text-lg font-medium">No data found</p>
+                        <p className="text-sm text-muted-foreground">Get started by adding your first item</p>
+                        <Button onClick={handleCreate} className="mt-4" size="sm">
+                          <Plus className="mr-2 h-4 w-4" />
+                          Add New
                         </Button>
                       </div>
                     </TableCell>
                   </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </div>
-      </div>
+                ) : (
+                  data.map((row) => (
+                    <TableRow key={row.id} className="hover:bg-muted/50">
+                      {fields
+                        .filter((field) => field.key !== 'description')
+                        .map((field) => (
+                          <TableCell key={field.key}>
+                            {field.type === "boolean" ? (
+                              row[field.key] ? (
+                                <Check className="h-4 w-4 text-green-600" />
+                              ) : (
+                                <X className="h-4 w-4 text-red-600" />
+                              )
+                            ) : (
+                              <span className={field.key === "code" || field.key === "name" ? "font-medium" : ""}>
+                                {row[field.key] || "-"}
+                              </span>
+                            )}
+                          </TableCell>
+                        ))}
+                      <TableCell>
+                        <Badge
+                          variant={row.is_active ? "default" : "secondary"}
+                          className={row.is_active ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200" : ""}
+                        >
+                          {row.is_active ? "Active" : "Inactive"}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex gap-1 justify-end">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleEdit(row)}
+                            title="Edit"
+                          >
+                            <Edit className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleDelete(row.id)}
+                            title="Delete"
+                            className="text-destructive hover:text-destructive"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Create/Edit Dialog */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
