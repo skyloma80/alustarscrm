@@ -9,6 +9,16 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
+  // 将 Supabase 代理到同一域名下（仅用于文件访问等特殊场景）
+  // 注意：正常的 Supabase API 调用仍然使用 NEXT_PUBLIC_SUPABASE_URL
+  async rewrites() {
+    return [
+      {
+        source: '/supabase-storage/:path*',
+        destination: 'http://localhost:54421/storage/v1/:path*',
+      },
+    ]
+  },
   // 允许局域网设备访问开发服务器
   // 使用通配符允许所有局域网IP访问（开发环境）
   allowedDevOrigins: [

@@ -63,23 +63,14 @@ async function loadData(id: string) {
     .eq("ref_id", project.id)
     .order("created_at", { ascending: false })
 
-  // Generate signed URLs for private documents bucket
-  const documents: ProjectDocument[] = await Promise.all(
-    (fileRows || []).map(async (f: any) => {
-      // Generate a signed URL for the private document (valid for 1 hour)
-      const { data: signedUrlData } = await supabase.storage
-        .from("documents")
-        .createSignedUrl(f.path, 3600)
-
-      return {
-        id: f.id,
-        name: f.name,
-        size: typeof f.size === "number" ? formatSize(f.size) : `${f.size || ""}`,
-        uploadedAt: f.created_at,
-        downloadUrl: signedUrlData?.signedUrl || undefined,
-      } as ProjectDocument
-    })
-  )
+  // 不再生成签名URL，前端组件会使用永久API
+  const documents: ProjectDocument[] = (fileRows || []).map((f: any) => ({
+    id: f.id,
+    name: f.name,
+    size: typeof f.size === "number" ? formatSize(f.size) : `${f.size || ""}`,
+    uploadedAt: f.created_at,
+    downloadUrl: undefined, // 前端组件会使用 /api/files/${id}/view
+  } as ProjectDocument))
 
   return { project, customer: customer || null, documents }
 }

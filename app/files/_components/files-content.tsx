@@ -41,19 +41,10 @@ export function FilesContent({ files: initialFiles }: FilesContentProps) {
   const { toast } = useToast()
 
   const handleDownload = useCallback(async (file: FileItem) => {
-    const supabase = createClient()
-    
     try {
-      // 获取签名URL
-      const { data, error } = await supabase.storage
-        .from("documents")
-        .createSignedUrl(file.path, 3600)
-
-      if (error) throw error
-
-      if (data?.signedUrl) {
-        window.open(data.signedUrl, "_blank")
-      }
+      // 使用永久API（需要登录，无token过期）
+      const downloadUrl = `/api/files/${file.id}/download`
+      window.location.href = downloadUrl
     } catch (error) {
       console.error("Download failed:", error)
       toast({
@@ -63,6 +54,12 @@ export function FilesContent({ files: initialFiles }: FilesContentProps) {
       })
     }
   }, [toast])
+
+  const handlePreview = useCallback((file: FileItem) => {
+    // 使用永久API预览（需要登录，无token过期）
+    const previewUrl = `/api/files/${file.id}/view`
+    window.open(previewUrl, "_blank")
+  }, [])
 
   const handleDelete = useCallback(
     async (file: FileItem) => {

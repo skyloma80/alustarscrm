@@ -84,7 +84,8 @@ enabled = true
 # Port to use for Supabase Studio.
 port = 54423
 # External URL of the API server that frontend connects to.
-api_url = "http://0.0.0.0"
+# 局域网直接访问（推荐）| VPN访问改为: http://10.0.0.1:54421
+api_url = "http://localhost:54421"
 # OpenAI API Key to use for Supabase AI in the Supabase Studio.
 openai_api_key = "env(OPENAI_API_KEY)"
 

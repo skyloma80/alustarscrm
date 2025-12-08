@@ -19,6 +19,7 @@ import {
   Download,
   Trash2,
   Search,
+  Eye,
   FileText,
   Image as ImageIcon,
   File,
@@ -348,18 +349,10 @@ export function FilesContent() {
 
   // 下载文件
   const handleDownload = async (file: FileItem) => {
-    const supabase = createClient()
-
     try {
-      const { data, error } = await supabase.storage
-        .from('documents')
-        .createSignedUrl(file.path, 3600)
-
-      if (error) throw error
-
-      if (data?.signedUrl) {
-        window.open(data.signedUrl, '_blank')
-      }
+      // 使用永久API（需要登录，无token过期）
+      const downloadUrl = `/api/files/${file.id}/download`
+      window.location.href = downloadUrl
     } catch (error) {
       console.error('Download failed:', error)
       toast({
@@ -368,6 +361,13 @@ export function FilesContent() {
         variant: 'destructive',
       })
     }
+  }
+
+  // 预览文件
+  const handlePreview = (file: FileItem) => {
+    // 使用永久API预览（需要登录，无token过期）
+    const previewUrl = `/api/files/${file.id}/view`
+    window.open(previewUrl, '_blank')
   }
 
   // 删除文件
@@ -779,7 +779,7 @@ export function FilesContent() {
                           ? 'from-primary/10 to-accent/30 border-2 border-primary shadow-lg scale-[1.03]'
                           : 'from-background to-muted/30 hover:from-primary/5 hover:to-accent/20 hover:shadow-lg hover:scale-[1.03]'
                       }`}
-                      onClick={() => selectionMode ? toggleFileSelection(file.id) : handleDownload(file)}
+                      onClick={() => selectionMode ? toggleFileSelection(file.id) : handlePreview(file)}
                     >
                       {/* 选择模式下的复选框 */}
                       {selectionMode && (
@@ -833,6 +833,18 @@ export function FilesContent() {
                       {/* 普通模式下的操作按钮 */}
                       {!selectionMode && (
                         <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1">
+                          <Button
+                            variant="secondary"
+                            size="icon"
+                            className="h-8 w-8 rounded-xl shadow-md hover:shadow-lg"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              handlePreview(file)
+                            }}
+                            title="预览"
+                          >
+                            <Eye className="h-3 w-3" />
+                          </Button>
                           <Button
                             variant="secondary"
                             size="icon"

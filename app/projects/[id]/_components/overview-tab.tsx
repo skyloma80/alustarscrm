@@ -108,13 +108,9 @@ export default function OverviewTab({ project, customer, projectId, documents: i
         .single()
       
       if (fileRow) {
-        const { data: signedUrlData } = await supabase.storage
-          .from("documents")
-          .createSignedUrl(fileRow.path, 3600)
-        
-        if (signedUrlData?.signedUrl) {
-          window.open(signedUrlData.signedUrl, "_blank")
-        }
+        // 使用永久API（需要登录，无token过期）
+        const previewUrl = `/api/files/${doc.id}/view`
+        window.open(previewUrl, "_blank")
       }
     } else {
       window.open(doc.downloadUrl, "_blank")
