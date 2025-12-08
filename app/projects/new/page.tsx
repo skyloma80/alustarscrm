@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { Suspense, useEffect, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import { MainLayout } from "@/components/layout/main-layout"
@@ -19,7 +19,7 @@ import { ArrowLeft, Save } from "lucide-react"
 import { useAuth } from "@/components/auth-provider"
 import { PROJECT_STAGES, PROJECT_STATUSES, getStagePercent } from "@/components/config/project-workflow"
 
-export default function NewProjectPage() {
+function NewProjectForm() {
 	const router = useRouter()
 	const searchParams = useSearchParams()
 	const supabase = createClient()
@@ -276,4 +276,16 @@ export default function NewProjectPage() {
 	)
 }
 
-
+export default function NewProjectPage() {
+	return (
+		<Suspense fallback={
+			<MainLayout>
+				<div className="p-8">
+					<div className="text-center">Loading...</div>
+				</div>
+			</MainLayout>
+		}>
+			<NewProjectForm />
+		</Suspense>
+	)
+}
