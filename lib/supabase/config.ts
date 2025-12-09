@@ -32,6 +32,8 @@ export function isLocalNetworkAccess(): boolean {
 export function getSupabaseUrl(): string {
   // 优先使用环境变量中的默认 URL（外网）
   const defaultUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
+  const lanUrl = process.env.NEXT_PUBLIC_SUPABASE_URL_LAN
+  const externalUrl = process.env.NEXT_PUBLIC_SUPABASE_URL_EXTERNAL
   
   // 服务器端使用默认 URL
   if (typeof window === 'undefined') {
@@ -39,10 +41,10 @@ export function getSupabaseUrl(): string {
   }
   
   const hostname = window.location.hostname
+  console.log('🔍 调试信息:', { hostname, defaultUrl, lanUrl, externalUrl })
   
   // 1️⃣ 局域网 IP → 使用局域网 Supabase
   if (hostname.startsWith('192.168.') || hostname.startsWith('10.') || hostname.startsWith('172.')) {
-    const lanUrl = process.env.NEXT_PUBLIC_SUPABASE_URL_LAN
     if (lanUrl) {
       console.log('🏠 检测到局域网访问，使用内网 Supabase:', lanUrl)
       return lanUrl
@@ -56,7 +58,6 @@ export function getSupabaseUrl(): string {
   }
   
   // 3️⃣ 外网访问 → 使用 cloudflared 隧道
-  const externalUrl = process.env.NEXT_PUBLIC_SUPABASE_URL_EXTERNAL
   if (externalUrl) {
     console.log('🌐 检测到外网访问，使用隧道 Supabase:', externalUrl)
     return externalUrl
