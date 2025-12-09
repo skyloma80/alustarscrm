@@ -40,16 +40,7 @@ export function getSupabaseUrl(): string {
   
   const hostname = window.location.hostname
   
-  // 1️⃣ localhost / 127.0.0.1 → 使用 localhost Supabase
-  if (hostname === 'localhost' || hostname === '127.0.0.1') {
-    const localhostUrl = process.env.NEXT_PUBLIC_SUPABASE_URL_LOCALHOST
-    if (localhostUrl) {
-      console.log('💻 检测到本机访问，使用 localhost Supabase:', localhostUrl)
-      return localhostUrl
-    }
-  }
-  
-  // 2️⃣ 局域网 IP → 使用局域网 Supabase
+  // 1️⃣ 局域网 IP → 使用局域网 Supabase
   if (hostname.startsWith('192.168.') || hostname.startsWith('10.') || hostname.startsWith('172.')) {
     const lanUrl = process.env.NEXT_PUBLIC_SUPABASE_URL_LAN
     if (lanUrl) {
@@ -58,8 +49,21 @@ export function getSupabaseUrl(): string {
     }
   }
   
-  // 3️⃣ 其他（外网）→ 使用 cloudflared 隧道
-  console.log('🌐 使用公网 Supabase:', defaultUrl)
+  // 2️⃣ localhost / 127.0.0.1 → 使用默认 URL
+  if (hostname === 'localhost' || hostname === '127.0.0.1') {
+    console.log('💻 检测到本机访问，使用默认 Supabase:', defaultUrl)
+    return defaultUrl
+  }
+  
+  // 3️⃣ 外网访问 → 使用 cloudflared 隧道
+  const externalUrl = process.env.NEXT_PUBLIC_SUPABASE_URL_EXTERNAL
+  if (externalUrl) {
+    console.log('🌐 检测到外网访问，使用隧道 Supabase:', externalUrl)
+    return externalUrl
+  }
+  
+  // 4️⃣ 其他情况：使用默认 URL
+  console.log('⚙️ 使用默认 Supabase:', defaultUrl)
   return defaultUrl
 }
 
