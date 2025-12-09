@@ -44,23 +44,43 @@ export async function GET(
     // }
     
     // 3. 从 Storage 下载文件
+    console.log('📥 尝试下载文件:', {
+      fileId: file.id,
+      fileName: file.name,
+      filePath: file.path,
+      userId: user.id,
+      userEmail: user.email,
+      createdBy: file.created_by
+    })
+    
     const { data: fileData, error: downloadError } = await supabase.storage
       .from('documents')
       .download(file.path)
     
     if (downloadError) {
-      console.error('Download error:', downloadError)
-      return new NextResponse('下载失败', { status: 500 })
+      console.error('❌ 下载失败:', {
+        error: downloadError,
+        message: downloadError.message,
+        fileId: file.id,
+        filePath: file.path,
+        userId: user.id
+      })
+      return new NextResponse(`下载失败: ${downloadError.message}`, { status: 500 })
     }
     
-    // 4. 记录下载日志（可选）
-    // 5. 记录下载日志（可选）
-    await supabase.from('file_access_logs').insert({
-      file_id: file.id,
-      user_id: user.id,
-      action: 'view',
-      accessed_at: new Date().toISOString(),
-    })
+    console.log('✅ 文件下载成功:', file.name)
+    
+    // 4. 记录下载日志（可选，失败不影响下载）
+    try {
+      await supabase.from('file_access_logs').insert({
+        file_id: file.id,
+        user_id: user.id,
+        action: 'view',
+        accessed_at: new Date().toISOString(),
+      })
+    } catch (logError) {
+      console.warn('⚠️ 记录访问日志失败（不影响下载）:', logError)
+    }
     
     // 6. 返回文件
     // 确定正确的 Content-Type
