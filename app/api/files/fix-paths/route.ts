@@ -31,7 +31,7 @@ export async function GET(req: Request) {
       }, { status: 500 })
     }
     
-    console.log(`🔍 开始扫描 ${files.length} 个文件...`)
+    // console.log(`🔍 开始扫描 ${files.length} 个文件...`)
     
     const results = []
     let checkedCount = 0
@@ -48,12 +48,12 @@ export async function GET(req: Request) {
       
       if (!directError && directDownload) {
         // 路径正确，文件可以直接下载
-        console.log(`✅ [${checkedCount}/${files.length}] ${file.name} - 路径正确`)
+        // console.log(`✅ [${checkedCount}/${files.length}] ${file.name} - 路径正确`)
         continue
       }
       
       // 3. 路径错误，尝试在子文件夹中查找
-      console.log(`❌ [${checkedCount}/${files.length}] ${file.name} - 路径错误，开始搜索...`)
+      // console.log(`❌ [${checkedCount}/${files.length}] ${file.name} - 路径错误，开始搜索...`)
       errorCount++
       
       const folderPath = file.path.substring(0, file.path.lastIndexOf('/'))
@@ -81,7 +81,7 @@ export async function GET(req: Request) {
             if (subListData && subListData.length > 0) {
               // 找到文件（通常是第一个）
               actualPath = `${subPath}/${subListData[0].name}`
-              console.log(`🔍 找到实际路径: ${actualPath}`)
+              // console.log(`🔍 找到实际路径: ${actualPath}`)
               
               // 测试是否可以下载
               const { data: testDownload } = await serviceClient.storage
@@ -89,7 +89,7 @@ export async function GET(req: Request) {
                 .download(actualPath)
               
               if (testDownload) {
-                console.log(`✅ 确认文件可下载`)
+                // console.log(`✅ 确认文件可下载`)
                 break
               }
             }
@@ -98,7 +98,7 @@ export async function GET(req: Request) {
       }
       
       if (actualPath) {
-        const result = {
+        const result: any = {
           fileId: file.id,
           fileName: file.name,
           oldPath: file.path,
@@ -117,11 +117,11 @@ export async function GET(req: Request) {
           if (!updateError) {
             result.fixed = true
             fixedCount++
-            console.log(`✅ 已修复: ${file.name}`)
+            // console.log(`✅ 已修复: ${file.name}`)
           } else {
             result.status = 'fix_failed'
             result.error = updateError.message
-            console.error(`❌ 修复失败: ${file.name}`, updateError)
+            // console.error(`❌ 修复失败: ${file.name}`, updateError)
           }
         }
         
@@ -134,7 +134,7 @@ export async function GET(req: Request) {
           status: 'not_found',
           message: '无法在 Storage 中找到文件'
         })
-        console.log(`❌ 未找到: ${file.name}`)
+        // console.log(`❌ 未找到: ${file.name}`)
       }
     }
     
@@ -147,7 +147,7 @@ export async function GET(req: Request) {
       autoFix: autoFix
     }
     
-    console.log('📊 扫描完成:', summary)
+    // console.log('📊 扫描完成:', summary)
     
     return NextResponse.json({
       summary,

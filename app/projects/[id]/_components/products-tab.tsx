@@ -149,40 +149,40 @@ export default function ProductsTab({ projectId }: ProductsTabProps) {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Header */}
       <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
+        <CardHeader className="pb-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <Package className="h-5 w-5" />
               <CardTitle>Project Products</CardTitle>
               <Badge variant="secondary">{products.length}</Badge>
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => router.push(`/products/new?project_id=${projectId}`)}
               >
-                <Plus className="h-4 w-4 mr-2" />
-                New
+                <Plus className="h-4 w-4 sm:mr-1.5" />
+                <span className="hidden sm:inline">New</span>
               </Button>
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => setImportDialogOpen(true)}
               >
-                <Download className="h-4 w-4 mr-2" />
-                Import from Library
+                <Download className="h-4 w-4 sm:mr-1.5" />
+                <span className="hidden sm:inline">Import</span>
               </Button>
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => setExcelImportDialogOpen(true)}
               >
-                <Upload className="h-4 w-4 mr-2" />
-                从Excel导入
+                <Upload className="h-4 w-4 sm:mr-1.5" />
+                <span className="hidden sm:inline">Excel</span>
               </Button>
               <Button
                 variant="outline"
@@ -192,26 +192,26 @@ export default function ProductsTab({ projectId }: ProductsTabProps) {
               >
                 {exporting ? (
                   <>
-                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-slate-600 mr-2" />
-                    导出中...
+                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-slate-600 sm:mr-1.5" />
+                    <span className="hidden sm:inline">导出中...</span>
                   </>
                 ) : (
                   <>
-                    <FileSpreadsheet className="h-4 w-4 mr-2" />
-                    导出到Excel
+                    <FileSpreadsheet className="h-4 w-4 sm:mr-1.5" />
+                    <span className="hidden sm:inline">导出</span>
                   </>
                 )}
               </Button>
             </div>
           </div>
         </CardHeader>
-        <CardContent>
+        <CardContent className="pt-4">
           {/* Search */}
-          <div className="mb-4">
+          <div className="mb-3">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-slate-400" />
               <Input
-                placeholder="Search products by name, SKU, or part number..."
+                placeholder="Search products..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="pl-10"
@@ -221,29 +221,15 @@ export default function ProductsTab({ projectId }: ProductsTabProps) {
 
           {/* Products Table */}
           {loading ? (
-            <div className="flex items-center justify-center py-12">
+            <div className="flex items-center justify-center py-8">
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
             </div>
           ) : filteredProducts.length === 0 ? (
-            <div className="text-center py-12">
-              <Package className="h-12 w-12 mx-auto mb-4 text-slate-300" />
-              <h3 className="text-lg font-medium text-slate-900 dark:text-slate-100 mb-2">
+            <div className="text-center py-8 text-slate-500">
+              <Package className="h-10 w-10 mx-auto mb-3" />
+              <p className="text-sm">
                 {searchTerm ? 'No products found' : 'No products yet'}
-              </h3>
-              <p className="text-sm text-slate-500 mb-4">
-                {searchTerm 
-                  ? 'Try adjusting your search terms' 
-                  : 'Add products to this project to get started'
-                }
               </p>
-              {!searchTerm && (
-                <Button
-                  onClick={() => router.push(`/products/new?project_id=${projectId}`)}
-                >
-                  <Plus className="h-4 w-4 mr-2" />
-                  Add First Product
-                </Button>
-              )}
             </div>
           ) : (
             <div className="border rounded-lg overflow-hidden">

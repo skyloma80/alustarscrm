@@ -768,26 +768,12 @@ export default function EditPurchaseOrderPage() {
         </Card>
 
         {/* 操作按钮 */}
-        <div className="flex justify-end gap-3 mt-8">
+        <div className="flex justify-end mt-8">
           <Button
-            variant="outline"
-            onClick={() => router.back()}
-            disabled={loading}
-          >
-            取消
-          </Button>
-          <Button
-            variant="secondary"
             onClick={handleSaveDraft}
             disabled={loading}
           >
-            保存为草稿
-          </Button>
-          <Button
-            onClick={handleSaveAndSend}
-            disabled={loading}
-          >
-            {loading ? "保存中..." : "保存并发送 PO"}
+            {loading ? "保存中..." : "保存草稿"}
           </Button>
         </div>
       </div>

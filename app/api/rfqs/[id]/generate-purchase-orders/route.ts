@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { initializePODirectory } from '@/lib/utils/business-directory-hooks';
 
 export async function POST(
   request: NextRequest,
@@ -329,6 +330,34 @@ export async function POST(
         user.id,
         'CNY' // ✅ 固定使用人民币（产品成本统一CNY）
       );
+
+      // 📁 初始化采购订单目录（新文件管理系统）
+      try {
+        // 查询项目和客户信息
+        const { data: projectInfo } = await supabase
+          .from('projects')
+          .select(`
+            name,
+            customers!inner (
+              name
+            )
+          `)
+          .eq('id', rfq.project_id)
+          .single()
+        
+        if (projectInfo && projectInfo.customers) {
+          const customerName = (projectInfo.customers as any).name
+          await initializePODirectory(
+            customerName,
+            projectInfo.name,
+            poNumber
+          )
+          console.log(`📁 采购订单目录已创建: ${customerName}/${projectInfo.name}/purchase_orders/${poNumber}`)
+        }
+      } catch (dirError) {
+        console.error('⚠️ 创建采购订单目录失败:', dirError)
+        // 不影响采购订单创建流程
+      }
 
       createdOrders.push({
         id: purchaseOrder.id,

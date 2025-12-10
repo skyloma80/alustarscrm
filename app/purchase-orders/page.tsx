@@ -13,7 +13,7 @@
 
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useMemo, useCallback } from "react"
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
@@ -252,7 +252,8 @@ interface ListPageTemplateProps {
 
 export default function PurchaseOrdersPage({ config = CONFIG }: ListPageTemplateProps) {
   const router = useRouter()
-  const supabase = createClient()
+  // ✅ 使用 useMemo 缓存 supabase 实例，避免重复创建
+  const supabase = useMemo(() => createClient(), [])
   
   // 状态管理
   const [data, setData] = useState<any[]>([])
@@ -286,14 +287,11 @@ export default function PurchaseOrdersPage({ config = CONFIG }: ListPageTemplate
       }
     }
     loadFilterOptions()
-  }, [])
+  }, [supabase])
 
-  // 加载数据
-  useEffect(() => {
-    loadData()
-  }, [searchTerm, selectedStatus, filters, sortField, sortDirection, currentPage])
-
-  const loadData = async () => {
+  // ✅ 使用 useCallback 缓存 loadData 函数
+  const loadData = useCallback(async () => {
+    const startTime = performance.now()
     setLoading(true)
     try {
       // 构建查询，包含关联的项目和RFQ信息
@@ -364,6 +362,10 @@ export default function PurchaseOrdersPage({ config = CONFIG }: ListPageTemplate
 
       setData(transformedData)
       setTotalCount(count || 0)
+      
+      // ✅ 性能日志
+      const endTime = performance.now()
+      console.log(`📊 Purchase Orders loaded in ${(endTime - startTime).toFixed(0)}ms`)
     } catch (error: any) {
       console.error("Error loading data:", error)
       console.error("Error details:", {
@@ -377,7 +379,12 @@ export default function PurchaseOrdersPage({ config = CONFIG }: ListPageTemplate
     } finally {
       setLoading(false)
     }
-  }
+  }, [supabase, searchTerm, selectedStatus, filters, sortField, sortDirection, currentPage])
+
+  // ✅ useEffect 只依赖 loadData
+  useEffect(() => {
+    void loadData()
+  }, [loadData])
 
   const handleSort = (field: string) => {
     if (sortField === field) {

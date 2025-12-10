@@ -92,3 +92,40 @@ body {
     @apply bg-background text-foreground;
   }
 }
+
+/* Excel 预览样式 */
+.excel-preview table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 14px;
+  background-color: white;
+}
+
+.excel-preview td,
+.excel-preview th {
+  border: 1px solid #ddd;
+  padding: 8px 12px;
+  text-align: left;
+}
+
+.excel-preview tr:nth-child(even) {
+  background-color: #f9f9f9;
+}
+
+.excel-preview tr:hover {
+  background-color: #f5f5f5;
+}
+
+.excel-preview th {
+  background-color: #4CAF50;
+  color: white;
+  font-weight: bold;
+  text-align: center;
+}
+
+.excel-preview td:first-child,
+.excel-preview th:first-child {
+  background-color: #e8e8e8;
+  font-weight: bold;
+  text-align: center;
+}

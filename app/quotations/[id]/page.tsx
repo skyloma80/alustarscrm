@@ -15,7 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { ArrowLeft, Edit, Send, Download, FileText, Trash2 } from "lucide-react"
+import { ArrowLeft, Edit, Send, Download, FileText, Trash2, FolderOpen } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { 
   UnifiedDocumentEditor, 
@@ -207,6 +207,19 @@ export default function QuotationDetailPage() {
 
   const handleEdit = () => {
     router.push(`/quotations/${params?.id}/edit`)
+  }
+
+  // 查看文件（跳转到网盘）
+  const handleViewFiles = () => {
+    if (!quotation) return
+    
+    // 构建路径：客户名/项目名/quotations/报价单号
+    const customerName = quotation.customer_name || ''
+    const projectName = quotation.projects?.name || ''
+    const quotationNumber = quotation.quotation_number
+    
+    // 跳转到网盘页面，并传递路径参数
+    router.push(`/files?customer=${encodeURIComponent(customerName)}&project=${encodeURIComponent(projectName)}&type=quotations&entity=${encodeURIComponent(quotationNumber)}`)
   }
 
   const handleSendEmail = async () => {
@@ -519,6 +532,11 @@ export default function QuotationDetailPage() {
                 <Button onClick={handleDownloadPDF} variant="outline" disabled={loading}>
                   <Download className="mr-2 h-4 w-4" />
                   Download PDF
+                </Button>
+
+                <Button onClick={handleViewFiles} variant="outline">
+                  <FolderOpen className="mr-2 h-4 w-4" />
+                  查看文件
                 </Button>
 
                 <Button 

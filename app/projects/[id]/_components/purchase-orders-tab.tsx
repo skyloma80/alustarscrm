@@ -115,38 +115,29 @@ export default function PurchaseOrdersTab({ projectId }: PurchaseOrdersTabProps)
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Header */}
       <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
+        <CardHeader className="pb-4">
+          <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <Package className="h-5 w-5" />
               <CardTitle>Purchase Orders</CardTitle>
               <Badge variant="secondary">{pos.length}</Badge>
             </div>
             <Link href={`/purchase-orders/new?project_id=${projectId}`}>
-              <Button>
-                <Plus className="h-4 w-4 mr-2" />
-                New
+              <Button size="sm">
+                <Plus className="h-4 w-4 mr-1.5" />
+                <span className="hidden sm:inline">New</span>
               </Button>
             </Link>
           </div>
         </CardHeader>
-        <CardContent>
+        <CardContent className="pt-4">
           {pos.length === 0 ? (
-            <div className="text-center py-12">
-              <Package className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
-              <h3 className="text-lg font-medium mb-2">No Purchase Orders</h3>
-              <p className="text-sm text-muted-foreground mb-4">
-                Create your first purchase order for this project
-              </p>
-              <Link href={`/purchase-orders/new?project_id=${projectId}`}>
-                <Button>
-                  <Plus className="h-4 w-4 mr-2" />
-                  Create First PO
-                </Button>
-              </Link>
+            <div className="text-center py-8 text-muted-foreground">
+              <Package className="h-10 w-10 mx-auto mb-3" />
+              <p className="text-sm">No purchase orders yet</p>
             </div>
           ) : (
             <div className="border rounded-lg overflow-hidden">

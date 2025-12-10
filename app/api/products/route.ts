@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/server';
 import { NextResponse } from 'next/server';
+import { initializeProductDirectory } from '@/lib/utils/business-directory-hooks';
 
 // POST /api/products - 创建新产品
 export async function POST(request: Request) {
@@ -118,6 +119,34 @@ export async function POST(request: Request) {
       if (linkError) {
         console.error('Error linking product to project:', linkError);
         // 不阻断产品创建，只记录错误
+      }
+
+      // 📁 初始化产品目录（新文件管理系统）
+      try {
+        // 查询项目和客户信息
+        const { data: projectInfo } = await supabase
+          .from('projects')
+          .select(`
+            name,
+            customers!inner (
+              name
+            )
+          `)
+          .eq('id', body.project_id)
+          .single()
+        
+        if (projectInfo && projectInfo.customers) {
+          const customerName = (projectInfo.customers as any).name
+          await initializeProductDirectory(
+            customerName,
+            projectInfo.name,
+            product.name
+          )
+          console.log(`📁 产品目录已创建: ${customerName}/${projectInfo.name}/products/${product.name}`)
+        }
+      } catch (dirError) {
+        console.error('⚠️ 创建产品目录失败:', dirError)
+        // 不影响产品创建流程
       }
     }
 

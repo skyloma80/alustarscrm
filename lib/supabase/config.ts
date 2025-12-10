@@ -35,36 +35,51 @@ export function getSupabaseUrl(): string {
   const lanUrl = process.env.NEXT_PUBLIC_SUPABASE_URL_LAN
   const externalUrl = process.env.NEXT_PUBLIC_SUPABASE_URL_EXTERNAL
   
+  // 是否启用调试日志（通过环境变量控制）
+  const debugMode = process.env.NEXT_PUBLIC_SUPABASE_DEBUG === 'true'
+  
   // 服务器端使用默认 URL
   if (typeof window === 'undefined') {
     return defaultUrl
   }
   
   const hostname = window.location.hostname
-  console.log('🔍 调试信息:', { hostname, defaultUrl, lanUrl, externalUrl })
+  
+  // 只在调试模式下输出日志
+  if (debugMode) {
+    console.log('🔍 调试信息:', { hostname, defaultUrl, lanUrl, externalUrl })
+  }
   
   // 1️⃣ 局域网 IP → 使用局域网 Supabase
   if (hostname.startsWith('192.168.') || hostname.startsWith('10.') || hostname.startsWith('172.')) {
     if (lanUrl) {
-      console.log('🏠 检测到局域网访问，使用内网 Supabase:', lanUrl)
+      if (debugMode) {
+        console.log('🏠 检测到局域网访问，使用内网 Supabase:', lanUrl)
+      }
       return lanUrl
     }
   }
   
   // 2️⃣ localhost / 127.0.0.1 → 使用默认 URL
   if (hostname === 'localhost' || hostname === '127.0.0.1') {
-    console.log('💻 检测到本机访问，使用默认 Supabase:', defaultUrl)
+    if (debugMode) {
+      console.log('💻 检测到本机访问，使用默认 Supabase:', defaultUrl)
+    }
     return defaultUrl
   }
   
   // 3️⃣ 外网访问 → 使用 cloudflared 隧道
   if (externalUrl) {
-    console.log('🌐 检测到外网访问，使用隧道 Supabase:', externalUrl)
+    if (debugMode) {
+      console.log('🌐 检测到外网访问，使用隧道 Supabase:', externalUrl)
+    }
     return externalUrl
   }
   
   // 4️⃣ 其他情况：使用默认 URL
-  console.log('⚙️ 使用默认 Supabase:', defaultUrl)
+  if (debugMode) {
+    console.log('⚙️ 使用默认 Supabase:', defaultUrl)
+  }
   return defaultUrl
 }
 

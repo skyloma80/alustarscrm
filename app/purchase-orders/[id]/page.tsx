@@ -60,6 +60,7 @@ import {
   Printer,
   Download,
   ChevronDown,
+  FolderOpen,
 } from "lucide-react"
 import { format } from "date-fns"
 import Link from "next/link"
@@ -287,6 +288,19 @@ export default function PurchaseOrderDetailPage() {
     }
   }
 
+  // 查看文件（跳转到网盘）
+  const handleViewFiles = () => {
+    if (!po) return
+    
+    // 构建路径：客户名/项目名/purchase_orders/PO号
+    const customerName = po.projects?.customer_name || ''
+    const projectName = po.projects?.name || ''
+    const poNumber = po.po_number
+    
+    // 跳转到网盘页面，并传递路径参数
+    router.push(`/files?customer=${encodeURIComponent(customerName)}&project=${encodeURIComponent(projectName)}&type=purchase_orders&entity=${encodeURIComponent(poNumber)}`)
+  }
+
   const handleOpenStatusDialog = () => {
     setNewStatus(po?.status || "draft")
     setShowStatusDialog(true)
@@ -450,6 +464,14 @@ export default function PurchaseOrderDetailPage() {
                 {sendingEmail ? "发送中..." : (po.status === "draft" ? "发送邮件" : "重新发送")}
               </Button>
             )}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleViewFiles}
+            >
+              <FolderOpen className="h-4 w-4 mr-2" />
+              查看文件
+            </Button>
             <Button
               variant="outline"
               size="sm"

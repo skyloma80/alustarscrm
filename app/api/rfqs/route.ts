@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { NextResponse } from 'next/server';
 import { EmailService } from '@/lib/services/email-service';
+import { initializeRFQDirectory } from '@/lib/utils/business-directory-hooks';
 
 interface Contact {
   id: string;
@@ -335,6 +336,34 @@ export async function POST(request: Request) {
     }
 
     console.log('✅ RFQ 主记录保存成功, ID:', rfq.id, '\n');
+
+    // 📁 初始化 RFQ 目录（新文件管理系统）
+    try {
+      // 查询项目和客户信息
+      const { data: projectInfo } = await supabase
+        .from('projects')
+        .select(`
+          name,
+          customers!inner (
+            name
+          )
+        `)
+        .eq('id', body.project_id)
+        .single()
+      
+      if (projectInfo && projectInfo.customers) {
+        const customerName = (projectInfo.customers as any).name
+        await initializeRFQDirectory(
+          customerName,
+          projectInfo.name,
+          rfqNumber
+        )
+        console.log(`📁 RFQ 目录已创建: ${customerName}/${projectInfo.name}/rfqs/${rfqNumber}`)
+      }
+    } catch (dirError) {
+      console.error('⚠️ 创建 RFQ 目录失败:', dirError)
+      // 不影响 RFQ 创建流程
+    }
 
     // 创建 rfq_items 表记录（关系型数据，包含完整的 SKU 和 Part Number）
     if (body.items && body.items.length > 0) {

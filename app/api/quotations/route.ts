@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/server';
 import { NextRequest, NextResponse } from 'next/server';
+import { initializeQuotationDirectory } from '@/lib/utils/business-directory-hooks';
 
 // GET /api/quotations - Get all quotations with filters
 export async function GET(request: NextRequest) {
@@ -128,6 +129,34 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (quotationError) throw quotationError;
+
+    // 📁 初始化报价单目录（新文件管理系统）
+    try {
+      // 查询项目和客户信息
+      const { data: projectInfo } = await supabase
+        .from('projects')
+        .select(`
+          name,
+          customers!inner (
+            name
+          )
+        `)
+        .eq('id', body.project_id)
+        .single()
+      
+      if (projectInfo && projectInfo.customers) {
+        const customerName = (projectInfo.customers as any).name
+        await initializeQuotationDirectory(
+          customerName,
+          projectInfo.name,
+          quotationNumber
+        )
+        console.log(`📁 报价单目录已创建: ${customerName}/${projectInfo.name}/quotations/${quotationNumber}`)
+      }
+    } catch (dirError) {
+      console.error('⚠️ 创建报价单目录失败:', dirError)
+      // 不影响报价单创建流程
+    }
 
     // Insert quotation items if provided
     if (body.items && Array.isArray(body.items) && body.items.length > 0) {

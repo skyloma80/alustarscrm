@@ -142,6 +142,7 @@ export async function uploadDocument(
 
 /**
  * 上传产品图片
+ * @deprecated 请使用 uploadFileWithHierarchy() 函数，它会生成正确的层次路径
  * @param productId 产品 ID
  * @param file 图片文件
  * @returns 图片的公共 URL 和文件路径
@@ -157,7 +158,7 @@ export async function uploadProductImage(
   const filePath = `products/${productId}/${fileName}`
 
   try {
-    const { data, error } = await supabase.storage.from("products").upload(filePath, file, {
+    const { data, error } = await supabase.storage.from("documents").upload(filePath, file, {
       cacheControl: "3600",
       upsert: false,
     })
@@ -169,7 +170,7 @@ export async function uploadProductImage(
     // 获取公共 URL
     const {
       data: { publicUrl },
-    } = supabase.storage.from("products").getPublicUrl(filePath)
+    } = supabase.storage.from("documents").getPublicUrl(filePath)
 
     return { url: publicUrl, path: filePath, error: null }
   } catch (error) {
@@ -179,6 +180,7 @@ export async function uploadProductImage(
 
 /**
  * 上传产品附件
+ * @deprecated 请使用 uploadFileWithHierarchy() 函数，它会生成正确的层次路径
  * @param productId 产品 ID
  * @param file 附件文件
  * @returns 附件的公共 URL 和文件路径
@@ -193,7 +195,7 @@ export async function uploadProductAttachment(
   const filePath = `products/${productId}/attachments/${fileName}`
 
   try {
-    const { data, error } = await supabase.storage.from("products").upload(filePath, file, {
+    const { data, error } = await supabase.storage.from("documents").upload(filePath, file, {
       cacheControl: "3600",
       upsert: false,
     })
@@ -205,7 +207,7 @@ export async function uploadProductAttachment(
     // 获取公共 URL
     const {
       data: { publicUrl },
-    } = supabase.storage.from("products").getPublicUrl(filePath)
+    } = supabase.storage.from("documents").getPublicUrl(filePath)
 
     return { url: publicUrl, path: filePath, error: null }
   } catch (error) {
@@ -227,16 +229,16 @@ export async function deleteProductFile(
     let path: string
 
     // 如果是完整 URL，提取路径
-    // 例如: https://xxx.supabase.co/storage/v1/object/public/products/products/xxx/image.jpg
+    // 例如: https://xxx.supabase.co/storage/v1/object/public/documents/products/xxx/image.jpg
     if (filePath.startsWith("http")) {
       try {
         // 从 URL 中提取路径部分
         const url = new URL(filePath)
-        // URL 路径格式: /storage/v1/object/public/products/products/xxx/image.jpg
+        // URL 路径格式: /storage/v1/object/public/documents/products/xxx/image.jpg
         const pathParts = url.pathname.split("/").filter((p) => p)
-        // 找到 'products' bucket 后的路径
+        // 找到 'products' 路径后的内容
         const productsIndex = pathParts.indexOf("products")
-        if (productsIndex !== -1 && productsIndex < pathParts.length - 1) {
+        if (productsIndex !== -1) {
           // 提取 products/xxx/image.jpg（包含 products）
           path = pathParts.slice(productsIndex).join("/")
         } else {
@@ -262,7 +264,7 @@ export async function deleteProductFile(
       path = filePath.startsWith("products/") ? filePath : `products/${filePath}`
     }
 
-    const { error } = await supabase.storage.from("products").remove([path])
+    const { error } = await supabase.storage.from("documents").remove([path])
     if (error) {
       return { error: error as Error }
     }
@@ -404,13 +406,14 @@ export async function uploadFileWithHierarchy({
     }
     
     // 提取最终文件名（用于显示）
-    const finalFileName = finalPath.substring(finalPath.lastIndexOf('/') + 1)
+    // 优先使用原始清理后的文件名，而不是从路径提取（避免显示UUID）
+    const finalFileName = sanitizedFileName
     
     // 保存文件记录到 files 表
     const { data: fileRecord, error: dbError } = await supabase
       .from('files')
       .insert({
-        name: finalFileName,
+        name: finalFileName,  // ✅ 保留原始文件名
         path: finalPath,
         size: file.size,
         type: file.type,

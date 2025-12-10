@@ -157,23 +157,23 @@ export default function OrdersPage() {
 
   return (
     <MainLayout>
-      <div className="p-8">
+      <div className="p-4 sm:p-6">
         {/* Header */}
-        <div className="mb-8">
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-3xl font-bold">销售订单</h1>
-              <p className="text-muted-foreground mt-1">管理所有销售订单</p>
+        <div className="mb-4">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <h1 className="text-2xl sm:text-3xl font-bold">销售订单</h1>
+              <p className="text-muted-foreground mt-1 text-sm">管理所有销售订单</p>
             </div>
             <Button onClick={() => router.push('/orders/new')} size="sm">
-              <Plus className="mr-2 h-4 w-4" />
+              <Plus className="mr-1.5 h-4 w-4" />
               新建
             </Button>
           </div>
         </div>
 
         {/* Status Tabs */}
-        <div className="flex gap-2 overflow-x-auto pb-2 mb-6">
+        <div className="flex gap-2 flex-wrap mb-4">
           {[
             { value: "all", label: "全部" },
             { value: "draft", label: "草稿" },
@@ -200,12 +200,12 @@ export default function OrdersPage() {
 
         {/* Table */}
         <Card>
-          <CardHeader>
+          <CardHeader className="pb-4">
             <CardTitle>订单列表</CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="pt-4">
             {/* Filters */}
-            <div className="pb-6 mb-6 border-b">
+            <div className="pb-4 mb-4 border-b">
               <div className="flex flex-col lg:flex-row gap-4">
                 <div className="flex-1 relative">
                   <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -343,11 +343,12 @@ export default function OrdersPage() {
                 <div className="flex items-center gap-2">
                   <Button
                     variant="outline"
-                    size="sm"
+                    size="icon"
                     onClick={() => setPage(page - 1)}
                     disabled={page === 1}
+                    aria-label="Previous page"
                   >
-                    Previous
+                    <ChevronLeft className="h-4 w-4" />
                   </Button>
                   <div className="flex items-center gap-1">
                     {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
@@ -367,11 +368,12 @@ export default function OrdersPage() {
                   </div>
                   <Button
                     variant="outline"
-                    size="sm"
+                    size="icon"
                     onClick={() => setPage(page + 1)}
                     disabled={page === totalPages}
+                    aria-label="Next page"
                   >
-                    Next
+                    <ChevronRight className="h-4 w-4" />
                   </Button>
                 </div>
               </div>

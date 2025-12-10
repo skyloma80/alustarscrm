@@ -16,8 +16,8 @@ import {
   FileText,
   ShoppingCart,
   ClipboardCheck,
-  HardDrive,
   User,
+  FolderOpen,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
@@ -86,9 +86,9 @@ const menuItems = [
     icon: Factory,
   },
   {
-    title: "Files",
+    title: "网盘",
     href: "/files",
-    icon: HardDrive,
+    icon: FolderOpen,
   },
 ]
 

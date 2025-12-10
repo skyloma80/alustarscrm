@@ -118,10 +118,10 @@ export default function OverviewTab({ project, customer, projectId, documents: i
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* 项目信息和客户信息 */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 space-y-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div className="lg:col-span-2 space-y-4">
           <Card>
             <CardHeader>
               <CardTitle>Project Information</CardTitle>
@@ -154,13 +154,13 @@ export default function OverviewTab({ project, customer, projectId, documents: i
           </Card>
         </div>
 
-        <div className="space-y-6">
+        <div className="space-y-4">
           <Card>
             <CardHeader>
               <CardTitle>Customer Information</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="space-y-3">
+              <div className="space-y-2.5">
                 <div>
                   <div className="text-xs text-muted-foreground">Company Name</div>
                   <div className="mt-1 font-medium">{project.customer_name}</div>
@@ -184,14 +184,13 @@ export default function OverviewTab({ project, customer, projectId, documents: i
       </div>
 
       {/* 文档管理 */}
-      <div className="space-y-4">
-        <Card className="border-0 shadow-sm rounded-2xl">
-          <CardHeader className="pb-4">
-            <CardTitle className="text-lg">Project Documents</CardTitle>
-          </CardHeader>
-          <CardContent className="p-6">
-            {sortedDocuments.length === 0 ? (
-              <div className="flex flex-col items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base">Project Documents</CardTitle>
+        </CardHeader>
+        <CardContent className="pt-3">
+          {sortedDocuments.length === 0 ? (
+            <div className="flex flex-col items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
                 <FileText className="h-10 w-10 text-muted-foreground/60" />
                 <span>No documents</span>
               </div>
@@ -238,7 +237,6 @@ export default function OverviewTab({ project, customer, projectId, documents: i
             )}
           </CardContent>
         </Card>
-      </div>
     </div>
   )
 }

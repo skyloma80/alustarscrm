@@ -40,6 +40,7 @@ import {
   Bot,
   Settings,
   Loader2,
+  FolderOpen,
 } from 'lucide-react';
 import { RFQRecord, RFQSupplierRecord, SupplierQuotation } from '@/lib/types/rfq';
 
@@ -145,6 +146,19 @@ export default function RFQDetailPage() {
 
   const handleDelete = async () => {
     setShowDeleteDialog(true);
+  };
+
+  // 查看文件（跳转到网盘）
+  const handleViewFiles = () => {
+    if (!rfq) return
+    
+    // 构建路径：客户名/项目名/rfqs/RFQ号
+    const customerName = rfq.projects?.customer_name || ''
+    const projectName = rfq.projects?.name || ''
+    const rfqNumber = rfq.rfq_number
+    
+    // 跳转到网盘页面，并传递路径参数
+    router.push(`/files?customer=${encodeURIComponent(customerName)}&project=${encodeURIComponent(projectName)}&type=rfqs&entity=${encodeURIComponent(rfqNumber)}`)
   };
 
   const confirmDelete = async () => {
@@ -432,6 +446,10 @@ export default function RFQDetailPage() {
             >
               <FileText className="h-4 w-4 mr-2" />
               转换为报价单
+            </Button>
+            <Button variant="outline" size="sm" onClick={handleViewFiles}>
+              <FolderOpen className="h-4 w-4 mr-2" />
+              查看文件
             </Button>
             {/* 只有草稿状态才能编辑和删除 */}
             {rfq.status === 'draft' && (

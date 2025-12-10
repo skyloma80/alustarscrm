@@ -1,5 +1,6 @@
 'use client'
 
+import { useState, useEffect, useTransition } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import OverviewTab from "./overview-tab"
@@ -28,81 +29,78 @@ type ProjectTabsProps = {
 export function ProjectTabs({ projectId, project, customer, documents }: ProjectTabsProps) {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const currentTab = searchParams.get('tab') || 'overview'
+  const [isPending, startTransition] = useTransition()
+  const [activeTab, setActiveTab] = useState(searchParams.get('tab') || 'overview')
+
+  // 同步 URL 参数到状态
+  useEffect(() => {
+    const tab = searchParams.get('tab') || 'overview'
+    setActiveTab(tab)
+  }, [searchParams])
 
   const handleTabChange = (value: string) => {
-    // 更新URL参数
-    const params = new URLSearchParams(searchParams.toString())
-    params.set('tab', value)
-    router.push(`?${params.toString()}`, { scroll: false })
+    // 立即更新UI
+    setActiveTab(value)
+    
+    // 异步更新URL（不阻塞UI）
+    startTransition(() => {
+      const params = new URLSearchParams(searchParams.toString())
+      params.set('tab', value)
+      router.replace(`?${params.toString()}`, { scroll: false })
+    })
   }
 
+  // 统一的Tab样式 - 移除过渡动画，提升响应速度，减少padding
+  const tabTriggerClass = "rounded-none border-b-[3px] border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 sm:px-3 py-1.5 sm:py-2 text-sm font-medium text-gray-700 data-[state=active]:text-primary transition-none"
+
   return (
-    <Tabs value={currentTab} onValueChange={handleTabChange} className="w-full">
+    <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
       <TabsList className="w-full h-auto bg-transparent border-b-2 border-gray-300 rounded-none p-0 justify-start gap-0 flex-wrap">
-        <TabsTrigger 
-          value="overview"
-          className="rounded-none border-b-[3px] border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-4 py-3 text-base font-semibold text-gray-700 data-[state=active]:text-primary"
-        >
+        <TabsTrigger value="overview" className={tabTriggerClass}>
           Overview
         </TabsTrigger>
-        <TabsTrigger 
-          value="rfqs"
-          className="rounded-none border-b-[3px] border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-4 py-3 text-base font-semibold text-gray-700 data-[state=active]:text-primary"
-        >
-          Request for Quotation
+        <TabsTrigger value="rfqs" className={tabTriggerClass}>
+          RFQ
         </TabsTrigger>
-        <TabsTrigger 
-          value="quotations"
-          className="rounded-none border-b-[3px] border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-4 py-3 text-base font-semibold text-gray-700 data-[state=active]:text-primary"
-        >
+        <TabsTrigger value="quotations" className={tabTriggerClass}>
           Quotation
         </TabsTrigger>
-        <TabsTrigger 
-          value="sales-orders"
-          className="rounded-none border-b-[3px] border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-4 py-3 text-base font-semibold text-gray-700 data-[state=active]:text-primary"
-        >
-          Sales Order
+        <TabsTrigger value="sales-orders" className={tabTriggerClass}>
+          <span className="hidden sm:inline">Sales Order</span>
+          <span className="sm:hidden">Order</span>
         </TabsTrigger>
-        <TabsTrigger 
-          value="products"
-          className="rounded-none border-b-[3px] border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-4 py-3 text-base font-semibold text-gray-700 data-[state=active]:text-primary"
-        >
+        <TabsTrigger value="products" className={tabTriggerClass}>
           Product
         </TabsTrigger>
-        <TabsTrigger 
-          value="product-costs"
-          className="rounded-none border-b-[3px] border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-4 py-3 text-base font-semibold text-gray-700 data-[state=active]:text-primary"
-        >
-          Product Cost
+        <TabsTrigger value="product-costs" className={tabTriggerClass}>
+          <span className="hidden sm:inline">Product Cost</span>
+          <span className="sm:hidden">Cost</span>
         </TabsTrigger>
-        <TabsTrigger 
-          value="purchase-orders"
-          className="rounded-none border-b-[3px] border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-4 py-3 text-base font-semibold text-gray-700 data-[state=active]:text-primary"
-        >
-          Purchase Order
+        <TabsTrigger value="purchase-orders" className={tabTriggerClass}>
+          <span className="hidden sm:inline">Purchase Order</span>
+          <span className="sm:hidden">PO</span>
         </TabsTrigger>
       </TabsList>
 
-      <TabsContent value="overview" className="mt-6">
+      <TabsContent value="overview" className="mt-3">
         <OverviewTab project={project} customer={customer} projectId={projectId} documents={documents} />
       </TabsContent>
-      <TabsContent value="rfqs" className="mt-6">
+      <TabsContent value="rfqs" className="mt-3">
         <RFQsTab projectId={projectId} />
       </TabsContent>
-      <TabsContent value="quotations" className="mt-6">
+      <TabsContent value="quotations" className="mt-3">
         <QuotationsTab projectId={projectId} />
       </TabsContent>
-      <TabsContent value="sales-orders" className="mt-6">
+      <TabsContent value="sales-orders" className="mt-3">
         <SalesOrdersTab projectId={projectId} />
       </TabsContent>
-      <TabsContent value="products" className="mt-6">
+      <TabsContent value="products" className="mt-3">
         <ProductsTab projectId={projectId} />
       </TabsContent>
-      <TabsContent value="product-costs" className="mt-6">
+      <TabsContent value="product-costs" className="mt-3">
         <ProductCostTab projectId={projectId} />
       </TabsContent>
-      <TabsContent value="purchase-orders" className="mt-6">
+      <TabsContent value="purchase-orders" className="mt-3">
         <PurchaseOrdersTab projectId={projectId} />
       </TabsContent>
     </Tabs>

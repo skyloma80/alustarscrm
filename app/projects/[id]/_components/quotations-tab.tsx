@@ -132,38 +132,30 @@ export default function QuotationsTab({ projectId }: QuotationsTabProps) {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Header */}
       <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
+        <CardHeader className="pb-4">
+          <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <FileText className="h-5 w-5" />
               <CardTitle>Quotation</CardTitle>
               <Badge variant="secondary">{quotations.length}</Badge>
             </div>
             <Link href={`/quotations/new?project_id=${projectId}`}>
-              <Button>
-                <Plus className="h-4 w-4 mr-2" />
-                New Quotation
+              <Button size="sm">
+                <Plus className="h-4 w-4 mr-1.5" />
+                <span className="hidden sm:inline">New Quotation</span>
+                <span className="sm:hidden">New</span>
               </Button>
             </Link>
           </div>
         </CardHeader>
-        <CardContent>
+        <CardContent className="pt-4">
           {quotations.length === 0 ? (
-            <div className="text-center py-12">
-              <FileText className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
-              <h3 className="text-lg font-medium mb-2">No Quotation</h3>
-              <p className="text-sm text-muted-foreground mb-4">
-                Create the first quotation for this project
-              </p>
-              <Link href={`/quotations/new?project_id=${projectId}`}>
-                <Button>
-                  <Plus className="h-4 w-4 mr-2" />
-                  New
-                </Button>
-              </Link>
+            <div className="text-center py-8 text-muted-foreground">
+              <FileText className="h-10 w-10 mx-auto mb-3" />
+              <p className="text-sm">No quotations yet</p>
             </div>
           ) : (
             <div className="border rounded-lg overflow-hidden">

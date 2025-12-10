@@ -3,8 +3,9 @@ import { createClient } from "@/lib/supabase/server"
 import { MainLayout } from "@/components/layout/main-layout"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Pencil, Package, Image as ImageIcon, FileText, Download, ExternalLink } from "lucide-react"
+import { Pencil, Package, Image as ImageIcon, FileText, Download, ExternalLink, FolderOpen } from "lucide-react"
 import Link from "next/link"
+import { ViewFilesButton } from "@/components/products/view-files-button"
 
 type Product = {
   id: string
@@ -50,9 +51,19 @@ async function loadProduct(id: string) {
 
   const { data: product, error } = await supabase
     .from("products")
-    .select("*")
+    .select(`
+      *,
+      products_projects!inner (
+        projects!inner (
+          name,
+          customers!inner (
+            name
+          )
+        )
+      )
+    `)
     .eq("id", id)
-    .single<Product>()
+    .single()
 
   if (error || !product) {
     return { product: null, supplier: null, category: null }
@@ -133,7 +144,12 @@ export default async function ProductDetailPage({
                 </span>
               </div>
             </div>
-            <div className="shrink-0">
+            <div className="shrink-0 flex gap-2">
+              <ViewFilesButton
+                productName={product.name}
+                projectName={(product as any).products_projects?.[0]?.projects?.name}
+                customerName={(product as any).products_projects?.[0]?.projects?.customers?.name}
+              />
               <Link href={`/products/${product.id}/edit`}>
                 <Button className="flex items-center gap-2">
                   <Pencil className="h-4 w-4" />

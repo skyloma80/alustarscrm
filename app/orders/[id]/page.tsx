@@ -15,7 +15,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { ArrowLeft, Edit, Download, FileText, ArrowRight, Trash2, Copy, ChevronDown } from "lucide-react"
+import { ArrowLeft, Edit, Download, FileText, ArrowRight, Trash2, Copy, ChevronDown, FolderOpen } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { format } from "date-fns"
 import { StatusProgress } from "@/components/orders/status-progress"
@@ -213,6 +213,19 @@ export default function OrderDetailPage() {
     window.open(`/api/orders/${params?.id}/pdf-en`, '_blank')
   }
 
+  // 查看文件（跳转到网盘）
+  const handleViewFiles = () => {
+    if (!order) return
+    
+    // 构建路径：客户名/项目名/orders/订单号
+    const customerName = order.customer_name || ''
+    const projectName = order.projects?.name || ''
+    const orderNumber = order.order_number
+    
+    // 跳转到网盘页面，并传递路径参数
+    router.push(`/files?customer=${encodeURIComponent(customerName)}&project=${encodeURIComponent(projectName)}&type=orders&entity=${encodeURIComponent(orderNumber)}`)
+  }
+
   // 删除订单
   const handleDelete = async () => {
     if (!order?.id) return
@@ -392,6 +405,10 @@ export default function OrderDetailPage() {
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
+              <Button variant="outline" size="sm" onClick={handleViewFiles}>
+                <FolderOpen className="mr-2 h-4 w-4" />
+                查看文件
+              </Button>
               <Button variant="outline" size="sm" onClick={handleCopy}>
                 <Copy className="mr-2 h-4 w-4" />
                 复制

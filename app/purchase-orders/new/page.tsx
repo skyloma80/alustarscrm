@@ -883,29 +883,13 @@ function NewPurchaseOrderContent() {
               </section>
 
               {/* Actions */}
-              <section className="flex justify-end space-x-3 pt-4 border-t">
+              <section className="flex justify-end pt-4 border-t">
                 <Button
                   type="button"
-                  variant="outline"
-                  onClick={() => router.back()}
-                  disabled={loading}
-                >
-                  取消
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
                   onClick={handleSaveDraft}
                   disabled={loading || items.length === 0}
                 >
-                  {loading ? "保存中..." : "保存为草稿"}
-                </Button>
-                <Button
-                  type="button"
-                  onClick={handleSaveAndSend}
-                  disabled={loading || items.length === 0}
-                >
-                  {loading ? "发送中..." : "保存并发送 PO"}
+                  {loading ? "保存中..." : "保存草稿"}
                 </Button>
               </section>
             </CardContent>
