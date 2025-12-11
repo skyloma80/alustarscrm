@@ -87,7 +87,7 @@ const menuItems = [
   },
   {
     title: "网盘",
-    href: "/files",
+    href: "/disk",
     icon: FolderOpen,
   },
 ]

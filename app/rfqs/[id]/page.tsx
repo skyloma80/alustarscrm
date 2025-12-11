@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { MainLayout } from '@/components/layout/main-layout';
 import { Button } from '@/components/ui/button';
+import { useToast } from '@/hooks/use-toast';
 import {
   Dialog,
   DialogContent,
@@ -87,6 +88,7 @@ const replyStatusLabels: Record<string, string> = {
 export default function RFQDetailPage() {
   const params = useParams();
   const router = useRouter();
+  const { toast } = useToast();
   const [rfq, setRfq] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
@@ -152,13 +154,23 @@ export default function RFQDetailPage() {
   const handleViewFiles = () => {
     if (!rfq) return
     
-    // 构建路径：客户名/项目名/rfqs/RFQ号
-    const customerName = rfq.projects?.customer_name || ''
-    const projectName = rfq.projects?.name || ''
+    // 检查是否有完整的客户和项目信息
+    if (!rfq.projects?.customer_name || !rfq.projects?.name) {
+      toast({
+        title: "信息不完整",
+        description: "询价单缺少客户或项目信息，无法打开文件目录",
+        variant: "destructive"
+      })
+      return
+    }
+    
+    // 构建路径：客户名/项目名/RFQs/RFQ号
+    const customerName = rfq.projects.customer_name
+    const projectName = rfq.projects.name
     const rfqNumber = rfq.rfq_number
     
-    // 跳转到网盘页面，并传递路径参数
-    router.push(`/files?customer=${encodeURIComponent(customerName)}&project=${encodeURIComponent(projectName)}&type=rfqs&entity=${encodeURIComponent(rfqNumber)}`)
+    // 跳转到新的 disk 页面
+    router.push(`/disk?path=${encodeURIComponent(`${customerName}/${projectName}/RFQs/${rfqNumber}`)}`)
   };
 
   const confirmDelete = async () => {

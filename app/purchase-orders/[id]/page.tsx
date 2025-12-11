@@ -292,13 +292,23 @@ export default function PurchaseOrderDetailPage() {
   const handleViewFiles = () => {
     if (!po) return
     
-    // 构建路径：客户名/项目名/purchase_orders/PO号
-    const customerName = po.projects?.customer_name || ''
-    const projectName = po.projects?.name || ''
+    // 检查是否有完整的客户和项目信息
+    if (!po.projects?.customer_name || !po.projects?.name) {
+      toast({
+        title: "信息不完整",
+        description: "采购订单缺少客户或项目信息，无法打开文件目录",
+        variant: "destructive"
+      })
+      return
+    }
+    
+    // 构建路径：客户名/项目名/PO/PO号
+    const customerName = po.projects.customer_name
+    const projectName = po.projects.name
     const poNumber = po.po_number
     
-    // 跳转到网盘页面，并传递路径参数
-    router.push(`/files?customer=${encodeURIComponent(customerName)}&project=${encodeURIComponent(projectName)}&type=purchase_orders&entity=${encodeURIComponent(poNumber)}`)
+    // 跳转到新的 disk 页面
+    router.push(`/disk?path=${encodeURIComponent(`${customerName}/${projectName}/PO/${poNumber}`)}`)
   }
 
   const handleOpenStatusDialog = () => {

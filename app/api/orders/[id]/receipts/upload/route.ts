@@ -1,6 +1,6 @@
 import { createClient } from '@/lib/supabase/server'
 import { NextRequest, NextResponse } from 'next/server'
-import { generateFilePathFromDB } from '@/lib/utils/file-paths'
+import { generateDiskPath } from '@/lib/utils/disk-paths'
 
 // POST /api/orders/[id]/receipts/upload - 上传收款凭证
 export async function POST(
@@ -20,19 +20,9 @@ export async function POST(
     if (!files || files.length === 0) {
       return NextResponse.json({ error: '没有文件上传' }, { status: 400 })
     }
-    
-    // 根据付款类型确定document_type，以便与文档管理联动
-    const documentTypeMap: Record<string, string> = {
-      'deposit': 'deposit_receipt',      // 定金凭证
-      'progress': 'progress_receipt',     // 进度款凭证
-      'final': 'final_receipt',          // 尾款凭证
-      'full': 'full_payment_receipt'     // 全款凭证
-    }
-    const documentType = documentTypeMap[paymentType] || 'payment_receipt'
 
-    // 上传文件并记录到 files 表
+    // 记录上传的文件路径
     const uploadedFileIds: string[] = []
-    const { data: { user } } = await supabase.auth.getUser()
 
     console.log('📁 开始处理文件上传，共', files.length, '个文件')
 
@@ -51,35 +41,148 @@ export async function POST(
           continue
         }
 
-        // 生成文件名（添加时间戳避免冲突）
-        const timestamp = Date.now()
-        const cleanFileName = file.name.replace(/[^a-zA-Z0-9.-]/g, '_')
-        const fileName = `receipt-${timestamp}-${cleanFileName}`
+        // 收款类型映射（用于文件名）
+        const paymentTypeLabels: Record<string, string> = {
+          'deposit': '定金',
+          'progress': '进度款',
+          'final': '尾款',
+          'full': '全款'
+        }
+        
+        const typeLabel = paymentTypeLabels[paymentType] || paymentType
+        
+        // 使用原始文件名
+        const originalFileName = file.name
 
-        console.log('📋 生成文件路径...', { orderId, fileName, documentType })
+        console.log('📋 生成文件路径...', { orderId, originalFileName, paymentType, typeLabel })
 
-        // 使用统一的路径生成函数，根据付款类型使用不同的category
-        const { path: filePath, error: pathError } = await generateFilePathFromDB({
-          scope: 'order',
-          refId: orderId,
-          category: documentType as any,  // 使用根据付款类型确定的documentType
-          fileName: fileName,
-          supabase: supabase
-        })
+        // 获取订单、项目和客户信息（优先使用 customers.short_name）
+        const { data: orderInfo, error: queryError } = await supabase
+          .from('orders')
+          .select(`
+            order_number,
+            project_id,
+            projects!inner(
+              name,
+              customer_id,
+              customers!inner(
+                short_name,
+                name
+              )
+            )
+          `)
+          .eq('id', orderId)
+          .single()
 
-        if (pathError || !filePath) {
-          console.error('❌ 路径生成失败:', pathError)
+        if (queryError || !orderInfo || !orderInfo.projects) {
+          console.error('❌ 订单或项目信息不存在:', queryError)
           continue
         }
 
+        const project = orderInfo.projects as any
+        const customer = project.customers
+        
+        if (!customer) {
+          console.error('❌ 客户信息缺失')
+          continue
+        }
+        
+        // 优先使用 short_name，如果没有则使用 name
+        const customerName = customer.short_name || customer.name
+        
+        if (!customerName) {
+          console.error('❌ 客户名称为空')
+          continue
+        }
+        
+        console.log('🏢 客户信息:', { 
+          short_name: customer.short_name, 
+          name: customer.name, 
+          使用: customerName 
+        })
+        const projectName = project.name
+        const orderNumber = orderInfo.order_number
+
+        console.log('📋 订单信息:', { customerName, projectName, orderNumber, paymentType, typeLabel })
+
+        // 构建基础文件路径（不包含文件名）
+        const baseFolder = generateDiskPath({
+          customerName,
+          projectName,
+          businessType: 'Orders',
+          fileName: '',  // 传空，只返回目录路径
+          orderNumber: `${orderNumber}/Receipts/${typeLabel}`
+        })
+
+        // 获取当前用户信息
+        const { data: { user } } = await supabase.auth.getUser()
+        const userName = user?.email?.split('@')[0] || 'user'
+
+        // 检查文件是否存在
+        let finalFileName = originalFileName
+        const fileNameWithoutExt = originalFileName.replace(/\.[^/.]+$/, '')
+        const fileExt = originalFileName.match(/\.[^/.]+$/)?.[0] || ''
+        
+        // 编码原始文件名用于检查
+        const encodedOriginalFileName = Buffer.from(originalFileName)
+          .toString('base64')
+          .replace(/\+/g, '-')
+          .replace(/\//g, '_')
+          .replace(/=/g, '')
+        
+        // 列出文件夹中的所有文件
+        const { data: existingFiles } = await supabase.storage
+          .from('documents')
+          .list(baseFolder, {
+            limit: 100
+          })
+
+        // 检查是否有同名文件
+        const fileExists = existingFiles?.some(f => f.name === encodedOriginalFileName)
+        
+        console.log('🔍 检查文件是否存在:', { 
+          baseFolder, 
+          encodedOriginalFileName,
+          fileExists,
+          filesInFolder: existingFiles?.length || 0
+        })
+
+        // 如果文件存在，添加时间戳和用户名
+        if (fileExists) {
+          const timestamp = new Date().toISOString()
+            .replace(/T/, '-')
+            .replace(/:/g, '-')
+            .replace(/\..+/, '')  // yyyy-mm-dd-hh-mm-ss
+          finalFileName = `${fileNameWithoutExt}-${timestamp}-${userName}${fileExt}`
+          console.log('⚠️ 文件重复，使用新名称:', finalFileName)
+        }
+
+        // 生成最终路径
+        const filePath = generateDiskPath({
+          customerName,
+          projectName,
+          businessType: 'Orders',
+          fileName: finalFileName,
+          orderNumber: `${orderNumber}/Receipts/${typeLabel}`
+        })
+
         console.log('📤 上传文件到:', filePath)
+        console.log('📂 路径分解:', {
+          customerName,
+          projectName,
+          businessType: 'Orders',
+          orderNumber,
+          subFolder: `${orderNumber}/Receipts/${typeLabel}`,
+          原始文件名: originalFileName,
+          最终文件名: finalFileName
+        })
 
         // 上传到 Supabase Storage
         const { data: uploadData, error: uploadError } = await supabase.storage
           .from('documents')
           .upload(filePath, file, {
             contentType: file.type,
-            upsert: true  // 允许覆盖已有文件
+            upsert: false  // 不允许覆盖，因为我们已经处理了重复
           })
 
         if (uploadError) {
@@ -87,81 +190,10 @@ export async function POST(
           continue
         }
 
-        console.log('✅ 文件上传成功:', uploadData.path)
+        console.log('✅ 收款凭证已保存到网盘:', uploadData.path)
 
-        // 检查文件是否已存在（去重）
-        const { data: existingFile } = await supabase
-          .from('files')
-          .select('id')
-          .eq('path', filePath)
-          .maybeSingle()
-
-        let fileId: string
-
-        if (existingFile) {
-          // 更新现有记录
-          console.log('📝 更新现有文件记录:', existingFile.id)
-          const { error: updateError } = await supabase
-            .from('files')
-            .update({
-              name: file.name,
-              size: file.size,
-              type: file.type,
-              uploaded_by: user?.id,
-              tags: [
-                'receipt',
-                'payment',
-                file.type.split('/')[0],  // image or application
-                `order:${orderId}`,
-                ...(paymentId ? [`payment:${paymentId}`] : [])
-              ]
-            })
-            .eq('id', existingFile.id)
-
-          if (updateError) {
-            console.error('❌ 更新文件记录失败:', updateError)
-            await supabase.storage.from('documents').remove([filePath])
-            continue
-          }
-
-          fileId = existingFile.id
-        } else {
-          // 插入新记录
-          console.log('📝 创建新文件记录，document_type:', documentType)
-          const { data: fileRecord, error: fileError } = await supabase
-            .from('files')
-            .insert({
-              name: file.name,
-              path: filePath,
-              size: file.size,
-              type: file.type,
-              scope: 'order',
-              ref_id: orderId,
-              document_type: documentType,  // 使用根据付款类型确定的document_type
-              uploaded_by: user?.id,
-              tags: [
-                'receipt',
-                'payment',
-                paymentType,  // 添加付款类型标签
-                file.type.split('/')[0],
-                `order:${orderId}`,
-                ...(paymentId ? [`payment:${paymentId}`] : [])
-              ]
-            })
-            .select()
-            .single()
-
-          if (fileError) {
-            console.error('❌ 记录文件元数据失败:', fileError)
-            await supabase.storage.from('documents').remove([filePath])
-            continue
-          }
-
-          fileId = fileRecord.id
-        }
-
-        uploadedFileIds.push(fileId)
-        console.log('✅ 文件处理完成:', fileId)
+        // 记录上传的文件路径（用于返回）
+        uploadedFileIds.push(uploadData.path)
 
       } catch (error) {
         console.error('❌ 处理文件失败:', file.name, error)
@@ -173,28 +205,23 @@ export async function POST(
       return NextResponse.json({ error: '没有文件上传成功' }, { status: 400 })
     }
 
-    // 获取文件的访问 URL
-    const { data: uploadedFiles } = await supabase
-      .from('files')
-      .select('id, name, path, size, type')
-      .in('id', uploadedFileIds)
-
-    const filesWithUrls = uploadedFiles?.map(file => {
+    // 生成文件的访问 URL
+    const filesWithUrls = uploadedFileIds.map(path => {
       const { data } = supabase.storage
         .from('documents')
-        .getPublicUrl(file.path)
+        .getPublicUrl(path)
       
       return {
-        ...file,
+        path,
         url: data.publicUrl
       }
     })
 
-    console.log(`✅ 成功上传 ${uploadedFileIds.length} 个文件`)
+    console.log(`✅ 成功上传 ${uploadedFileIds.length} 个收款凭证到网盘`)
 
     return NextResponse.json({
       success: true,
-      file_ids: uploadedFileIds,
+      message: `成功上传 ${uploadedFileIds.length} 个文件到网盘`,
       files: filesWithUrls
     })
 

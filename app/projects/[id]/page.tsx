@@ -5,7 +5,8 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import Link from "next/link"
 import { Suspense } from "react"
-import { ProjectTabs, type ProjectDocument } from "./_components/project-tabs"
+import { ProjectTabs } from "./_components/project-tabs"
+import { DiskButton } from "./_components/disk-button"
 
 type Project = {
   id: string
@@ -47,7 +48,7 @@ async function loadData(id: string) {
     .eq("id", id)
     .single<Project>()
 
-  if (error || !project) return { project: null, customer: null, documents: [] as ProjectDocument[] }
+  if (error || !project) return { project: null, customer: null }
 
   const { data: customer } = await supabase
     .from("customers")
@@ -55,29 +56,14 @@ async function loadData(id: string) {
     .eq("id", project.customer_id)
     .single<Customer>()
 
-  // Load project documents from generic files table
-  const { data: fileRows } = await supabase
-    .from("files")
-    .select("id,name,path,size,created_at")
-    .eq("scope", "project")
-    .eq("ref_id", project.id)
-    .order("created_at", { ascending: false })
+  // Documents are now loaded directly from Storage in the component
 
-  // 不再生成签名URL，前端组件会使用永久API
-  const documents: ProjectDocument[] = (fileRows || []).map((f: any) => ({
-    id: f.id,
-    name: f.name,
-    size: typeof f.size === "number" ? formatSize(f.size) : `${f.size || ""}`,
-    uploadedAt: f.created_at,
-    downloadUrl: undefined, // 前端组件会使用 /api/files/${id}/view
-  } as ProjectDocument))
-
-  return { project, customer: customer || null, documents }
+  return { project, customer: customer || null }
 }
 
 export default async function ProjectDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const { project, customer, documents } = await loadData(id)
+  const { project, customer } = await loadData(id)
   if (!project) return notFound()
 
   const statusText = project.status || "Unknown"
@@ -96,7 +82,11 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
               Track and manage all details related to this project.
             </p>
           </div>
-          <div className="shrink-0">
+          <div className="shrink-0 flex gap-2">
+            <DiskButton 
+              customerName={project.customer_name || customer?.name || 'Unknown'}
+              projectName={project.name}
+            />
             <Link href={`/projects/${project.id}/edit`}>
               <Button size="sm">Edit</Button>
             </Link>
@@ -109,7 +99,6 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
             projectId={project.id}
             project={project}
             customer={customer}
-            documents={documents}
           />
         </Suspense>
       </div>

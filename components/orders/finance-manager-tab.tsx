@@ -113,6 +113,8 @@ export function FinanceManagerTab({
   const [verifying, setVerifying] = useState(false)
   const [showReceiptDialog, setShowReceiptDialog] = useState(false)
   const [receiptMode, setReceiptMode] = useState<'preview' | 'upload'>('preview')
+  // 存储网盘文件检查结果：{ paymentId: { hasFiles, fileCount } }
+  const [diskFilesCheck, setDiskFilesCheck] = useState<Record<string, { hasFiles: boolean, fileCount: number }>>({})
 
   useEffect(() => {
     fetchPayments()
@@ -130,6 +132,9 @@ export function FinanceManagerTab({
 
       setPayments(data.payments || [])
       setStatistics(data.statistics)
+
+      // 检查网盘中的文件（不依赖数据库）
+      checkDiskFiles()
     } catch (error) {
       console.error('获取收付款记录失败:', error)
       toast({
@@ -142,8 +147,50 @@ export function FinanceManagerTab({
     }
   }
 
-  const handleRecordSuccess = () => {
-    fetchPayments()
+  // 检查网盘中是否有收款凭证文件（按收款类型分别检查）
+  const checkDiskFiles = async () => {
+    try {
+      // 调用不带 paymentType 参数，获取所有类型的检查结果
+      const response = await fetch(`/api/orders/${orderId}/receipts/check`)
+      const data = await response.json()
+
+      if (response.ok && data.success && data.results) {
+        // 为每个收款记录根据其类型设置检查结果
+        const checksMap: Record<string, { hasFiles: boolean, fileCount: number }> = {}
+        
+        payments.forEach(payment => {
+          const typeResult = data.results[payment.payment_type]
+          if (typeResult) {
+            checksMap[payment.id] = {
+              hasFiles: typeResult.hasFiles,
+              fileCount: typeResult.fileCount
+            }
+          } else {
+            checksMap[payment.id] = {
+              hasFiles: false,
+              fileCount: 0
+            }
+          }
+        })
+        
+        setDiskFilesCheck(checksMap)
+        console.log('✅ 网盘文件检查完成:', checksMap)
+      }
+    } catch (error) {
+      console.error('检查网盘文件失败:', error)
+    }
+  }
+
+  const handleRecordSuccess = async () => {
+    console.log('💾 记录收款成功，准备重新检查文件...')
+    await fetchPayments()
+    
+    // 延迟检查网盘文件，确保文件已同步
+    setTimeout(async () => {
+      console.log('🔄 延迟3秒后检查网盘文件...')
+      await checkDiskFiles()
+    }, 3000)  // 延迟3秒，确保文件同步完成
+    
     if (onPaymentUpdate) {
       onPaymentUpdate()
     }
@@ -212,39 +259,21 @@ export function FinanceManagerTab({
   }
 
   const handleReceiptClick = async (payment: Payment) => {
-    // 如果有凭证，跳转到网盘目录；否则提示上传
-    if (payment.receipt_files && payment.receipt_files.length > 0) {
+    // 检查网盘中是否有文件
+    const hasFiles = diskFilesCheck[payment.id]?.hasFiles
+    
+    if (hasFiles) {
       try {
-        console.log('🔍 获取凭证文件路径...', payment.receipt_files[0])
+        // 获取该收款类型的网盘路径信息
+        const response = await fetch(`/api/orders/${orderId}/receipts/check?paymentType=${payment.payment_type}`)
+        const data = await response.json()
         
-        // 从第一个文件获取实际路径
-        const firstFileId = payment.receipt_files[0]
-        const fileResponse = await fetch(`/api/files/${firstFileId}`)
-        
-        if (!fileResponse.ok) {
-          const errorText = await fileResponse.text()
-          console.error('❌ 查询文件失败:', fileResponse.status, errorText)
-          throw new Error(`查询文件失败: ${fileResponse.status}`)
+        if (response.ok && data.success && data.folderPath) {
+          // 跳转到网盘的该收款类型文件夹
+          window.open(`/disk?path=${encodeURIComponent(data.folderPath)}`, '_blank')
+        } else {
+          throw new Error('无法获取文件路径')
         }
-        
-        const fileData = await fileResponse.json()
-        console.log('✅ 文件数据:', fileData)
-        
-        if (!fileData.file || !fileData.file.path) {
-          console.error('❌ 文件路径为空')
-          throw new Error('文件路径为空')
-        }
-        
-        // 从文件路径中提取目录部分
-        const filePath = fileData.file.path
-        const dirPath = filePath.substring(0, filePath.lastIndexOf('/'))
-        
-        console.log('📂 文件完整路径:', filePath)
-        console.log('📁 跳转到目录:', dirPath)
-        
-        // 跳转到文件管理页面
-        window.open(`/files?path=${encodeURIComponent(dirPath)}`, '_blank')
-        
       } catch (error) {
         console.error('❌ 打开网盘失败:', error)
         toast({
@@ -418,29 +447,28 @@ export function FinanceManagerTab({
               </Button>
             </div>
           ) : (
-            <div className="border rounded-lg overflow-hidden">
-              <Table>
+            <Table>
                 <TableHeader>
-                  <TableRow>
-                    <TableHead>收款类型</TableHead>
-                    <TableHead>金额</TableHead>
-                    <TableHead>收款日期</TableHead>
-                    <TableHead>付款方式</TableHead>
-                    <TableHead>银行流水号</TableHead>
-                    <TableHead>凭证</TableHead>
-                    <TableHead>状态</TableHead>
-                    <TableHead className="text-right">操作</TableHead>
+                  <TableRow className="hover:bg-transparent border-b">
+                    <TableHead className="font-semibold">收款类型</TableHead>
+                    <TableHead className="font-semibold">金额</TableHead>
+                    <TableHead className="font-semibold">收款日期</TableHead>
+                    <TableHead className="font-semibold">付款方式</TableHead>
+                    <TableHead className="font-semibold">银行流水号</TableHead>
+                    <TableHead className="font-semibold">凭证</TableHead>
+                    <TableHead className="font-semibold">状态</TableHead>
+                    <TableHead className="text-right font-semibold">操作</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {payments.map((payment) => (
-                    <TableRow key={payment.id}>
+                    <TableRow key={payment.id} className="hover:bg-muted/50">
                       <TableCell>
-                        <Badge variant="outline">
+                        <Badge variant="outline" className="font-medium">
                           {PAYMENT_TYPE_LABELS[payment.payment_type] || payment.payment_type}
                         </Badge>
                       </TableCell>
-                      <TableCell className="font-medium">
+                      <TableCell className="font-semibold">
                         {currencySymbol}{payment.amount.toFixed(2)}
                       </TableCell>
                       <TableCell>
@@ -455,12 +483,12 @@ export function FinanceManagerTab({
                       <TableCell 
                         className="cursor-pointer hover:bg-gray-50"
                         onClick={() => handleReceiptClick(payment)}
-                        title={payment.receipt_files && payment.receipt_files.length > 0 ? "点击预览凭证" : "点击上传凭证"}
+                        title={diskFilesCheck[payment.id]?.hasFiles ? "点击查看凭证" : "点击上传凭证"}
                       >
-                        {payment.receipt_files && payment.receipt_files.length > 0 ? (
+                        {diskFilesCheck[payment.id]?.hasFiles ? (
                           <Badge variant="outline" className="bg-green-50 hover:bg-green-100 transition-colors">
                             <FileText className="h-3 w-3 mr-1" />
-                            {payment.receipt_files.length} 个文件
+                            {diskFilesCheck[payment.id].fileCount} 个文件
                           </Badge>
                         ) : (
                           <Badge variant="outline" className="bg-red-50 text-red-600 hover:bg-red-100 transition-colors">
@@ -527,7 +555,6 @@ export function FinanceManagerTab({
                   ))}
                 </TableBody>
               </Table>
-            </div>
           )}
         </CardContent>
       </Card>
@@ -557,9 +584,9 @@ export function FinanceManagerTab({
                   收款金额：{currencySymbol}{selectedPayment.amount.toFixed(2)}
                   <br />
                   收款凭证：
-                  {selectedPayment.receipt_files && selectedPayment.receipt_files.length > 0 ? (
+                  {diskFilesCheck[selectedPayment.id]?.hasFiles ? (
                     <span className="text-green-600 font-medium">
-                      已上传 {selectedPayment.receipt_files.length} 个文件
+                      已上传 {diskFilesCheck[selectedPayment.id].fileCount} 个文件
                     </span>
                   ) : (
                     <span className="text-red-600 font-medium">未上传</span>
@@ -582,23 +609,21 @@ export function FinanceManagerTab({
             </div>
           )}
 
+          {verifyAction === 'approve' && selectedPayment && !diskFilesCheck[selectedPayment.id]?.hasFiles && (
+            <Alert variant="destructive">
+              <AlertCircle className="h-4 w-4" />
+              <AlertDescription>
+                <strong>警告：</strong>该笔收款未上传凭证！审核通过前必须上传收款凭证。
+              </AlertDescription>
+            </Alert>
+          )}
           {verifyAction === 'approve' && (
-            <>
-              {selectedPayment && (!selectedPayment.receipt_files || selectedPayment.receipt_files.length === 0) && (
-                <Alert variant="destructive">
-                  <AlertCircle className="h-4 w-4" />
-                  <AlertDescription>
-                    <strong>警告：</strong>该笔收款未上传凭证！审核通过前必须上传收款凭证。
-                  </AlertDescription>
-                </Alert>
-              )}
-              <Alert>
-                <AlertCircle className="h-4 w-4" />
-                <AlertDescription>
-                  审核通过后，该笔收款将计入已收款金额，无法撤销。
-                </AlertDescription>
-              </Alert>
-            </>
+            <Alert>
+              <AlertCircle className="h-4 w-4" />
+              <AlertDescription>
+                审核通过后，该笔收款将计入已收款金额，无法撤销。
+              </AlertDescription>
+            </Alert>
           )}
 
           <DialogFooter>

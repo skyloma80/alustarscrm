@@ -1,6 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
 import { NextRequest, NextResponse } from 'next/server'
-import { generateFilePathFromDB } from '@/lib/utils/file-paths'
 
 // POST /api/orders/[id]/documents/upload - 上传订单文档
 export async function POST(
@@ -24,9 +23,42 @@ export async function POST(
       return NextResponse.json({ error: '缺少文档类型' }, { status: 400 })
     }
 
-    // 上传文件并记录到 files 表
-    const uploadedFileIds: string[] = []
-    const { data: { user } } = await supabase.auth.getUser()
+    // 获取订单信息以构建路径
+    const { data: orderInfo } = await supabase
+      .from('orders')
+      .select(`
+        order_number,
+        project_id,
+        projects!inner(
+          name,
+          customer_name
+        )
+      `)
+      .eq('id', orderId)
+      .single()
+    
+    if (!orderInfo || !orderInfo.projects) {
+      return NextResponse.json({ error: '订单信息不存在' }, { status: 404 })
+    }
+    
+    const project = orderInfo.projects as any
+    const customerName = project.customer_name || 'Unknown'
+    const projectName = project.name
+    const orderNumber = orderInfo.order_number
+    
+    // Base64 编码函数
+    const encodeFileName = (name: string): string => {
+      try {
+        return btoa(unescape(encodeURIComponent(name)))
+          .replace(/\+/g, '-')
+          .replace(/\//g, '_')
+          .replace(/=/g, '')
+      } catch (e) {
+        return name
+      }
+    }
+    
+    const uploadedFiles: any[] = []
 
     console.log('📁 开始处理文档上传，共', files.length, '个文件，文档类型:', documentType)
 

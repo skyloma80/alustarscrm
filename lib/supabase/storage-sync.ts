@@ -235,11 +235,24 @@ export async function downloadAllAsZip(
         // 将编码的存储路径转换为可读的中文路径
         const readablePath = getReadablePath(file.path)
         
-        // 添加到 ZIP（使用还原后的文件名和路径）
-        zip.file(readablePath, data)
+        // 如果指定了 remotePath，则只保留相对于该路径的部分
+        let zipPath = readablePath
+        if (remotePath) {
+          const remotePathDecoded = getReadablePath(remotePath)
+          if (readablePath.startsWith(remotePathDecoded + '/')) {
+            // 只保留相对路径部分
+            zipPath = readablePath.substring(remotePathDecoded.length + 1)
+          } else if (readablePath === remotePathDecoded) {
+            // 如果是单个文件，只保留文件名
+            zipPath = readablePath.split('/').pop() || readablePath
+          }
+        }
+        
+        // 添加到 ZIP（使用相对路径）
+        zip.file(zipPath, data)
         
         downloadedCount++
-        console.log(`✅ 已添加: ${readablePath}`)
+        console.log(`✅ 已添加: ${zipPath}`)
       } catch (error) {
         console.error(`❌ 添加失败: ${file.name}`, error)
       }

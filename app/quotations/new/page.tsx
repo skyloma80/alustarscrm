@@ -365,7 +365,7 @@ function NewQuotationContent() {
         notes: data.notes,
         terms_and_conditions: data.terms,
         expired_at: data.validUntil ? new Date(data.validUntil).toISOString() : null,
-        prepared_by: user.id,  // 使用 prepared_by 而不是 issued_by
+        created_by: user.id,  // 使用 created_by
       }
 
       console.log('Quotation payload:', quotationPayload)

@@ -843,7 +843,7 @@ function EditRFQPageContent() {
                   }
                   
                   // 跳转到网盘选择文件
-                  const url = `/files?mode=select&project_id=${selectedProjectId}&return_url=${encodeURIComponent(`/rfqs/${rfqId}/edit`)}`;
+                  const url = `/disk?mode=select&project_id=${selectedProjectId}&return_url=${encodeURIComponent(`/rfqs/${rfqId}/edit`)}`;
                   window.location.href = url;
                 }}
                 disabled={!selectedProjectId}

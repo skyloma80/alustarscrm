@@ -210,7 +210,7 @@ export async function POST(
         total_amount: 0,
         discount: 0,
         final_amount: 0,
-        prepared_by: user.id,
+        created_by: user.id,
         expired_at: expiredAt.toISOString(),
         notes: `基于 RFQ ${rfq.rfq_number} 创建${rfq.description ? `\n${rfq.description}` : ''}`,
       })

@@ -83,10 +83,17 @@ export default function QuotationDetailPage() {
   const loadQuotation = async () => {
     setLoading(true)
     try {
-      // 加载报价单
+      // 加载报价单（关联项目信息）
       const { data: quotation, error: quotationError } = await supabase
         .from("quotations")
-        .select("*")
+        .select(`
+          *,
+          projects!inner(
+            id,
+            name,
+            customer_name
+          )
+        `)
         .eq("id", params?.id as string)
         .single()
 
@@ -209,17 +216,27 @@ export default function QuotationDetailPage() {
     router.push(`/quotations/${params?.id}/edit`)
   }
 
-  // 查看文件（跳转到网盘）
+  // 查看文件（跳转到网盘，直接打开报价单文件夹）
   const handleViewFiles = () => {
     if (!quotation) return
     
-    // 构建路径：客户名/项目名/quotations/报价单号
-    const customerName = quotation.customer_name || ''
-    const projectName = quotation.projects?.name || ''
+    // 检查是否有完整的客户和项目信息
+    if (!quotation.projects?.customer_name || !quotation.projects?.name) {
+      toast({
+        title: "信息不完整",
+        description: "报价单缺少客户或项目信息，无法打开文件目录",
+        variant: "destructive"
+      })
+      return
+    }
+    
+    // 构建路径：客户名/项目名/Quotations/报价单号/
+    const customerName = quotation.projects.customer_name
+    const projectName = quotation.projects.name
     const quotationNumber = quotation.quotation_number
     
-    // 跳转到网盘页面，并传递路径参数
-    router.push(`/files?customer=${encodeURIComponent(customerName)}&project=${encodeURIComponent(projectName)}&type=quotations&entity=${encodeURIComponent(quotationNumber)}`)
+    // 跳转到新的 disk 页面，直接打开报价单号文件夹
+    router.push(`/disk?path=${encodeURIComponent(`${customerName}/${projectName}/Quotations/${quotationNumber}`)}`)
   }
 
   const handleSendEmail = async () => {
@@ -257,22 +274,24 @@ export default function QuotationDetailPage() {
     setLoading(true)
     try {
       // 使用 download endpoint，会自动保存到网盘
-      const res = await fetch(`/api/quotations/${params?.id}/download?lang=en`)
+      const res = await fetch(`/api/quotations/${params?.id}/download`)
       if (!res.ok) throw new Error('Failed to generate PDF')
 
       const blob = await res.blob()
       const url = window.URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
-      a.download = `Quotation-${quotation.quotation_number}-en.pdf`
+      // 添加时间戳到下载的文件名
+      const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, -5)
+      a.download = `Quotation-${quotation.quotation_number}_${timestamp}.pdf`
       document.body.appendChild(a)
       a.click()
       window.URL.revokeObjectURL(url)
       document.body.removeChild(a)
 
       toast({
-        title: "Download Successful",
-        description: "PDF generated, downloaded and saved to disk. Redirecting to files...",
+        title: "下载成功",
+        description: "PDF 已生成并保存到网盘",
       })
 
       // 获取项目信息来构建完整路径
@@ -293,14 +312,14 @@ export default function QuotationDetailPage() {
         // 构建路径（使用原始名称，网盘会自动清理）
         const filePath = `${customerName}/${projectName}/quotations`
         
-        // 延迟后跳转到网盘并自动展开到quotations文件夹
+        // 延迟后跳转到网盘
         setTimeout(() => {
-          window.open(`/files?path=${encodeURIComponent(filePath)}`, '_blank')
+          window.open(`/disk?path=${encodeURIComponent(`${quotation.projects?.customer_name || 'Unknown'}/${quotation.projects?.name || ''}/Quotations`)}`, '_blank')
         }, 1500)
       } else {
         // 如果获取失败，跳转到网盘首页
         setTimeout(() => {
-          window.open('/files', '_blank')
+          window.open('/disk', '_blank')
         }, 1500)
       }
     } catch (error: any) {

@@ -44,7 +44,7 @@ export default function CustomerTabs({ customerId, customer, contacts }: Custome
       </TabsContent>
       
       <TabsContent value="projects" className="mt-6">
-        <ProjectsTab customerId={customerId} />
+        {currentTab === 'projects' && <ProjectsTab customerId={customerId} customer={customer} />}
       </TabsContent>
     </Tabs>
   )

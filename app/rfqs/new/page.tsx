@@ -979,7 +979,7 @@ function NewRFQPageContent() {
                   sessionStorage.setItem('rfq_draft', JSON.stringify(currentState))
                   
                   // 跳转到网盘，带上选择模式参数
-                  const url = `/files?mode=select&project_id=${selectedProjectId}&return_url=${encodeURIComponent(window.location.pathname + (urlProjectId ? `?project_id=${urlProjectId}` : ''))}`
+                  const url = `/disk?mode=select&project_id=${selectedProjectId}&return_url=${encodeURIComponent(window.location.pathname + (urlProjectId ? `?project_id=${urlProjectId}` : ''))}`
                   window.location.href = url
                 }}
                 disabled={!selectedProjectId}

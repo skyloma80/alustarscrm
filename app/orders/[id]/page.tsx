@@ -18,7 +18,6 @@ import {
 import { ArrowLeft, Edit, Download, FileText, ArrowRight, Trash2, Copy, ChevronDown, FolderOpen } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { format } from "date-fns"
-import { StatusProgress } from "@/components/orders/status-progress"
 import { AdvanceStatusDialog } from "@/components/orders/advance-status-dialog"
 import { DocumentManagerTab } from "@/components/orders/document-manager-tab"
 import { FinanceManagerTab } from "@/components/orders/finance-manager-tab"
@@ -217,13 +216,23 @@ export default function OrderDetailPage() {
   const handleViewFiles = () => {
     if (!order) return
     
-    // 构建路径：客户名/项目名/orders/订单号
-    const customerName = order.customer_name || ''
-    const projectName = order.projects?.name || ''
+    // 检查是否有完整的客户和项目信息
+    if (!order.projects?.customer_name || !order.projects?.name) {
+      toast({
+        title: "信息不完整",
+        description: "订单缺少客户或项目信息，无法打开文件目录",
+        variant: "destructive"
+      })
+      return
+    }
+    
+    // 构建路径：客户名/项目名/Orders/订单号
+    const customerName = order.projects.customer_name
+    const projectName = order.projects.name
     const orderNumber = order.order_number
     
-    // 跳转到网盘页面，并传递路径参数
-    router.push(`/files?customer=${encodeURIComponent(customerName)}&project=${encodeURIComponent(projectName)}&type=orders&entity=${encodeURIComponent(orderNumber)}`)
+    // 跳转到新的 disk 页面
+    router.push(`/disk?path=${encodeURIComponent(`${customerName}/${projectName}/Orders/${orderNumber}`)}`)
   }
 
   // 删除订单
@@ -376,35 +385,9 @@ export default function OrderDetailPage() {
               {getNextStatus(status as OrderStatus) && status !== 'completed' && (
                 <Button size="sm" onClick={handleAdvanceStatus}>
                   <ArrowRight className="mr-2 h-4 w-4" />
-                  推进到下一阶段
+                  推进到{statusLabels[getNextStatus(status as OrderStatus) as string]}
                 </Button>
               )}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="sm">
-                    <Download className="mr-2 h-4 w-4" />
-                    下载文档
-                    <ChevronDown className="ml-2 h-4 w-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuLabel>选择文档类型</DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={handleDownloadPDFEn}>
-                    <FileText className="mr-2 h-4 w-4" />
-                    订单PDF (英文)
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => window.open(`/api/orders/${params?.id}/pdf`, '_blank')}>
-                    <FileText className="mr-2 h-4 w-4" />
-                    订单PDF (中文)
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem disabled className="text-muted-foreground">
-                    <FileText className="mr-2 h-4 w-4" />
-                    下载所有文档 (开发中)
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
               <Button variant="outline" size="sm" onClick={handleViewFiles}>
                 <FolderOpen className="mr-2 h-4 w-4" />
                 查看文件
@@ -422,14 +405,7 @@ export default function OrderDetailPage() {
             </div>
           </div>
 
-          {/* 状态进度条 */}
-          <Card className="border-none shadow-sm">
-            <CardContent className="p-6">
-              <StatusProgress currentStatus={status as OrderStatus} />
-            </CardContent>
-          </Card>
-
-          <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
+          <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full mt-4">
             <TabsList className="w-full h-auto bg-transparent border-b-2 border-gray-300 rounded-none p-0 justify-start gap-0">
               <TabsTrigger 
                 value="basic" 
@@ -469,10 +445,8 @@ export default function OrderDetailPage() {
               </TabsTrigger>
             </TabsList>
 
-            <Card className="border-none shadow-sm mt-4">
-              <CardContent className="p-0">
-                {/* 基本信息 Tab */}
-                <TabsContent value="basic" className="p-6">
+            {/* 基本信息 Tab */}
+            <TabsContent value="basic" className="p-6 mt-4">
               {/* 基本信息 */}
               <section className="mb-8">
                 <h3 className="text-lg font-semibold mb-4 pb-2 border-b">订单信息</h3>
@@ -794,7 +768,7 @@ export default function OrderDetailPage() {
                 </TabsContent>
 
                 {/* 财务管理 Tab */}
-                <TabsContent value="finance" className="p-6">
+                <TabsContent value="finance" className="mt-4">
                   <FinanceManagerTab
                     orderId={order.id}
                     orderNumber={order.order_number}
@@ -804,7 +778,7 @@ export default function OrderDetailPage() {
                 </TabsContent>
 
                 {/* 采购管理 Tab */}
-                <TabsContent value="procurement" className="p-6">
+                <TabsContent value="procurement" className="p-6 mt-4">
                   <ProcurementTab
                     orderId={order.id}
                     orderNumber={order.order_number}
@@ -812,7 +786,7 @@ export default function OrderDetailPage() {
                 </TabsContent>
 
                 {/* 发货管理 Tab */}
-                <TabsContent value="shipments" className="p-6">
+                <TabsContent value="shipments" className="p-6 mt-4">
                   <ShipmentManagerTab
                     orderId={order.id}
                     orderNumber={order.order_number}
@@ -820,7 +794,7 @@ export default function OrderDetailPage() {
                 </TabsContent>
 
                 {/* 文档管理 Tab */}
-                <TabsContent value="documents" className="p-6">
+                <TabsContent value="documents" className="p-6 mt-4">
                   <DocumentManagerTab
                     key={`documents-${documentRefreshKey}`}
                     orderId={order.id}
@@ -832,7 +806,7 @@ export default function OrderDetailPage() {
                 </TabsContent>
 
                 {/* 成本分析 Tab */}
-                <TabsContent value="costs" className="p-6">
+                <TabsContent value="costs" className="p-6 mt-4">
                   {costAllocations.length > 0 && (
                     <section>
                       <h2 className="text-xl font-semibold mb-4">成本分析</h2>
@@ -892,8 +866,6 @@ export default function OrderDetailPage() {
                     </div>
                   )}
                 </TabsContent>
-              </CardContent>
-            </Card>
           </Tabs>
         </div>
       </div>

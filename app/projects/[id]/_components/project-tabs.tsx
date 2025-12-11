@@ -10,23 +10,16 @@ import RFQsTab from "./rfqs-tab"
 import PurchaseOrdersTab from "./purchase-orders-tab"
 import QuotationsTab from "./quotations-tab"
 import SalesOrdersTab from "./sales-orders-tab"
-
-export type ProjectDocument = {
-  id: string
-  name: string
-  size: string
-  uploadedAt: string
-  downloadUrl?: string
-}
+import { Button } from "@/components/ui/button"
+import { FolderOpen } from "lucide-react"
 
 type ProjectTabsProps = {
   projectId: string
   project: any
   customer: any
-  documents: ProjectDocument[]
 }
 
-export function ProjectTabs({ projectId, project, customer, documents }: ProjectTabsProps) {
+export function ProjectTabs({ projectId, project, customer }: ProjectTabsProps) {
   const router = useRouter()
   const searchParams = useSearchParams()
   const [isPending, startTransition] = useTransition()
@@ -83,7 +76,7 @@ export function ProjectTabs({ projectId, project, customer, documents }: Project
       </TabsList>
 
       <TabsContent value="overview" className="mt-3">
-        <OverviewTab project={project} customer={customer} projectId={projectId} documents={documents} />
+        <OverviewTab project={project} customer={customer} projectId={projectId} />
       </TabsContent>
       <TabsContent value="rfqs" className="mt-3">
         <RFQsTab projectId={projectId} />

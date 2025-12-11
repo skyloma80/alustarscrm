@@ -69,12 +69,21 @@ export async function GET(
       )
     }
 
+    // 处理项目和客户信息，统一使用 short_name
+    const processedOrder = {
+      ...order,
+      order_items: items || [],
+      projects: order.projects ? {
+        ...order.projects,
+        // 优先使用 short_name，确保目录名称统一
+        customer_name: (order.projects as any).customers?.short_name || 
+                      (order.projects as any).customers?.name
+      } : null
+    }
+
     return NextResponse.json({
       success: true,
-      order: {
-        ...order,
-        order_items: items || []
-      }
+      order: processedOrder
     })
 
   } catch (error: any) {

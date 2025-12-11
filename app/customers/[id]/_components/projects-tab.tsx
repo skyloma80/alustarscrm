@@ -29,34 +29,18 @@ type Project = {
 
 interface ProjectsTabProps {
   customerId: string
+  customer?: any  // 从父组件传入，避免重复查询
 }
 
-export default function ProjectsTab({ customerId }: ProjectsTabProps) {
+export default function ProjectsTab({ customerId, customer }: ProjectsTabProps) {
   const [projects, setProjects] = useState<Project[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [customer, setCustomer] = useState<any>(null)
   const supabase = createClient()
 
   useEffect(() => {
     fetchProjects()
-    fetchCustomer()
   }, [customerId])
-
-  const fetchCustomer = async () => {
-    try {
-      const { data, error } = await supabase
-        .from('customers')
-        .select('id, name, customer_number')
-        .eq('id', customerId)
-        .single()
-
-      if (error) throw error
-      setCustomer(data)
-    } catch (err) {
-      console.error('Error fetching customer:', err)
-    }
-  }
 
   const fetchProjects = async () => {
     try {

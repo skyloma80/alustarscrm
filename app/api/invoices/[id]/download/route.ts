@@ -1,7 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { NextRequest, NextResponse } from 'next/server'
 import puppeteer from 'puppeteer'
-import { generateFilePathFromDB } from '@/lib/utils/file-paths'
+import { generateBusinessDocumentPath } from '@/lib/utils/disk-paths'
 
 /**
  * GET /api/invoices/[id]/download
@@ -79,19 +79,13 @@ export async function GET(
         size: pdfBuffer.length
       })
 
-      // 生成文件路径
-      const { path: filePath, error: pathError } = await generateFilePathFromDB({
-        scope: 'order',
-        refId: invoice.order_id,
-        category: 'proforma_invoice',  // 使用配置表中的文档类型
-        fileName: fileName,
-        supabase: supabase
-      })
-
-      if (pathError) {
-        console.error('❌ 文件路径生成失败:', pathError)
-        throw pathError
-      }
+      // 生成文件路径使用 disk 结构
+      const filePath = await generateBusinessDocumentPath(
+        'PI',
+        fileName,
+        invoiceId,
+        'invoice'
+      )
 
       console.log('📁 生成的文件路径:', filePath)
 
@@ -109,63 +103,7 @@ export async function GET(
         throw uploadError
       }
 
-      console.log('✅ 上传到Storage成功')
-
-      // 获取当前用户
-      const { data: { user } } = await supabase.auth.getUser()
-
-      if (!user) {
-        console.error('❌ 无法获取当前用户')
-        throw new Error('No authenticated user')
-      }
-
-      // 保存文件记录
-      const { data: existingFile } = await supabase
-        .from('files')
-        .select('id')
-        .eq('path', filePath)
-        .maybeSingle()
-
-      let dbError
-      if (existingFile) {
-        // 更新现有记录
-        const { error } = await supabase
-          .from('files')
-          .update({
-            name: fileName,
-            size: pdfBuffer.length,
-            type: 'application/pdf',
-            scope: 'order',
-            ref_id: invoice.order_id,
-            document_type: 'proforma_invoice',  // 使用配置表中的文档类型
-            tags: ['pdf', 'pi', invoice.invoice_number]
-          })
-          .eq('id', existingFile.id)
-        dbError = error
-      } else {
-        // 插入新记录
-        const { error } = await supabase
-          .from('files')
-          .insert({
-            name: fileName,
-            path: filePath,
-            size: pdfBuffer.length,
-            type: 'application/pdf',
-            scope: 'order',
-            ref_id: invoice.order_id,
-            document_type: 'proforma_invoice',  // 使用配置表中的文档类型
-            tags: ['pdf', 'pi', invoice.invoice_number],
-            uploaded_by: user.id
-          })
-        dbError = error
-      }
-
-      if (dbError) {
-        console.error('❌ 保存文件记录失败:', dbError)
-        throw dbError
-      }
-
-      console.log(`✅ PI PDF 已保存到网盘: ${filePath}`)
+      console.log('✅ PDF已保存到网盘:', filePath)
     } catch (saveError: any) {
       console.error('⚠️ 保存PI PDF到网盘失败 (非阻塞):', {
         error: saveError,

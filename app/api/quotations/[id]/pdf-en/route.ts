@@ -3,9 +3,12 @@ import { createClient } from "@/lib/supabase/server"
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    // Await params first (Next.js 15 requirement)
+    const { id } = await params
+    
     const supabase = await createClient()
 
     // Load quotation with relations
@@ -13,10 +16,10 @@ export async function GET(
       .from("quotations")
       .select(`
         *,
-        projects (name, project_number),
+        projects (name, project_number, customer_name),
         customers (name, email, phone, address, city, country)
       `)
-      .eq("id", params.id)
+      .eq("id", id)
       .single()
 
     if (quotationError) throw quotationError
@@ -31,7 +34,7 @@ export async function GET(
     const { data: items, error: itemsError } = await supabase
       .from("quotation_items")
       .select("*")
-      .eq("quotation_id", params.id)
+      .eq("quotation_id", id)
       .order("sort_order")
 
     if (itemsError) throw itemsError

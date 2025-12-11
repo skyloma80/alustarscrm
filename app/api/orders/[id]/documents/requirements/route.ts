@@ -49,15 +49,82 @@ export async function GET(
       )
     }
 
-    // 3. 获取已上传的文档
-    const { data: uploadedFiles, error: filesError } = await supabase
-      .from('files')
-      .select('id, name, document_type, path, size, created_at, uploaded_by')
-      .eq('scope', 'order')
-      .eq('ref_id', id)
-
-    if (filesError) {
-      console.error('获取已上传文档失败:', filesError)
+    // 3. 从 Storage 获取已上传的文档
+    // 构建订单文件夹路径：客户名/项目名/Orders/订单号/
+    const { data: orderInfo } = await supabase
+      .from('orders')
+      .select(`
+        order_number,
+        project_id,
+        projects!inner(
+          name,
+          customer_name
+        )
+      `)
+      .eq('id', id)
+      .single()
+    
+    let uploadedFiles: any[] = []
+    
+    if (orderInfo && orderInfo.projects) {
+      const project = orderInfo.projects as any
+      const customerName = project.customer_name || 'Unknown'
+      const projectName = project.name
+      const orderNumber = orderInfo.order_number
+      
+      // Base64 编码路径
+      const encodeFileName = (name: string): string => {
+        try {
+          return btoa(unescape(encodeURIComponent(name)))
+            .replace(/\+/g, '-')
+            .replace(/\//g, '_')
+            .replace(/=/g, '')
+        } catch (e) {
+          return name
+        }
+      }
+      
+      const encodedPath = [customerName, projectName, 'Orders', orderNumber]
+        .map(part => encodeFileName(part))
+        .join('/')
+      
+      // 递归列出所有文件
+      const listAllFiles = async (path: string): Promise<any[]> => {
+        const { data, error } = await supabase.storage
+          .from('documents')
+          .list(path, { limit: 1000 })
+        
+        if (error || !data) return []
+        
+        const files: any[] = []
+        for (const item of data) {
+          if (item.id) {
+            // 是文件
+            const filePath = path ? `${path}/${item.name}` : item.name
+            // 解析文档类型（从父文件夹名称）
+            const pathParts = path.split('/')
+            const documentType = pathParts.length > 0 ? pathParts[pathParts.length - 1] : 'other'
+            
+            files.push({
+              id: item.id,
+              name: item.name,
+              document_type: documentType,
+              path: filePath,
+              size: item.metadata?.size || 0,
+              created_at: item.created_at,
+              uploaded_by: null
+            })
+          } else {
+            // 是文件夹，递归
+            const subPath = path ? `${path}/${item.name}` : item.name
+            const subFiles = await listAllFiles(subPath)
+            files.push(...subFiles)
+          }
+        }
+        return files
+      }
+      
+      uploadedFiles = await listAllFiles(encodedPath)
     }
 
     // 4. 按状态分组文档要求

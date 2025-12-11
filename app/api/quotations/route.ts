@@ -116,7 +116,7 @@ export async function POST(request: NextRequest) {
       final_amount: body.final_amount || 0,
       notes: body.notes,
       terms_and_conditions: body.terms_and_conditions,
-      prepared_by: user.id,
+      created_by: user.id,
       expired_at: expiredAt,
       sent_at: body.status === 'Sent' ? new Date().toISOString() : null,
     };

@@ -98,14 +98,14 @@ export default function InvoiceDetailPage() {
         // 构建路径（使用原始名称，网盘会自动清理）
         const filePath = `${customerName}/${projectName}/orders/${orderNumber}/pi`
         
-        // 延迟后跳转到网盘并自动展开到pi文件夹
+        // 延迟后跳转到网盘
         setTimeout(() => {
-          window.open(`/files?path=${encodeURIComponent(filePath)}`, '_blank')
+          window.open(`/disk?path=${encodeURIComponent(`${invoice.orders?.projects?.customer_name || 'Unknown'}/${invoice.orders?.projects?.name || ''}/PI`)}`, '_blank')
         }, 1500)
       } else {
         // 如果获取失败，跳转到网盘首页
         setTimeout(() => {
-          window.open('/files', '_blank')
+          window.open('/disk', '_blank')
         }, 1500)
       }
     } catch (error: any) {
