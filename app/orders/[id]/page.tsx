@@ -15,7 +15,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { ArrowLeft, Edit, Download, FileText, ArrowRight, Trash2, Copy, ChevronDown, FolderOpen } from "lucide-react"
+import { ArrowLeft, Edit, ArrowRight, Trash2, Copy, FolderOpen } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { format } from "date-fns"
 import { AdvanceStatusDialog } from "@/components/orders/advance-status-dialog"
@@ -23,6 +23,7 @@ import { DocumentManagerTab } from "@/components/orders/document-manager-tab"
 import { FinanceManagerTab } from "@/components/orders/finance-manager-tab"
 import { ShipmentManagerTab } from "@/components/orders/shipment-manager-tab"
 import { ProcurementTab } from "@/components/orders/procurement-tab"
+import { CustomsManagerTab } from "@/components/orders/customs-manager-tab"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import type { OrderStatus } from "@/lib/types/order-management"
 import { getNextStatus } from "@/lib/types/order-management"
@@ -35,14 +36,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 
 interface CostAllocation {
   id: string
@@ -432,6 +425,12 @@ export default function OrderDetailPage() {
                 发货管理
               </TabsTrigger>
               <TabsTrigger 
+                value="customs" 
+                className="rounded-none border-b-[3px] border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-4 py-3 text-base font-semibold text-gray-700 data-[state=active]:text-primary"
+              >
+                报关管理
+              </TabsTrigger>
+              <TabsTrigger 
                 value="documents" 
                 className="rounded-none border-b-[3px] border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-4 py-3 text-base font-semibold text-gray-700 data-[state=active]:text-primary"
               >
@@ -790,6 +789,13 @@ export default function OrderDetailPage() {
                   <ShipmentManagerTab
                     orderId={order.id}
                     orderNumber={order.order_number}
+                  />
+                </TabsContent>
+
+                {/* 报关管理 Tab */}
+                <TabsContent value="customs" className="p-6 mt-4">
+                  <CustomsManagerTab
+                    orderId={order.id}
                   />
                 </TabsContent>
 
