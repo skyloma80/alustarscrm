@@ -99,12 +99,46 @@ export default function CustomersPage() {
   const [importDialogOpen, setImportDialogOpen] = useState(false)
   const [exporting, setExporting] = useState(false)
 
+  // 防抖搜索，避免每次输入都触发请求
   useEffect(() => {
-    loadData()
+    console.log('🔄 useEffect 触发，依赖项变化:', {
+      searchTerm,
+      selectedStatus,
+      sortField,
+      sortDirection,
+      currentPage
+    })
+    
+    // 对于搜索词，添加防抖延迟
+    if (searchTerm) {
+      console.log('⏱️  搜索防抖：等待 300ms...')
+      const debounceTimer = setTimeout(() => {
+        loadData()
+      }, 300) // 300ms 防抖
+      return () => {
+        console.log('🧹 清理防抖定时器')
+        clearTimeout(debounceTimer)
+      }
+    } else {
+      // 非搜索情况立即加载
+      loadData()
+    }
   }, [searchTerm, selectedStatus, sortField, sortDirection, currentPage])
 
   const loadData = async () => {
     setLoading(true)
+    
+    // 调试日志：记录每次数据加载
+    const loadId = Date.now()
+    console.log(`🔍 [${loadId}] 开始加载数据:`, {
+      searchTerm,
+      selectedStatus,
+      sortField,
+      sortDirection,
+      currentPage,
+      timestamp: new Date().toISOString()
+    })
+    
     try {
       let query = supabase
         .from(CONFIG.table)
@@ -129,12 +163,21 @@ export default function CustomersPage() {
 
       const { data: results, error, count } = await query
 
-      if (error) throw error
+      if (error) {
+        console.error(`❌ [${loadId}] 加载失败:`, error)
+        throw error
+      }
+
+      console.log(`✅ [${loadId}] 加载完成:`, {
+        recordCount: results?.length || 0,
+        totalCount: count || 0,
+        duration: `${Date.now() - loadId}ms`
+      })
 
       setData(results || [])
       setTotalCount(count || 0)
     } catch (error) {
-      console.error("Error loading data:", error)
+      console.error(`❌ [${loadId}] Error loading data:`, error)
     } finally {
       setLoading(false)
     }

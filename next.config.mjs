@@ -1,7 +1,10 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   // ⚡ 性能优化
-  reactStrictMode: true, // 严格模式，帮助发现潜在问题
+  // ⚠️ 注意：Strict Mode 在开发模式下会导致组件渲染两次、useEffect 执行两次
+  // 这是预期行为，用于帮助发现副作用问题
+  // 生产环境不受影响
+  reactStrictMode: true, // 推荐保持开启
   
   // 🎯 编译优化
   compiler: {
