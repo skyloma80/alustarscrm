@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/server'
 import { NextRequest, NextResponse } from 'next/server'
+import { generateFilePathFromDB } from '@/lib/utils/file-paths'
 
 // POST /api/orders/[id]/documents/upload - 上传订单文档
 export async function POST(
@@ -9,6 +10,9 @@ export async function POST(
   try {
     const supabase = await createClient()
     const { id: orderId } = await params
+    
+    // 获取当前用户
+    const { data: { user } } = await supabase.auth.getUser()
     
     // 解析表单数据
     const formData = await request.formData()
@@ -58,7 +62,7 @@ export async function POST(
       }
     }
     
-    const uploadedFiles: any[] = []
+    const uploadedFileIds: string[] = []
 
     console.log('📁 开始处理文档上传，共', files.length, '个文件，文档类型:', documentType)
 

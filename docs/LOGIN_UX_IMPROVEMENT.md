@@ -400,6 +400,118 @@ toast.error("登录失败", {
 
 ---
 
+## 🐛 2025-12-11 关键 Bug 修复
+
+### 问题：Loading 状态未正确管理
+
+**症状**：
+- ❌ 点击"登录"按钮后，UI 没有显示 loading 状态
+- ❌ "Failed to fetch" 等网络错误显示为英文原始消息
+- ❌ 用户体验差，不知道是否正在处理
+
+**根本原因**：
+
+**文件**：`components/auth-provider.tsx`
+
+```typescript
+// ❌ 修复前：没有设置 loading 状态
+const login = async (email: string, password: string) => {
+  try {
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    })
+    // ...
+  } catch (error: any) {
+    return { success: false, error: error.message }  // 原始英文消息
+  }
+}
+```
+
+**修复方案**：
+
+```typescript
+// ✅ 修复后：正确管理 loading 状态
+const login = async (email: string, password: string) => {
+  setIsLoading(true)  // 🔥 关键：函数开始时设置为 true
+  try {
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    })
+    
+    if (error) throw error
+    
+    setUser(data.user ? mapSupabaseUserToProfile(data.user) : null)
+    return { success: true }
+  } catch (error: any) {
+    console.error("Login error:", error)
+    
+    // 🔥 友好的错误消息处理
+    let errorMessage = "登录失败，请稍后重试"
+    
+    if (error.message?.includes("Failed to fetch") || error.message?.includes("fetch")) {
+      errorMessage = "网络连接失败，请检查网络后重试"
+    } else if (error.message?.includes("Invalid login credentials")) {
+      errorMessage = "邮箱或密码错误"
+    } else if (error.message?.includes("Email not confirmed")) {
+      errorMessage = "邮箱未验证，请先验证邮箱"
+    } else if (error.message) {
+      errorMessage = error.message
+    }
+    
+    return { success: false, error: errorMessage }
+  } finally {
+    setIsLoading(false)  // 🔥 关键：无论成功或失败都重置状态
+  }
+}
+```
+
+### 修复的函数
+
+1. ✅ **`login`** - 登录函数
+2. ✅ **`register`** - 注册函数  
+3. ✅ **`updateProfile`** - 更新资料函数
+
+### 错误消息映射
+
+| 原始错误（英文） | 友好提示（中文） |
+|-----------------|-----------------|
+| `Failed to fetch` | 网络连接失败，请检查网络后重试 |
+| `Invalid login credentials` | 邮箱或密码错误 |
+| `Email not confirmed` | 邮箱未验证，请先验证邮箱 |
+| `User already registered` | 该邮箱已被注册 |
+| `Password...` | 密码格式不符合要求（至少6位） |
+
+### 测试验证
+
+#### 场景1：网络断开
+```
+1. 断开网络
+2. 点击"登录"按钮
+3. ✅ 显示遮罩层和加载动画
+4. ✅ 显示"网络连接失败，请检查网络后重试"
+```
+
+#### 场景2：错误密码
+```
+1. 输入错误密码
+2. 点击"登录"按钮
+3. ✅ 显示加载状态
+4. ✅ 显示"邮箱或密码错误"
+```
+
+#### 场景3：正常登录
+```
+1. 输入正确凭据
+2. 点击"登录"按钮
+3. ✅ 显示加载状态
+4. ✅ 成功跳转到 Dashboard
+```
+
+---
+
 **优化完成时间**：2025-12-09
+**Bug修复时间**：2025-12-11
 **优化人员**：Cascade AI Assistant
-**文档版本**：v1.0
+**文档版本**：v1.1

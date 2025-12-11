@@ -1,4 +1,4 @@
-﻿"use client"
+"use client"
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react"
 import { createClient } from "@/lib/supabase/client"
@@ -47,6 +47,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [supabase])
 
   const login = async (email: string, password: string) => {
+    setIsLoading(true)
     try {
       const { data, error } = await supabase.auth.signInWithPassword({
         email,
@@ -59,11 +60,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return { success: true }
     } catch (error: any) {
       console.error("Login error:", error)
-      return { success: false, error: error.message }
+      
+      // 友好的错误消息处理
+      let errorMessage = "登录失败，请稍后重试"
+      
+      if (error.message?.includes("Failed to fetch") || error.message?.includes("fetch")) {
+        errorMessage = "网络连接失败，请检查网络后重试"
+      } else if (error.message?.includes("Invalid login credentials")) {
+        errorMessage = "邮箱或密码错误"
+      } else if (error.message?.includes("Email not confirmed")) {
+        errorMessage = "邮箱未验证，请先验证邮箱"
+      } else if (error.message) {
+        errorMessage = error.message
+      }
+      
+      return { success: false, error: errorMessage }
+    } finally {
+      setIsLoading(false)
     }
   }
 
   const register = async (userData: RegisterData) => {
+    setIsLoading(true)
     try {
       const { data, error } = await supabase.auth.signUp({
         email: userData.email,
@@ -85,11 +103,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return { success: true }
     } catch (error: any) {
       console.error("Registration error:", error)
-      return { success: false, error: error.message }
+      
+      // 友好的错误消息处理
+      let errorMessage = "注册失败，请稍后重试"
+      
+      if (error.message?.includes("Failed to fetch") || error.message?.includes("fetch")) {
+        errorMessage = "网络连接失败，请检查网络后重试"
+      } else if (error.message?.includes("User already registered")) {
+        errorMessage = "该邮箱已被注册"
+      } else if (error.message?.includes("Password")) {
+        errorMessage = "密码格式不符合要求（至少6位）"
+      } else if (error.message) {
+        errorMessage = error.message
+      }
+      
+      return { success: false, error: errorMessage }
+    } finally {
+      setIsLoading(false)
     }
   }
 
   const updateProfile = async (updates: Partial<UserProfile>) => {
+    setIsLoading(true)
     try {
       const metadata: Record<string, any> = {}
       
@@ -109,7 +144,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return { success: true }
     } catch (error: any) {
       console.error("Update profile error:", error)
-      return { success: false, error: error.message }
+      
+      // 友好的错误消息处理
+      let errorMessage = "更新失败，请稍后重试"
+      
+      if (error.message?.includes("Failed to fetch") || error.message?.includes("fetch")) {
+        errorMessage = "网络连接失败，请检查网络后重试"
+      } else if (error.message) {
+        errorMessage = error.message
+      }
+      
+      return { success: false, error: errorMessage }
+    } finally {
+      setIsLoading(false)
     }
   }
 
