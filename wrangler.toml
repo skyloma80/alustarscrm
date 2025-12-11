@@ -1,0 +1,19 @@
+# Cloudflare Pages 配置文件
+# 文档: https://developers.cloudflare.com/pages/platform/build-configuration/
+
+# 项目名称
+name = "alustars-crm"
+
+# 兼容性日期
+compatibility_date = "2024-12-11"
+
+# Pages 配置
+[build]
+command = "npm run build"
+cwd = ""
+
+[build.upload]
+format = "service-worker"
+
+# 环境变量在 Cloudflare Dashboard 中配置
+# 不要在此文件中存储密钥！

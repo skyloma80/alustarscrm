@@ -1,0 +1,46 @@
+=====================================================
+📋 Cloudflare Pages 环境变量配置
+=====================================================
+在 Cloudflare Dashboard 中逐个添加以下环境变量：
+https://dash.cloudflare.com/
+
+变量名                              | 变量值
+------------------------------------+-------------------------------------
+NEXT_PUBLIC_SUPABASE_URL            | https://bqdihfhjqjfvmzbhkvub.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY       | eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJxZGloZmhqcWpmdm16YmhrdnViIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjU0NDc5NzAsImV4cCI6MjA4MTAyMzk3MH0.LFC3HmsdvasCqqp6x7UWLOLsPQ5I8MtJKPbY1tSRKEM
+SUPABASE_SERVICE_ROLE_KEY           | eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJxZGloZmhqcWpmdm16YmhrdnViIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc2NTQ0Nzk3MCwiZXhwIjoyMDgxMDIzOTcwfQ._7ZODgu2Ygy-lhZkiOY_Yep83A0bkw57zwULOgEqVDw
+NODE_VERSION                        | 20
+NEXT_PUBLIC_SUPABASE_DEBUG          | false
+
+=====================================================
+🔒 安全提示
+=====================================================
+- ✅ 这些变量只在 Cloudflare 配置，不会出现在代码中
+- ✅ .env.local 文件已被 .gitignore 忽略
+- ⚠️ 不要将密钥提交到 GitHub
+
+=====================================================
+📝 配置步骤
+=====================================================
+1. 登录 Cloudflare Dashboard
+2. 进入你的 Pages 项目
+3. 点击 Settings → Environment variables
+4. 点击 Add variable，逐个添加上面的变量
+5. 选择 Production + Preview（或只选 Production）
+6. 点击 Save
+7. 重新部署项目
+
+=====================================================
+⚠️ 注意事项
+=====================================================
+Cloudflare Pages 限制：
+- ❌ 不支持 Next.js API Routes（需要 Node.js 运行时）
+- ❌ 不支持 Puppeteer（PDF 生成功能不可用）
+- ✅ 支持静态页面 + 客户端功能
+
+如需完整功能，推荐：
+1. Vercel（完美支持 Next.js）
+2. Railway/Render（支持 Node.js）
+3. 自建服务器
+
+=====================================================

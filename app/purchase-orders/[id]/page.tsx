@@ -31,14 +31,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import { Label } from "@/components/ui/label"
 import {
   Table,
@@ -58,8 +50,6 @@ import {
   FileText,
   Mail,
   Printer,
-  Download,
-  ChevronDown,
   FolderOpen,
 } from "lucide-react"
 import { format } from "date-fns"
@@ -248,46 +238,6 @@ export default function PurchaseOrderDetailPage() {
     window.open(`/api/purchase-orders/${params?.id}/pdf`, "_blank")
   }
 
-  const handleDownloadPDF = async () => {
-    try {
-      toast({
-        title: "正在生成PDF...",
-        description: "请稍候，PDF生成需要几秒钟",
-      })
-
-      // 调用下载API（会生成PDF、保存到网盘并返回下载）
-      const response = await fetch(`/api/purchase-orders/${params?.id}/download`)
-      
-      if (!response.ok) {
-        const error = await response.json()
-        throw new Error(error.error || '生成PDF失败')
-      }
-
-      // 创建下载链接
-      const blob = await response.blob()
-      const url = window.URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `${po?.po_number || 'PO'}.pdf`
-      document.body.appendChild(a)
-      a.click()
-      window.URL.revokeObjectURL(url)
-      document.body.removeChild(a)
-
-      toast({
-        title: "PDF已生成",
-        description: "文件已保存到网盘并开始下载",
-      })
-    } catch (error: any) {
-      console.error('下载PDF失败:', error)
-      toast({
-        title: "下载失败",
-        description: error.message || "生成PDF时出错",
-        variant: "destructive",
-      })
-    }
-  }
-
   // 查看文件（跳转到网盘）
   const handleViewFiles = () => {
     if (!po) return
@@ -442,27 +392,10 @@ export default function PurchaseOrderDetailPage() {
             </div>
           </div>
           <div className="flex gap-2">
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm">
-                  <Download className="mr-2 h-4 w-4" />
-                  PDF文档
-                  <ChevronDown className="ml-2 h-4 w-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuLabel>选择操作</DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={handlePrintPDF}>
-                  <Printer className="mr-2 h-4 w-4" />
-                  打印PDF
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={handleDownloadPDF}>
-                  <Download className="mr-2 h-4 w-4" />
-                  下载PDF（保存到网盘）
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <Button variant="outline" size="sm" onClick={handlePrintPDF}>
+              <Printer className="mr-2 h-4 w-4" />
+              打印 / 保存PDF
+            </Button>
             {(po.status === "draft" || po.status === "sent") && (
               <Button
                 variant="default"

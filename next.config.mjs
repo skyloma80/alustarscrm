@@ -35,17 +35,10 @@ const nextConfig = {
       },
     ],
   },
-  // 允许局域网设备访问开发服务器
-  allowedDevOrigins: [
-    // 具体 IP 地址（推荐方式）
-    
-    'http://192.168.0.100:3000',
-    // 常用本地地址
-    'http://localhost:3001',
-    'http://localhost:3000',
-    'http://127.0.0.1:3001',
-    'http://127.0.0.1:3000',
-  ],
+  // 开发服务器配置
+  devIndicators: {
+    position: 'bottom-right',
+  },
   webpack: (config, { isServer }) => {
     // 确保 puppeteer 只在服务器端打包
     if (!isServer) {

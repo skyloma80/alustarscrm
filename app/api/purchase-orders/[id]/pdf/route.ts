@@ -140,15 +140,67 @@ function generatePDFHTML(po: any): string {
       <meta charset="UTF-8">
       <title>采购订单 - ${po.po_number}</title>
       <style>
-        @media print {
-          body { margin: 0; }
-          .no-print { display: none !important; }
+        /* ====== A4 纸张配置 ====== */
+        @page {
+          size: A4;
+          margin: 15mm 10mm;
         }
+
+        /* ====== 打印专用样式 ====== */
+        @media print {
+          * {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
+          
+          body {
+            margin: 0 !important;
+            padding: 0 !important;
+            width: 210mm !important;
+            min-height: 297mm;
+          }
+          
+          .no-print {
+            display: none !important;
+          }
+          
+          /* 分页控制 */
+          .page-break {
+            page-break-after: always;
+          }
+          
+          /* 避免表格跨页断裂 */
+          table {
+            page-break-inside: auto;
+          }
+          
+          tr {
+            page-break-inside: avoid;
+            page-break-after: auto;
+          }
+          
+          thead {
+            display: table-header-group;
+          }
+          
+          /* 标题不孤立 */
+          h1, h2, h3, h4 {
+            page-break-after: avoid;
+          }
+          
+          /* 优化字体 */
+          body {
+            font-size: 10pt !important;
+          }
+        }
+
+        /* ====== 基础样式 ====== */
         * {
           margin: 0;
           padding: 0;
           box-sizing: border-box;
         }
+        
         body {
           font-family: 'Microsoft YaHei', Arial, sans-serif;
           font-size: 12px;
@@ -157,6 +209,7 @@ function generatePDFHTML(po: any): string {
           padding: 20px;
           max-width: 900px;
           margin: 0 auto;
+          background: white;
         }
         .no-print {
           position: sticky;
@@ -336,7 +389,9 @@ function generatePDFHTML(po: any): string {
     <body>
       <div class="no-print">
         <button class="print-button" onclick="window.print()">🖨️ 打印 / 保存为PDF</button>
-        <span class="print-hint">点击打印按钮，然后在打印对话框中选择"另存为PDF"</span>
+        <span class="print-hint">
+          💡 打印提示：点击按钮 → 目标打印机选择"另存为PDF" → 纸张选择"A4" → 保存
+        </span>
       </div>
 
       <div class="header">
