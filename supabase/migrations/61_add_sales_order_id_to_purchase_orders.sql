@@ -4,12 +4,20 @@
 ALTER TABLE purchase_orders
 ADD COLUMN IF NOT EXISTS sales_order_id TEXT;
 
--- 添加外键约束
-ALTER TABLE purchase_orders
-ADD CONSTRAINT fk_purchase_orders_sales_order
-FOREIGN KEY (sales_order_id) 
-REFERENCES orders(id) 
-ON DELETE SET NULL;
+-- 添加外键约束（支持幂等性）
+DO $$ 
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint 
+    WHERE conname = 'fk_purchase_orders_sales_order'
+  ) THEN
+    ALTER TABLE purchase_orders
+    ADD CONSTRAINT fk_purchase_orders_sales_order
+    FOREIGN KEY (sales_order_id) 
+    REFERENCES orders(id) 
+    ON DELETE SET NULL;
+  END IF;
+END $$;
 
 -- 添加索引以优化查询性能
 CREATE INDEX IF NOT EXISTS idx_purchase_orders_sales_order_id 

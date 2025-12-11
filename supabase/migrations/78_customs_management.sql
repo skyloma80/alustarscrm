@@ -9,7 +9,7 @@
 CREATE TABLE IF NOT EXISTS customs_declarations (
   -- 基本信息
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  order_id UUID NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,  -- 改为 TEXT 匹配 orders.id
   declaration_number VARCHAR(50) UNIQUE,  -- 报关单号
   status VARCHAR(20) DEFAULT 'draft',     -- draft/submitted/under_review/inspection/approved/released
   
@@ -55,7 +55,7 @@ CREATE TABLE IF NOT EXISTS customs_declarations (
 CREATE TABLE IF NOT EXISTS customs_declaration_items (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   declaration_id UUID NOT NULL REFERENCES customs_declarations(id) ON DELETE CASCADE,
-  order_item_id UUID REFERENCES order_items(id),
+  order_item_id TEXT REFERENCES order_items(id),  -- 改为 TEXT 匹配 order_items.id
   
   -- 商品信息
   hs_code VARCHAR(20) NOT NULL,          -- HS编码（10位）

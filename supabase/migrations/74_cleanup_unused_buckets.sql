@@ -42,11 +42,10 @@ BEGIN
   END IF;
 END $$;
 
--- 8. 查看剩余的 buckets
+-- 8. 查看剩余的 buckets（移除 public 列以兼容不同版本）
 SELECT 
   id,
   name,
-  public,
   created_at,
   updated_at
 FROM storage.buckets
