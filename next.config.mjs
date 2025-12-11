@@ -38,8 +38,8 @@ const nextConfig = {
   // 允许局域网设备访问开发服务器
   allowedDevOrigins: [
     // 具体 IP 地址（推荐方式）
-    'http://192.168.1.13:3001',
-    'http://192.168.1.13:3000',
+    
+    'http://192.168.0.100:3000',
     // 常用本地地址
     'http://localhost:3001',
     'http://localhost:3000',

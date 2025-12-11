@@ -3,7 +3,7 @@
 ## 🐛 错误信息
 
 ```
-POST http://127.0.0.1:54421/storage/v1/object/products/products/4vsam3zr9l-1764684747070.png 400 (Bad Request)
+POST http://127.0.0.1:54321/storage/v1/object/products/products/4vsam3zr9l-1764684747070.png 400 (Bad Request)
 Error uploading images: StorageApiError: Bucket not found
 ```
 

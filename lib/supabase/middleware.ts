@@ -43,15 +43,11 @@ export async function updateSession(request: NextRequest) {
   const isPublicPath = publicPaths.some((path) => request.nextUrl.pathname === path)
 
   // 如果用户未登录且访问的是受保护的路由，重定向到登录页
-  // 临时禁用认证检查用于调试 cloudflared
-  // TODO: 生产环境需要启用
-  /*
   if (!user && !isPublicPath) {
     const url = request.nextUrl.clone()
     url.pathname = "/login"
     return NextResponse.redirect(url)
   }
-  */
 
   // 如果用户已登录且访问登录/注册页，重定向到仪表板
   if (user && (request.nextUrl.pathname === "/login" || request.nextUrl.pathname === "/register")) {

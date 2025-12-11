@@ -61,7 +61,7 @@ switch ($choice) {
         
         # 启动 Supabase（在新窗口）
         Write-Host "✅ 在新窗口启动 Supabase..." -ForegroundColor Green
-        Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$projectDir'; Write-Host '🗄️  Supabase' -ForegroundColor Cyan; supabase start; Write-Host ''; Write-Host 'Supabase Studio: http://localhost:54421' -ForegroundColor Green; Write-Host '按任意键退出...'; Read-Host"
+        Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$projectDir'; Write-Host '🗄️  Supabase' -ForegroundColor Cyan; supabase start; Write-Host ''; Write-Host 'Supabase Studio: http://localhost:54321' -ForegroundColor Green; Write-Host '按任意键退出...'; Read-Host"
         
         Start-Sleep -Seconds 5
         
@@ -84,7 +84,7 @@ switch ($choice) {
         Write-Host "`n📦 启动 Cloudflare Tunnel..." -ForegroundColor Cyan
         Write-Host "⚠️  请确保本地服务已启动:" -ForegroundColor Yellow
         Write-Host "   - Next.js: http://localhost:3000" -ForegroundColor White
-        Write-Host "   - Supabase: http://localhost:54421" -ForegroundColor White
+        Write-Host "   - Supabase: http://localhost:54321" -ForegroundColor White
         Write-Host "`n访问地址: https://alustarscrm.site" -ForegroundColor Green
         Write-Host "按 Ctrl+C 停止服务`n" -ForegroundColor Yellow
         cloudflared tunnel run alustars-crm-tunnel

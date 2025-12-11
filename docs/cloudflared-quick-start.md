@@ -49,7 +49,7 @@ cloudflared --version
 cd D:\AlustarsCRM
 yarn dev
 
-# 启动 Supabase (端口 54421) - 如需要
+# 启动 Supabase (端口 54321) - 如需要
 supabase start
 ```
 
@@ -112,7 +112,7 @@ cloudflared tunnel run alustars-crm-tunnel --loglevel debug
 - [ ] cloudflared 已安装
 - [ ] 配置文件已复制
 - [ ] 用户名路径已修改
-- [ ] 本地服务已启动 (3000, 54421)
+- [ ] 本地服务已启动 (3000, 54321)
 - [ ] Tunnel 手动启动成功
 - [ ] 外部访问测试通过
 - [ ] 已安装为 Windows 服务

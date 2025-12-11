@@ -28,7 +28,7 @@ Cloudflare Tunnel (加密隧道)
     ↓
 本地服务器 (运行在 localhost)
     ├─ alustarscrm.site → http://localhost:3000 (Next.js CRM 应用)
-    └─ db.alustarscrm.site → http://localhost:54421 (Supabase Studio)
+    └─ db.alustarscrm.site → http://localhost:54321 (Supabase Studio)
 ```
 
 ---
@@ -159,7 +159,7 @@ ingress:
   
   # Supabase 数据库管理界面
   - hostname: db.alustarscrm.site
-    service: http://localhost:54421
+    service: http://localhost:54321
   
   # 默认规则（必须有，捕获所有其他请求）
   - service: http_status:404
@@ -226,12 +226,12 @@ npm run dev
 **启动 Supabase (如果需要)**：
 ```powershell
 supabase start
-# Supabase Studio 会运行在 http://localhost:54421
+# Supabase Studio 会运行在 http://localhost:54321
 ```
 
 ### 2. 测试本地访问
 - 浏览器访问 `http://localhost:3000` 确认 CRM 正常
-- 浏览器访问 `http://localhost:54421` 确认 Supabase Studio 正常
+- 浏览器访问 `http://localhost:54321` 确认 Supabase Studio 正常
 
 ---
 
@@ -334,12 +334,12 @@ cloudflared tunnel list
    ```powershell
    # 检查端口占用
    netstat -ano | findstr :3000
-   netstat -ano | findstr :54421
+   netstat -ano | findstr :54321
    ```
 
 2. 在浏览器测试本地访问
    - `http://localhost:3000`
-   - `http://localhost:54421`
+   - `http://localhost:54321`
 
 3. 检查 config.yml 中的端口号是否正确
 
@@ -442,7 +442,7 @@ cloudflared tunnel run alustars-crm-tunnel
 - [ ] 启动 Next.js: `cd D:\AlustarsCRM && yarn dev`
 - [ ] 启动 Supabase: `supabase start`
 - [ ] 测试 `http://localhost:3000`
-- [ ] 测试 `http://localhost:54421`
+- [ ] 测试 `http://localhost:54321`
 
 ### 步骤4: 启动 Tunnel
 - [ ] 手动启动测试: `cloudflared tunnel run alustars-crm-tunnel`

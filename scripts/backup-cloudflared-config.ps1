@@ -60,7 +60,7 @@ C:\Users\{你的用户名}\.cloudflared\
 ### 注意事项
 1. 复制后需要修改 config.yml 中的 credentials-file 路径
 2. 确保路径中的用户名是新电脑的用户名
-3. 确保本地服务 (localhost:3000 和 localhost:54421) 正在运行
+3. 确保本地服务 (localhost:3000 和 localhost:54321) 正在运行
 
 ## 详细文档
 查看: D:\AlustarsCRM\docs\cloudflared-deployment.md

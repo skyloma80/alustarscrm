@@ -6,6 +6,7 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
+  runtime: 'nodejs', // 🔧 使用 Node.js Runtime 以支持本地 Supabase 连接
   matcher: [
     /*
      * Match all request paths except for the ones starting with:

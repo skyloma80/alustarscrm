@@ -56,7 +56,7 @@ AlustarsCRM 系统
 
 ### 本地开发
 - **主应用**: http://localhost:3000
-- **Supabase Studio**: http://localhost:54421
+- **Supabase Studio**: http://localhost:54321
 
 ---
 

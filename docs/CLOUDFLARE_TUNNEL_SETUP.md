@@ -28,7 +28,7 @@ Cloudflare 全球 CDN
   ↓ 加密隧道
 Cloudflared（服务器）
   ↓ 本地连接
-Supabase (localhost:54421)
+Supabase (localhost:54321)
 ```
 
 ### 核心优势
@@ -74,7 +74,7 @@ Supabase (localhost:54421)
 ### 服务器端（Windows 11）
 
 - ✅ Windows 10/11 或 Windows Server
-- ✅ Supabase 正在运行（端口 54421）
+- ✅ Supabase 正在运行（端口 54321）
 - ✅ 管理员权限（安装服务时需要）
 - ✅ 稳定的网络连接
 
@@ -164,7 +164,7 @@ Test-Path .\cloudflared.exe
 
 ```powershell
 # 启动临时隧道，指向 Supabase API
-.\cloudflared.exe tunnel --url http://localhost:54421
+.\cloudflared.exe tunnel --url http://localhost:54321
 ```
 
 **输出示例**：
@@ -315,7 +315,7 @@ credentials-file: C:\Users\Administrator\.cloudflared\abc123-def456-ghi789.json
 # 入口规则
 ingress:
   # Supabase API - 所有请求都转发到本地 Supabase
-  - service: http://localhost:54421
+  - service: http://localhost:54321
 ```
 
 **⚠️ 注意**：
@@ -436,7 +436,7 @@ credentials-file: C:\Users\Administrator\.cloudflared\abc123-def456-ghi789.json
 ingress:
   # 自定义域名
   - hostname: supabase.yourdomain.com
-    service: http://localhost:54421
+    service: http://localhost:54321
   
   # 默认规则（必须保留）
   - service: http_status:404
@@ -536,11 +536,11 @@ Error: failed to connect to the edge
 1. 确认 Supabase 正在运行：
    ```powershell
    supabase status
-   netstat -an | findstr "54421"
+   netstat -an | findstr "54321"
    ```
 
 2. 检查 `config.yml` 配置是否正确
-3. 检查 service 地址：`http://localhost:54421`（不是 `127.0.0.1`）
+3. 检查 service 地址：`http://localhost:54321`（不是 `127.0.0.1`）
 
 ### 问题3：CORS 错误
 
@@ -613,7 +613,7 @@ Error: dial tcp: lookup localhost: no such host
 
 ```yaml
 ingress:
-  - service: http://127.0.0.1:54421
+  - service: http://127.0.0.1:54321
 ```
 
 ### 问题7：文件上传/下载失败
@@ -702,7 +702,7 @@ Copy-Item "D:\Backups\cloudflared\*" "$env:USERPROFILE\.cloudflared\"
 tunnel: dev-tunnel-id
 credentials-file: dev-credentials.json
 ingress:
-  - service: http://localhost:54421
+  - service: http://localhost:54321
 ```
 
 #### 生产环境
@@ -712,7 +712,7 @@ tunnel: prod-tunnel-id
 credentials-file: prod-credentials.json
 ingress:
   - hostname: api.yourdomain.com
-    service: http://localhost:54421
+    service: http://localhost:54321
   - service: http_status:404
 ```
 
@@ -813,7 +813,7 @@ $client = New-Object System.Net.WebClient
 $client.DownloadFile("https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe", "cloudflared.exe")
 
 # 2. 启动
-.\cloudflared.exe tunnel --url http://localhost:54421
+.\cloudflared.exe tunnel --url http://localhost:54321
 
 # 3. 记下临时域名（例如：https://xxx.trycloudflare.com）
 

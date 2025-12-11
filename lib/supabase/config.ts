@@ -51,13 +51,19 @@ export function getSupabaseUrl(): string {
   }
   
   // 1️⃣ 局域网 IP → 使用局域网 Supabase
+  // ⚠️ 注意：局域网访问时，Supabase 必须也在同一局域网可访问
   if (hostname.startsWith('192.168.') || hostname.startsWith('10.') || hostname.startsWith('172.')) {
-    if (lanUrl) {
+    if (lanUrl && lanUrl !== defaultUrl) {
       if (debugMode) {
         console.log('🏠 检测到局域网访问，使用内网 Supabase:', lanUrl)
       }
       return lanUrl
     }
+    // 如果 LAN URL 未配置或与默认相同，使用默认 URL
+    if (debugMode) {
+      console.log('💻 局域网访问但未配置独立 LAN URL，使用默认:', defaultUrl)
+    }
+    return defaultUrl
   }
   
   // 2️⃣ localhost / 127.0.0.1 → 使用默认 URL

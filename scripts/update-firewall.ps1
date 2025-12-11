@@ -5,7 +5,7 @@ Write-Host "🔥 开始更新 Supabase 防火墙规则..." -ForegroundColor Cyan
 
 # 删除旧规则（5442X）
 Write-Host "`n📌 删除旧防火墙规则..." -ForegroundColor Yellow
-Remove-NetFirewallRule -DisplayName "Supabase API (54421)" -ErrorAction SilentlyContinue
+Remove-NetFirewallRule -DisplayName "Supabase API (54321)" -ErrorAction SilentlyContinue
 Remove-NetFirewallRule -DisplayName "Supabase DB (54422)" -ErrorAction SilentlyContinue
 Remove-NetFirewallRule -DisplayName "Supabase Studio (54423)" -ErrorAction SilentlyContinue
 Remove-NetFirewallRule -DisplayName "Supabase Inbucket (54424)" -ErrorAction SilentlyContinue
@@ -17,7 +17,7 @@ Write-Host "`n📌 添加新防火墙规则..." -ForegroundColor Yellow
 New-NetFirewallRule `
   -DisplayName "Supabase API (54321)" `
   -Direction Inbound `
-  -LocalPort 54321 `
+  -LocalPort 54321`
   -Protocol TCP `
   -Action Allow `
   -Profile Domain,Private,Public
