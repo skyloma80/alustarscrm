@@ -149,17 +149,12 @@ npm run type-check
 
 1. 将代码推送到GitHub
 2. 在Vercel中导入项目
-3. 自动部署完成
+3. 配置环境变量（Supabase URL 和 API Key）
+4. 自动部署完成
 
-### Docker部署
+### 本地部署
 
-\`\`\`bash
-# 构建镜像
-docker build -t export-crm .
-
-# 运行容器
-docker run -p 3000:3000 export-crm
-\`\`\`
+详细部署说明请参考：[docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md)
 
 ## 🤝 贡献指南
 

@@ -535,7 +535,7 @@ Error: failed to connect to the edge
 **解决方案**：
 1. 确认 Supabase 正在运行：
    ```powershell
-   docker ps
+   supabase status
    netstat -an | findstr "54421"
    ```
 

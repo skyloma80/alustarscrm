@@ -188,23 +188,79 @@ export function CustomsManagerTab({ orderId, onUpdate }: CustomsManagerTabProps)
 
   const createDeclaration = async () => {
     try {
+      // 1. 获取订单信息
+      const { data: order, error: orderError } = await supabase
+        .from('orders')
+        .select(`
+          *,
+          order_items(*)
+        `)
+        .eq('id', orderId)
+        .single()
+
+      if (orderError) throw orderError
+
+      // 2. 获取最新的发货记录（如果有）
+      const { data: shipment } = await supabase
+        .from('shipments')
+        .select('*')
+        .eq('order_id', orderId)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle()
+
+      // 3. 创建报关记录，自动填充订单数据
       const { data, error } = await supabase
         .from('customs_declarations')
         .insert({
           order_id: orderId,
           status: 'draft',
-          currency: 'USD',
+          currency: order.currency || 'USD',
+          total_value: order.total_amount || 0,
+          trade_terms: order.trade_terms || 'FOB',
+          // 从发货信息获取
+          total_packages: shipment?.package_count || null,
+          gross_weight: shipment?.gross_weight || null,
+          net_weight: shipment?.net_weight || null,
+          transportation_mode: shipment?.shipping_method || null,
+          port_of_exit: shipment?.port_of_departure || null,
         })
         .select()
         .single()
 
       if (error) throw error
 
-      setDeclaration(data)
+      // 4. 自动创建报关商品明细（从订单产品）
+      if (order.order_items && order.order_items.length > 0) {
+        const itemsToInsert = order.order_items.map((item: any) => ({
+          declaration_id: data.id,
+          order_item_id: item.id,
+          hs_code: item.hs_code || '',
+          product_name: item.product_name || '',
+          product_name_en: item.product_name_en || item.product_name || '',
+          specification: item.specifications || '',
+          quantity: item.quantity || 0,
+          unit: item.unit || 'PCS',
+          unit_price: item.unit_price || 0,
+          total_price: item.total_price || 0,
+        }))
+
+        const { error: itemsError } = await supabase
+          .from('customs_declaration_items')
+          .insert(itemsToInsert)
+
+        if (itemsError) {
+          console.error('创建报关明细失败:', itemsError)
+        }
+      }
+
+      // 5. 重新加载数据
+      await loadCustomsData()
+      
       setEditDialogOpen(true)
       toast({
         title: "创建成功",
-        description: "报关记录已创建",
+        description: `报关记录已创建，自动填充了 ${order.order_items?.length || 0} 个产品明细`,
       })
     } catch (error) {
       console.error('创建报关记录失败:', error)

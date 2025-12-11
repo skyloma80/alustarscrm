@@ -141,15 +141,18 @@ export async function POST(
       )
     }
 
-    // 创建订单明细（从报价单明细复制）
+    // 创建订单明细（从报价单明细复制，包含报关字段）
     const orderItems = quotationItems.map((item, index) => ({
       order_id: order.id,
       product_id: item.product_id || null,
       product_name: item.product_name,
       product_name_cn: item.product_name_cn || null,
+      product_name_en: item.product_name_en || item.product_name || null,  // 报关：英文名称
       description: item.description || null,
       sku: item.sku || null,
       part_number: item.part_number || null,
+      hs_code: item.hs_code || null,                    // 报关：HS编码
+      specifications: item.specifications || null,       // 报关：规格型号
       quantity: item.quantity,
       unit: item.unit || 'pcs',
       unit_price: item.unit_price,

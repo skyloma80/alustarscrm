@@ -1,11 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // 🐳 Docker 部署支持（生产环境启用）
-  // output: 'standalone',  // 注释掉,开发环境不需要
-  
   // ⚡ 性能优化
   reactStrictMode: true, // 严格模式，帮助发现潜在问题
-  swcMinify: true,       // 使用 SWC 压缩（比 Terser 快 7 倍）
   
   // 🎯 编译优化
   compiler: {
